@@ -1,34 +1,20 @@
 .public-coaching {
-    color-scheme: light;
+    color-scheme: only light;
     --bg: #faf7ef;
     --surface: #fffdf8;
-    --text-main: #243124;
-    --text-muted: #4f594f;
-    --secondary: #735219;
-    --border: #d5c9ad;
-    --selection: #efe2c2;
-    --action: #294234;
-    --on-action: #ffffff;
+    --text-main: #171714;
+    --text-muted: #615b50;
+    --secondary: #8b671d;
+    --border: #d9d0bd;
+    --selection: #f4e4b9;
+    --action: #f5d98a;
+    --on-action: var(--text-main);
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     margin: 0;
     background: var(--bg);
     color: var(--text-main);
     font: 400 1rem/1.5 Inter, system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-    .public-coaching {
-        color-scheme: dark;
-        --bg: #18231d;
-        --surface: #223129;
-        --text-main: #f7f1e4;
-        --text-muted: #d0dacd;
-        --secondary: #f0cf84;
-        --border: #687967;
-        --selection: #394b3e;
-        --action: #e9cd90;
-        --on-action: #1f2d23;
-    }
 }
 @media (pointer: coarse), (max-width: 900px) {
     .public-coaching {
@@ -106,7 +92,7 @@
 }
 .offer-picker a { flex: 1 0 auto; font-size: .95rem; }
 .offer-picker a:hover, .public-links a:hover { border-color: var(--secondary); }
-.offer-picker a[aria-current="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+.offer-picker a[aria-current="true"] { background: var(--action); color: var(--on-action); border-color: var(--secondary); }
 .offer-panel { padding: clamp(16px, 4vw, 28px); border-radius: 18px; border: 1px solid var(--border); background: var(--surface); scroll-margin-top: calc(188px + var(--safe-top)); }
 .offer-panel + .offer-panel { margin-top: 12px; }
 .offer-panel[hidden] { display: none; }
@@ -123,6 +109,7 @@
     min-height: 48px;
     padding: 10px 18px;
     border-radius: 999px;
+    border: 1px solid var(--secondary);
     background: var(--action);
     color: var(--on-action);
     font-weight: 700;
