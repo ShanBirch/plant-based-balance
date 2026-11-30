@@ -97,8 +97,6 @@
     }
     if (selectedOffer) {
         byId('booking-intro-kicker').textContent = selectedOffer;
-        const isOngoing = selectedOfferKey.startsWith('ongoing-');
-        if (isOngoing) byId('booking-intro-copy').textContent = 'Discuss separate ongoing coaching with a three-month minimum: Programming & Nutrition at AUD $75/week, or coaching with one weekly 45-minute supervised Zoom PT session at AUD $125/week. GST included. Continuation and payment arrangements are agreed separately; a repeat upfront fee and automatic renewal are not assumed. No payment is taken here.';
         for (const targetForm of [form, outsideForm]) {
             const goal = targetForm?.querySelector('[name="goal"]');
             if (goal && !goal.value) goal.value = 'Interested in ' + selectedOffer + '. ';
