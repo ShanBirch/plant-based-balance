@@ -17,7 +17,7 @@ body header:has(> .balance-navigation) > .nav-actions, body header:has(> .balanc
 .balance-menu-toggle span { display: block; width: 22px; height: 2px; background: var(--navigation-ink); border-radius: 2px; }
 .balance-menu-toggle:hover, .balance-menu-close:hover { background: var(--navigation-hover); }
 .balance-navigation :focus-visible { outline: 2px solid var(--navigation-accent); outline-offset: 3px; }
-.balance-menu-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(320px, 85vw); max-width: none; height: 100dvh; max-height: none; box-sizing: border-box; padding: calc(14px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px)); border: 0; background: var(--navigation-surface); color: var(--navigation-ink); -webkit-text-fill-color: var(--navigation-ink); overflow-y: auto; overscroll-behavior: contain; }
+.balance-menu-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(320px, 85vw); max-width: none; height: 100dvh; max-height: none; box-sizing: border-box; padding: calc(14px + env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px)); border: 0; background: var(--navigation-surface); color: var(--navigation-ink); -webkit-text-fill-color: var(--navigation-ink); overflow-y: auto; overscroll-behavior: contain; }
 .balance-menu-drawer[open] { animation: balance-menu-enter 180ms ease-out; }
 .balance-menu-drawer::backdrop { background: #17221c66; }
 .balance-menu-close { display: block; margin: 0 0 28px -8px; font: 30px/1 Inter, sans-serif; }
@@ -38,6 +38,6 @@ body header .brand .balance-brand-name small { display: block; margin-top: 4px; 
 }
 /* The shared menu must also clear status bars in edge-to-edge WebViews. */
 @media (pointer:coarse), (max-width:900px) {
- html body:has(.balance-navigation) .site-header:has(.balance-navigation), html body:has(.balance-navigation) .topbar:has(.balance-navigation) { padding-top:calc(8px + max(42px,env(safe-area-inset-top,0px))); }
+ html body:has(.balance-navigation) .site-header:has(.balance-navigation), html body:has(.balance-navigation) .topbar:has(.balance-navigation) { padding-top:calc(8px + max(42px,env(safe-area-inset-top,0px))); padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px)); }
  html body .balance-navigation .balance-menu-drawer { top:0; height:100dvh; padding-top:calc(14px + max(42px,env(safe-area-inset-top,0px))); padding-bottom:calc(24px + max(24px,env(safe-area-inset-bottom,0px))); }
 }

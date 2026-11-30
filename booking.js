@@ -82,18 +82,21 @@
         byId('booking-success-primary').textContent = 'Back to the challenge';
     }
     const currentOfferNames = {
-        'learn': 'Balance Learn', 'zoom-pt': 'Zoom Personal Training',
+        'learn': 'Balance Learn', 'zoom': 'Zoom coaching', 'online': 'Online coaching',
+        'face-to-face': 'Face-to-face coaching', 'zoom-pt': 'Zoom Personal Training',
         'programming-nutrition': 'Programming & Nutrition',
         'ongoing-programming': 'Ongoing Programming & Nutrition', 'ongoing-zoom': 'Ongoing coaching with Zoom PT'
     };
     const selectedOfferKey = Object.hasOwn(currentOfferNames, urlParams.get('offer')) ? urlParams.get('offer') : null;
     const selectedOffer = currentOfferNames[selectedOfferKey];
-    if (!bookingSource || selectedOffer) {
-        byId('booking-unavailable-title').textContent = 'Arrange your consultation with Shannon.';
-        byId('booking-unavailable-copy').textContent = 'No online times are showing right now. Email your goal, timezone and a few times that suit so Shannon can arrange a consultation.';
+    if (!bookingSource) {
+        byId('booking-unavailable-title').textContent = 'Arrange a call with Shannon.';
+        byId('booking-unavailable-copy').textContent = 'Email Shannon your timezone and a few times that suit.';
         const fallback = byId('booking-unavailable-action');
-        fallback.textContent = 'Email about coaching';
-        fallback.href = 'mailto:shannon@balanceneurosciencefitness.com?subject=' + encodeURIComponent('Balance coaching consultation' + (selectedOffer ? ': ' + selectedOffer : ''));
+        fallback.textContent = 'Email Shannon';
+        fallback.addEventListener('click', () => trackChallengeBooking('cta_click', { cta: 'booking_email_fallback' }));
+        fallback.href = 'mailto:shannon@balanceneurosciencefitness.com?subject=' + encodeURIComponent('Call with Shannon' + (selectedOffer ? ': ' + selectedOffer : ''))
+            + '&body=' + encodeURIComponent('Hi Shannon, I would like to arrange a call.\n\nMy timezone:\n\nTimes that suit:');
     }
     if (selectedOffer) {
         byId('booking-intro-kicker').textContent = selectedOffer;

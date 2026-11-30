@@ -2,7 +2,7 @@
 (() => {
  const params=new URLSearchParams(location.search);
  const keys=['utm_source','utm_medium','utm_campaign','utm_term','utm_content','fbclid','gclid','campaign_id','adset_id','ad_id','creative_id','placement','site_source_name','meta_ad_name','meta_ref'];
- const destinations=new Set(['/','/bio','/balance','/founders','/plant-based-fitness','/plant-based-challenge','/coaching','/fitness','/fitness-coaching','/book']);
+ const destinations=new Set(['/','/bio','/balance','/founders','/plant-based-fitness','/plant-based-challenge','/coaching','/fitness','/fitness-coaching','/book','/clients','/journey']);
  for(const link of document.querySelectorAll('a[href]')) {
  const url=new URL(link.href,location.origin);
  if(url.origin!==location.origin || !destinations.has(url.pathname.replace(/\.html$/,'')))continue;

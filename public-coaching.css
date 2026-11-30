@@ -1,0 +1,144 @@
+.public-coaching {
+    color-scheme: light;
+    --bg: #faf7ef;
+    --surface: #fffdf8;
+    --text-main: #243124;
+    --text-muted: #4f594f;
+    --secondary: #735219;
+    --border: #d5c9ad;
+    --selection: #efe2c2;
+    --action: #294234;
+    --on-action: #ffffff;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-main);
+    font: 400 1rem/1.5 Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+    .public-coaching {
+        color-scheme: dark;
+        --bg: #18231d;
+        --surface: #223129;
+        --text-main: #f7f1e4;
+        --text-muted: #d0dacd;
+        --secondary: #f0cf84;
+        --border: #687967;
+        --selection: #394b3e;
+        --action: #e9cd90;
+        --on-action: #1f2d23;
+    }
+}
+@media (pointer: coarse), (max-width: 900px) {
+    .public-coaching {
+        --safe-top: max(42px, env(safe-area-inset-top, 0px));
+        --safe-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+    }
+}
+.public-coaching *, .public-coaching *::before, .public-coaching *::after { box-sizing: border-box; }
+.public-coaching a { color: inherit; }
+.public-coaching :focus-visible { outline: 2px solid var(--secondary); outline-offset: 3px; }
+.public-coaching .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+}
+.public-coaching .brand { display: flex; gap: 8px; align-items: center; text-decoration: none; font-weight: 700; }
+.public-coaching .brand img { background: #faf7ef; border-radius: 50%; padding: 2px; }
+.public-coaching .skip-link {
+    position: absolute;
+    z-index: 2;
+    top: calc(8px + var(--safe-top));
+    left: 16px;
+    transform: translateY(-300%);
+    background: var(--surface);
+    padding: 10px 14px;
+}
+.public-coaching .skip-link:focus { transform: none; }
+.public-shell, .public-footer {
+    width: min(100%, 750px);
+    margin-inline: auto;
+    padding-inline: max(18px, env(safe-area-inset-left, 0px)) max(18px, env(safe-area-inset-right, 0px));
+}
+.public-shell { padding-block: clamp(22px, 5vw, 56px) 24px; }
+.public-coaching h1, .public-coaching h2 { font-family: Outfit, Inter, sans-serif; line-height: 1.04; margin: 0; }
+.public-coaching h1 { font-size: clamp(2.1rem, 5.8vw, 4.2rem); letter-spacing: -.04em; }
+.public-coaching h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); }
+.public-lead, .public-intro p { margin: 10px 0 20px; color: var(--text-muted); }
+.public-intro { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+.public-intro p { margin-bottom: 0; }
+.bio-portrait { width: clamp(68px, 15vw, 120px); height: auto; aspect-ratio: 5 / 6; flex: none; object-fit: cover; object-position: center 35%; border-radius: 16px; }
+.bio-links { display: grid; gap: 8px; }
+.bio-offer, .learn-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1px 12px;
+    padding: 11px 15px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    text-decoration: none;
+}
+.bio-offer:hover, .learn-row:hover { border-color: var(--secondary); }
+.bio-offer strong, .learn-row strong { font-size: 1.05rem; }
+.bio-offer > span:first-of-type, .learn-row > span:first-of-type { grid-row: 2; color: var(--text-muted); font-size: .95rem; }
+.bio-offer .link-arrow, .learn-row .link-arrow { grid-area: 1 / 2 / 3; color: var(--secondary); font-size: 1.2rem; }
+.learn-row { background: var(--selection); margin-top: 14px; }
+.offer-picker, .public-links, .public-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.offer-picker { margin-bottom: 14px; }
+.offer-picker a, .public-links a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 44px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    font-weight: 600;
+    text-decoration: none;
+}
+.offer-picker a { flex: 1 0 auto; font-size: .95rem; }
+.offer-picker a:hover, .public-links a:hover { border-color: var(--secondary); }
+.offer-picker a[aria-current="true"] { background: var(--action); color: var(--on-action); border-color: var(--action); }
+.offer-panel { padding: clamp(16px, 4vw, 28px); border-radius: 18px; border: 1px solid var(--border); background: var(--surface); scroll-margin-top: calc(188px + var(--safe-top)); }
+.offer-panel + .offer-panel { margin-top: 12px; }
+.offer-panel[hidden] { display: none; }
+.offer-panel[hidden] + .offer-panel { margin-top: 0; }
+.offer-price { margin: 8px 0 12px; color: var(--secondary); }
+.offer-price strong { font: 800 clamp(2.35rem, 6vw, 3.5rem)/1 Outfit, Inter, sans-serif; }
+.offer-inclusions { margin: 0 0 14px; padding-left: 21px; }
+.offer-inclusions li + li { margin-top: 4px; }
+.offer-extra { margin: 0 0 16px; font-weight: 600; }
+.public-coaching .public-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--action);
+    color: var(--on-action);
+    font-weight: 700;
+    text-decoration: none;
+}
+.public-cta:hover { text-decoration: underline; }
+.public-links { margin-top: 14px; }
+.public-links a { font-size: .95rem; }
+.public-footer { padding-bottom: calc(20px + var(--safe-bottom)); color: var(--text-muted); font-size: .875rem; gap: 14px; }
+.public-footer a { padding-block: 9px; }
+.learn-panel p { max-width: 46ch; }
+.learn-preview { display: flex; gap: clamp(14px, 4vw, 30px); align-items: center; margin-top: 24px; }
+.learn-preview img { width: clamp(90px, 24vw, 145px); height: auto; border-radius: 12px; }
+.learn-preview h2 { margin-bottom: 10px; }
+
+.learn-curriculum { margin-top: 20px; }
+.learn-curriculum summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
+.learn-curriculum ol { margin: 0; padding-inline-start: 25px; }
+.learn-curriculum li + li { margin-top: 4px; }

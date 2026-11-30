@@ -9,7 +9,9 @@
         const challenge = findDestination('/plant-based-challenge');
         if (challenge) challenge.remove();
         const coaching = findDestination('/coaching');
-        if (coaching) { coaching.textContent = 'Coaching packages'; nav.prepend(coaching); }
+        if (coaching) coaching.textContent = 'Coaching';
+        const story = findDestination('/journey');
+        if (story) story.textContent = "Shannon's Story";
         const book = findDestination('/book');
         if (book) {
             const url = new URL(book.href, location.origin);
@@ -39,5 +41,5 @@
         toggle.setAttribute('aria-expanded', 'false');
         toggle.focus({ preventScroll: true });
     });
-    window.addEventListener('pageshow', () => { if (drawer.open) drawer.close(); });
+    window.addEventListener('pageshow', (event) => { if (event.persisted && drawer.open) drawer.close(); });
 })();

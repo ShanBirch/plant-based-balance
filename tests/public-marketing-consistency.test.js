@@ -4,12 +4,12 @@ const path = require('node:path');
 const test = require('node:test');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const visible = file => read(file).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-const offers = ['coaching.html', 'fitness-coaching.html', 'plant-based-challenge.html'];
+const legacyOffers = ['fitness-coaching.html', 'plant-based-challenge.html'];
 const legal = ['terms.html', 'client-agreement.html', 'refund-policy.html'];
-const pages = [...offers, ...legal, 'plant-based-fitness.html', 'bio.html', 'balance.html', 'index.html', 'book.html', 'learning.html'];
+const pages = ['coaching.html', ...legacyOffers, ...legal, 'plant-based-fitness.html', 'bio.html', 'balance.html', 'index.html', 'book.html', 'learning.html'];
 
-test('comparison destinations show three agreed starting packages, inclusions and minimum totals', () => {
-    for (const file of offers) {
+test('legacy campaign pages retain their agreed starting packages and minimum totals', () => {
+    for (const file of legacyOffers) {
         const text = visible(file);
         for (const fact of ['Balance Learn', 'Zoom Personal Training', 'Programming & Nutrition', '$125', '$75', '$120', '$1,370', '$870', 'Ten-week minimum', 'GST included']) assert.ok(text.includes(fact), `${file}: ${fact}`);
         const cards = [...read(file).matchAll(/<article class="offer-card[^>]*" id="(learn|zoom-pt|programming-nutrition)">([\s\S]*?)<\/article>/g)];
@@ -28,7 +28,7 @@ test('comparison destinations show three agreed starting packages, inclusions an
 });
 
 test('ongoing coaching is separate without an invented repeat upfront charge or renewal', () => {
-    for (const file of ['coaching.html', 'fitness-coaching.html']) {
+    for (const file of ['fitness-coaching.html']) {
         const section = read(file).match(/<section id="ongoing-coaching">([\s\S]*?)<\/section>/)[1];
         for (const fact of ['three-month minimum', '$75', '$125', '45-minute supervised Zoom PT', 'Existing clients keep their agreed rates and terms']) assert.ok(section.toLowerCase().includes(fact.toLowerCase()), `${file}: ${fact}`);
         assert.doesNotMatch(section, /Plus.*\$120|data-plan=/);
@@ -45,8 +45,8 @@ test('current public pages cannot start mismatched legacy checkout or replace pr
     }
 });
 
-test('Learn and legal copy distinguish teaching from supervised workouts and preserve legacy terms', () => {
-    for (const file of ['plant-based-fitness.html', ...legal]) {
+test('legal copy preserves legacy teaching and coaching terms', () => {
+    for (const file of legal) {
         const text = visible(file);
         for (const fact of ['$125/week', '$120', '$1,370', 'ten learning sections', '45-minute Zoom teaching lesson']) assert.ok(text.includes(fact), `${file}: ${fact}`);
     }
@@ -58,7 +58,7 @@ test('Learn and legal copy distinguish teaching from supervised workouts and pre
 });
 
 test('primary entries and menus lead to current packages while campaign evidence is retained', () => {
-    assert.match(read('bio.html'), /href="\/coaching#starting-packages" data-bio-link="starting_packages"/);
+    for (const offer of ['zoom','online','face-to-face']) assert.ok(read('bio.html').includes('href="/coaching#' + offer + '"'));
     assert.match(read('balance.html'), /href="\/coaching#starting-packages"/);
     assert.doesNotMatch(read('site-navigation.js'), /textContent = 'Summer Ready Shred'|set\('source', 'plant_based_challenge'\)/);
     assert.match(read('public-offer-links.js'), /utm_source.*utm_medium.*utm_campaign/);
@@ -66,4 +66,16 @@ test('primary entries and menus lead to current packages while campaign evidence
     for (const file of pages) assert.doesNotMatch(read(file), /href="\/plant-based-challenge"[^>]*>Summer Ready Shred/);
 });
 
-test('retired home PT is absent while standard text and voice remain separate',()=>{assert.doesNotMatch(read('coaching.html'),/id="home-pt"|home_pt_package/);assert.match(read('coaching.html'),/49\.99/);assert.match(read('coaching.html'),/\$75/);});
+test('public coaching shows the three confirmed prices and routes each option to a call', () => {
+    const html = read('coaching.html');
+    const cards = Object.fromEntries([...html.matchAll(/<article id="(zoom|online|face-to-face)"[\s\S]*?<\/article>/g)].map(match=>[match[1],match[0]]));
+    assert.deepEqual(Object.keys(cards), ['zoom','online','face-to-face']);
+    for (const [offer, card] of Object.entries(cards)) {
+        assert.match(card, /weekly workout program[\s\S]*?meal plan[\s\S]*?Weekly accountability check-in/);
+        assert.ok(card.includes('href="/book?offer=' + offer + '"'));
+        if (offer === 'online') assert.match(card, /\$75<\/strong> <span>AUD per week/);
+        else assert.match(card, /\$125<\/strong> <span>AUD for the first session[\s\S]*?\$90 each/);
+    }
+    assert.doesNotMatch(html, /free.challenge|four-week|home_pt|\$120/i);
+    assert.match(html, /Included with every coaching option/);
+});
