@@ -210,7 +210,7 @@ async function logUsageEvent({ model, profile, label, input, data }) {
   }
 }
 
-export async function callOpenAIGeminiCompat(payload, { profile = 'default', label = 'openai-edge', models } = {}) {
+export async function callOpenAIGeminiCompat(payload, { profile = 'default', label = 'openai-edge', models, signal } = {}) {
   const apiKey = env('OPENAI_API_KEY');
   if (!apiKey) throw new Error('OPENAI_API_KEY not configured');
   const input = convertGeminiContentsToOpenAIInput(payload?.contents);
@@ -224,6 +224,7 @@ export async function callOpenAIGeminiCompat(payload, { profile = 'default', lab
     if (generationConfig.temperature != null) body.temperature = generationConfig.temperature;
 
     let response = await fetch('https://api.openai.com/v1/responses', {
+      signal,
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -237,6 +238,7 @@ export async function callOpenAIGeminiCompat(payload, { profile = 'default', lab
       const retryBody = { ...body };
       delete retryBody.temperature;
       response = await fetch('https://api.openai.com/v1/responses', {
+        signal,
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,

@@ -58,16 +58,19 @@ function scaleItem(item, scale) {
   item.calories = macroCalories(item);
 }
 
-function normalizeItem(item) {
+function normalizeItem(item, context) {
   item.protein_g = round1(item?.protein_g);
   item.carbs_g = round1(item?.carbs_g);
   item.fat_g = round1(item?.fat_g);
   item.fiber_g = round1(item?.fiber_g);
   item.portion_weight_g = numberValue(item?.portion_weight_g);
-  item.calories = macroCalories(item);
+  const sourced = context.useReferenceCalories && ['afcd', 'manufacturer'].includes(item.nutrition_source?.kind);
+  item.calories = sourced ? Math.max(0, round1(item.calories))
+    : macroCalories(item) + (context.availableCarbs ? Math.round(item.fiber_g * 2) : 0);
 }
 
 function applyPackagedDrinkGuard(item, nutritionData, context, adjustments) {
+  if (context.useReferenceCalories && ['afcd', 'manufacturer'].includes(item.nutrition_source?.kind)) return;
   const text = itemText(item, context);
   if (!isPackagedProteinDrink(item, context) || hasExplicitWholeContainer(text)) return;
 
@@ -88,7 +91,7 @@ function applyPackagedDrinkGuard(item, nutritionData, context, adjustments) {
   });
 }
 
-function recomputeTotalsFromItems(nutritionData) {
+function recomputeTotalsFromItems(nutritionData, context) {
   const totals = {
     calories: 0,
     protein_g: 0,
@@ -98,6 +101,8 @@ function recomputeTotalsFromItems(nutritionData) {
   };
 
   for (const item of nutritionData.foodItems || []) {
+    if (!item || typeof item !== 'object') continue;
+    totals.calories += numberValue(item.calories);
     totals.protein_g += numberValue(item.protein_g);
     totals.carbs_g += numberValue(item.carbs_g);
     totals.fat_g += numberValue(item.fat_g);
@@ -108,7 +113,7 @@ function recomputeTotalsFromItems(nutritionData) {
   totals.carbs_g = round1(totals.carbs_g);
   totals.fat_g = round1(totals.fat_g);
   totals.fiber_g = round1(totals.fiber_g);
-  totals.calories = macroCalories(totals);
+  totals.calories = context.useReferenceCalories ? Math.round(totals.calories) : macroCalories(totals);
   nutritionData.totals = totals;
 }
 
@@ -119,10 +124,10 @@ export function normalizeNutritionData(rawData, context = {}) {
   if (Array.isArray(nutritionData.foodItems)) {
     for (const item of nutritionData.foodItems) {
       if (!item || typeof item !== "object") continue;
-      normalizeItem(item);
+      normalizeItem(item, context);
       applyPackagedDrinkGuard(item, nutritionData, context, adjustments);
     }
-    recomputeTotalsFromItems(nutritionData);
+    recomputeTotalsFromItems(nutritionData, context);
   } else if (nutritionData.totals) {
     nutritionData.totals.calories = macroCalories(nutritionData.totals);
   }

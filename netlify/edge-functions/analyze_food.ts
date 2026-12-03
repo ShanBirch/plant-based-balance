@@ -1,6 +1,8 @@
 import { Context } from "@netlify/edge-functions";
 import { parseModelJsonObject } from "./lib/model-json.mjs";
 import { normalizeNutritionData } from "./lib/nutrition-normalizer.mjs";
+import { groundNutritionData } from "./lib/nutrition-grounding.mjs";
+import { selectNutritionReferences, NUTRITION_PORTION_INSTRUCTIONS } from "./lib/nutrition-reference-selector.mjs";
 import { callOpenAIGeminiCompat, shouldUseOpenAIPrimary } from "./lib/openai-responses.mjs";
 
 export default async function (request: Request, context: Context) {
@@ -33,7 +35,7 @@ export default async function (request: Request, context: Context) {
     // Model fallback chain: primary → gemini-2.5-flash → gemini-2.5-pro
     const modelFallbacks = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite-preview"];
 
-    const systemPrompt = only_verify
+    let systemPrompt = only_verify
       ? `You are a precise food verification AI. Your task is to verify if the provided image contains a meal that matches this description: "${description || 'a meal'}".
         INSTRUCTIONS:
         1. Verify if the image contains a legitimate edible meal.
@@ -84,7 +86,7 @@ export default async function (request: Request, context: Context) {
           "notes": "string",
           "meal_insight": "2-3 educational sentences about the nutritional highlights of this meal. Mention specific standout nutrients, interesting food-science facts about the ingredients, or how the components work together nutritionally."
         }
-        IMPORTANT: calories for each item and totals MUST equal (protein_g × 4) + (carbs_g × 4) + (fat_g × 9). Derive calories from the macros, do not estimate them independently.`
+        IMPORTANT: Use published nutrition energy when known; fallback estimates use available carbohydrate excluding fibre.`
       : `You are a precise nutrition analysis AI. Analyze the food in this image and provide accurate nutritional information.
 ${description ? `\nUSER'S MEAL DESCRIPTION: "${description}"\nThis description takes PRIORITY over visual estimation. If it specifies exact quantities or weights (e.g. "500g potato", "2 scoops protein powder"), use those numbers exactly — do not override them with visual guesses. Use the image only to identify any items not mentioned in the description.\n` : ''}
 INSTRUCTIONS:
@@ -146,7 +148,9 @@ IMPORTANT:
 - Keep food item names SHORT (max 30 chars)
 - Be realistic with portion sizes
 - Round numbers to 1 decimal place
-- CALORIES must be calculated strictly as: (protein_g × 4) + (carbs_g × 4) + (fat_g × 9). Do not estimate calories independently — derive them from the macros`;
+- Use published nutrition energy when known; fallback estimates use available carbohydrate excluding fibre.`;
+
+    systemPrompt += NUTRITION_PORTION_INSTRUCTIONS;
 
     const payload = {
       contents: [
@@ -247,10 +251,13 @@ IMPORTANT:
       throw new Error(`Empty AI response (finishReason: ${finishReason ?? "unknown"})`);
     }
 
-    const nutritionData = normalizeNutritionData(
-      parseModelJsonObject(aiText, "analyze_food nutrition JSON"),
-      { description }
-    );
+    const identified = parseModelJsonObject(aiText, "analyze_food nutrition JSON");
+    // Verification callers retain saved meal macros; avoid an unnecessary reference pass.
+    const grounded = only_verify ? identified : await groundNutritionData(identified, { description }, selectNutritionReferences);
+    const nutritionData = normalizeNutritionData(grounded, {
+      description, useReferenceCalories: !only_verify, availableCarbs: !only_verify,
+    });
+    if (!only_verify) console.log('[nutrition-grounding]', JSON.stringify(nutritionData.nutrition_grounding));
 
     return new Response(JSON.stringify({ success: true, data: nutritionData }), {
       status: 200,

@@ -1,6 +1,8 @@
 import type { Context } from "@netlify/edge-functions";
 import { parseModelJsonObject } from "./lib/model-json.mjs";
 import { normalizeNutritionData } from "./lib/nutrition-normalizer.mjs";
+import { groundNutritionData } from "./lib/nutrition-grounding.mjs";
+import { selectNutritionReferences, NUTRITION_PORTION_INSTRUCTIONS } from "./lib/nutrition-reference-selector.mjs";
 import { callOpenAIGeminiCompat, shouldUseOpenAIPrimary } from "./lib/openai-responses.mjs";
 
 type MealPlanMeal = {
@@ -368,7 +370,7 @@ export default async function (request: Request, context: Context) {
     // Keep nutrition text analysis on Flash-class models; do not escalate routine logging to Pro.
     const modelFallbacks = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
-    const systemPrompt = `You are a precise nutrition analysis AI. Analyze the following meal description and provide accurate nutritional information.
+    let systemPrompt = `You are a precise nutrition analysis AI. Analyze the following meal description and provide accurate nutritional information.
 MEAL DESCRIPTION: "${cleanDescription}"
 MEAL TYPE: "${mealType || 'Not specified'}"
 
@@ -430,7 +432,9 @@ IMPORTANT:
 - Keep food item names SHORT (max 30 chars)
 - Be realistic with portion sizes
 - Round numbers to 1 decimal place
-- CALORIES must be calculated strictly as: (protein_g × 4) + (carbs_g × 4) + (fat_g × 9). Do not estimate calories independently — derive them from the macros`;
+- Use published nutrition energy when known; fallback estimates use available carbohydrate excluding fibre.`;
+
+    systemPrompt += NUTRITION_PORTION_INSTRUCTIONS;
 
     const payload = {
       contents: [
@@ -530,7 +534,9 @@ IMPORTANT:
       return new Response(JSON.stringify({ error: "All Gemini models failed", details: lastError }), { status: 503 });
     }
 
-    nutritionData = normalizeNutritionData(nutritionData, { description: cleanDescription });
+    nutritionData = await groundNutritionData(nutritionData, { description: cleanDescription }, selectNutritionReferences);
+    nutritionData = normalizeNutritionData(nutritionData, { description: cleanDescription, useReferenceCalories: true, availableCarbs: true });
+    console.log('[nutrition-grounding]', JSON.stringify(nutritionData.nutrition_grounding));
 
     return new Response(JSON.stringify({ success: true, data: nutritionData }), {
       status: 200,
