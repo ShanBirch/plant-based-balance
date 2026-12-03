@@ -4203,8 +4203,15 @@ function pbbShareDrawStudioMetrics(ctx, metrics, x, y, width, palette, options =
 function pbbShareDrawStudioWorkoutLayout(ctx, cardPayload, width, contentBottom, target, textStyle, editor) {
     const palette = pbbShareStudioWorkoutPalette(editor);
     const isActivity = cardPayload.card_type === 'activity';
-    const title = String(isActivity ? (cardPayload.activity_label || 'Activity') : (cardPayload.workout_name || 'Workout')).toUpperCase();
-    const metrics = cardPayload.studio_hide_stats ? [] : (isActivity
+    const isFood = ['meal', 'nutrition'].includes(cardPayload.card_type);
+    const title = String(isFood ? (cardPayload.title || cardPayload.meal_name || cardPayload.meal_type || (cardPayload.card_type === 'meal' ? 'Meal' : 'Today')) : isActivity ? (cardPayload.activity_label || 'Activity') : (cardPayload.workout_name || 'Workout')).toUpperCase();
+    const metrics = cardPayload.studio_hide_stats || editor.showStats === false ? [] : (isFood
+        ? [
+            ['CALORIES', String(cardPayload.calories || cardPayload.total_calories || '—')],
+            ['PROTEIN', String(cardPayload.protein || '—')],
+            ['MEALS', String(cardPayload.meal_count || 1)]
+        ]
+        : isActivity
         ? [
             ['DURATION', String(cardPayload.duration || '-')],
             ['KCAL', String(cardPayload.calories || '-')],
@@ -4212,7 +4219,7 @@ function pbbShareDrawStudioWorkoutLayout(ctx, cardPayload, width, contentBottom,
         ]
         : pbbShareWorkoutMetrics(cardPayload));
     const isFeed = target === 'feed';
-    const kicker = isActivity ? 'ACTIVITY COMPLETE' : 'WORKOUT COMPLETE';
+    const kicker = isFood ? (cardPayload.card_type === 'meal' ? 'MEAL LOGGED' : 'NUTRITION CHECK-IN') : isActivity ? 'ACTIVITY COMPLETE' : 'WORKOUT COMPLETE';
     const canvasHeight = isFeed ? 1350 : 1920;
     const anchorY = canvasHeight * 0.68;
     const widthRatio = textStyle === 'compact' ? 0.86 : (textStyle === 'stamp' ? 0.62 : 0.78);
@@ -4933,7 +4940,7 @@ async function pbbShareDrawFullBleedMealCard(ctx, cardPayload, width, height, ta
         ctx.fillStyle = 'rgba(255,255,255,0.96)';
         ctx.font = '900 28px Arial, sans-serif';
         ctx.fillText('MEAL LOGGED', contentX, y);
-        y += 58;
+        y += 112;
         ctx.fillStyle = '#ffffff';
         pbbShareSetFittedFont(ctx, mealType.toUpperCase(), contentW, 112, 72);
         ctx.fillText(mealType.toUpperCase(), contentX, y);
@@ -5275,7 +5282,9 @@ async function renderBalanceShareCardImage(cardPayload, options = {}) {
     }
 
     if (cardType === 'meal' && primaryPhotoDataUrl) {
-        const drawMeal = () => pbbShareDrawFullBleedMealCard(ctx, Object.assign({}, cardPayload, { share_text_style: textStyle }), width, height, target);
+        const drawMeal = () => studioEditor && Number(studioEditor.version) >= 4
+            ? pbbShareDrawStudioWorkoutLayout(ctx, cardPayload, width, target === 'feed' ? height - 72 : height - 132, target, textStyle, studioEditor)
+            : pbbShareDrawFullBleedMealCard(ctx, Object.assign({}, cardPayload, { share_text_style: textStyle }), width, height, target);
         if (studioEditor) await pbbShareWithStudioOverlayTransform(ctx, width, height, studioEditor, drawMeal);
         else await drawMeal();
         pbbShareDrawStudioCaption(ctx, width, height, cardType, options);
@@ -5283,7 +5292,9 @@ async function renderBalanceShareCardImage(cardPayload, options = {}) {
     }
 
     if (cardType === 'nutrition' && primaryPhotoDataUrl) {
-        const drawNutrition = () => pbbShareDrawFullBleedNutritionCard(ctx, Object.assign({}, cardPayload, { share_text_style: textStyle }), width, height, target);
+        const drawNutrition = () => studioEditor && Number(studioEditor.version) >= 4
+            ? pbbShareDrawStudioWorkoutLayout(ctx, cardPayload, width, target === 'feed' ? height - 72 : height - 132, target, textStyle, studioEditor)
+            : pbbShareDrawFullBleedNutritionCard(ctx, Object.assign({}, cardPayload, { share_text_style: textStyle }), width, height, target);
         if (studioEditor) await pbbShareWithStudioOverlayTransform(ctx, width, height, studioEditor, drawNutrition);
         else await drawNutrition();
         pbbShareDrawStudioCaption(ctx, width, height, cardType, options);
@@ -6575,7 +6586,7 @@ async function useNutritionSharePhotoFile(file) {
                 overlayStyle: getBalanceShareOverlayStyle('nutrition'),
                 textStyle: getBalanceShareTextStyle('nutrition'),
                 onFeed: async () => shareNutritionToFeed(),
-                onInstagram: async () => shareNutritionToInstagram('story')
+                onInstagram: async studioShare => shareNutritionToInstagram('story', { preparedDataUrl: studioShare.renderedDataUrl })
             });
         }
     } catch (error) {
@@ -6798,7 +6809,7 @@ async function buildDailyNutritionInstagramPayload() {
     };
 }
 
-async function shareNutritionToInstagram(target = 'story') {
+async function shareNutritionToInstagram(target = 'story', options = {}) {
     if (!window.currentUser) {
         showToast('You must be logged in to share', 'error');
         return;
@@ -6817,6 +6828,8 @@ async function shareNutritionToInstagram(target = 'story') {
         const safeTarget = target === 'feed' ? 'feed' : 'story';
         const opened = await shareBalanceCardToInstagram(cardPayload, safeTarget, {
             photoDataUrl: cachedNutritionShareBase64 || null,
+            preparedDataUrl: options.preparedDataUrl || null,
+            animate: false,
             overlayStyle: getBalanceShareOverlayStyle('nutrition'),
             textStyle: getBalanceShareTextStyle('nutrition')
         });
