@@ -21402,11 +21402,11 @@ if (window._pbbIsIOSSafari) {
     <link rel="stylesheet" href="css/balance-menopause.css?v=5-shared-course-player">
     <script src="lib/balance-menopause.js?v=5-shared-course-player"></script>
     <script src="lib/coach-personalised-learn.js?v=3-experience-intro"></script>
-    <script src="lib/balance-course-layout.js?v=3-weekly-actions"></script>
+    <script src="lib/balance-course-layout.js?v=20261204-quiz-only"></script>
     <script src="lib/balance-course-weeks.js?v=2-owner-review"></script>
-    <script src="lib/balance-lead-course.js?v=2-week-cards"></script>
+    <script src="lib/balance-lead-course.js?v=20261204-quiz-only"></script>
     <script src="lib/balance-master-actions.js?v=2-external-videos"></script>
-    <script src="lib/balance-master-course.js?v=20261010-owner-review-7-external-videos"></script>
+    <script src="lib/balance-master-course.js?v=20261204-quiz-only"></script>
     <script>
     // On iOS Safari, defer learning-inline.js (888KB) to reduce memory pressure.
     // It's not needed until the user opens the Learn tab.
@@ -21417,11 +21417,11 @@ if (window._pbbIsIOSSafari) {
             });
             if (window.showQuizBattleInviteModal || learningAlreadyRequested) return;
             var s = document.createElement('script');
-      s.src = 'lib/learning-inline.js?v=20261101-menopause-specialist';
+      s.src = 'lib/learning-inline.js?v=20261204-quiz-only';
             document.head.appendChild(s);
         }, { once: true });
     } else {
-    document.write('<script src="lib/learning-inline.js?v=20261101-menopause-specialist"><\/script>');
+    document.write('<script src="lib/learning-inline.js?v=20261204-quiz-only"><\/script>');
     }
     </script>
     <!-- Battle System & Logic Overrides (130 lines — deferred on iOS) -->
