@@ -1,6 +1,6 @@
 # Opening quiz measurement
 
-The startup screen now offers five true-or-false questions from Balance Learn. The hypothesis is that an optional quiz makes the existing wait more engaging while preserving a quick route into the app.
+The startup screen offers five true-or-false questions from a 195-question Balance Learn pool. Each round covers Brain, Nutrition and Exercise. The device reserves a fresh set on every startup and rotates through the pool across 39 opens before reusing questions. The hypothesis is that an optional quiz makes the existing wait more engaging while preserving a quick route into the app.
 
 - Variant is `startup_true_false_v1`. The event is `app_startup_quiz_finished` on successful startup when the quiz was available.
 - Primary metric is the share of those launches with at least one answer.

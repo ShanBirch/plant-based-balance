@@ -165,7 +165,7 @@ self.PBB_OFFLINE_ASSETS = [
   "./js/dashboard/pbb-social-journey.js",
   "./js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff",
   "./js/dashboard/pbb-startup-quiz.js",
-  "./js/dashboard/pbb-startup-quiz.js?v=1",
+  "./js/dashboard/pbb-startup-quiz.js?v=2-rotation",
   "./js/dashboard/pbb-startup-shell.js",
   "./js/dashboard/pbb-startup-shell.js?v=4-critical-style-only",
   "./js/dashboard/pbb-weekly-checkin-preview.js",

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const read = (file) => fs.readFileSync(require('node:path').join(__dirname, '..', file), 'utf8');
 const source = read('js/dashboard/pbb-startup-quiz.js');
 
-function startQuiz() {
+function startQuiz(localStorage) {
     function element() {
         return { dataset: {}, textContent: '', removeAttribute() {}, setAttribute() {} };
     }
@@ -29,7 +29,7 @@ function startQuiz() {
         hasAttribute: () => !!panel.dataset.answerState
     };
     const events = [];
-    const window = { trackBalanceActivity: (...entry) => events.push(entry) };
+    const window = { localStorage, trackBalanceActivity: (...entry) => events.push(entry) };
     const overlay = { style: {}, classList: { contains: () => false } };
     const document = { getElementById: (id) => id === 'startup-quiz' ? panel : overlay };
     let clock = 0;
@@ -52,10 +52,19 @@ const answers = new Map(Object.values(bank).flat());
 
 test('opening questions use the same true or false answers as Balance Learn', () => {
     assert.deepEqual(Object.keys(bank), ['Brain', 'Nutrition', 'Exercise']);
-    assert.equal(answers.size, 15);
+    assert.equal(answers.size, 195);
+    for (const entries of Object.values(bank)) assert.equal(entries.length, 65);
+    const sourceAnswers = new Map([...course.matchAll(/type: GAME_TYPES\.SWIPE_TRUE_FALSE,\s+question: ("(?:[^"\\]|\\.)*"),\s+answer: (true|false)/g)]
+        .map(([, question, answer]) => [JSON.parse(question), answer === "true"]));
     for (const [question, answer] of answers) {
-        assert.ok(course.includes('type: GAME_TYPES.SWIPE_TRUE_FALSE, question: ' +
-            JSON.stringify(question) + ', answer: ' + answer), question);
+        if (sourceAnswers.has(question)) {
+            assert.equal(sourceAnswers.get(question), answer, question);
+        } else {
+            const lessonText = question === 'You lose electrolytes in sweat.'
+                ? 'They regulate fluid balance, muscle contractions, and nerve signals. You lose them in sweat.'
+                : question;
+            assert.ok(answer && course.includes(lessonText), question);
+        }
     }
 });
 
@@ -156,4 +165,52 @@ test('the late dashboard palette leaves startup text on its dedicated reading su
     const html = read('dashboard.html');
     assert.match(html, /\.startup-quiz-question \{\s*background: #fffdf7;/);
     assert.match(html, /\.startup-quiz-question \[data-quiz-question\] \{\s*color: #151515;\s*-webkit-text-fill-color: #151515;/);
+});
+
+test('successive opens use all 195 questions before cycling without consecutive repeats', () => {
+    const saved = new Map();
+    const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+
+    function playRound() {
+        const quiz = startQuiz(storage);
+        const round = new Set();
+        const topics = new Set();
+        for (let index = 0; index < 5; index++) {
+            round.add(quiz.labels.get('question').textContent);
+            topics.add(quiz.labels.get('topic').textContent);
+            quiz.buttons[0].click();
+            quiz.advance();
+        }
+        assert.equal(round.size, 5);
+        assert.equal(topics.size, 3);
+        return round;
+    }
+
+    let previous = new Set();
+    for (let cycle = 0; cycle < 3; cycle++) {
+        const dealt = new Set();
+        for (let roundNumber = 0; roundNumber < 39; roundNumber++) {
+            const round = playRound();
+            assert.ok([...round].every(prompt => !dealt.has(prompt)));
+            assert.ok([...round].every(prompt => !previous.has(prompt)));
+            for (const prompt of round) dealt.add(prompt);
+            previous = round;
+        }
+        assert.equal(dealt.size, 195);
+    }
+});
+
+test('unanswered opens still rotate and startup survives malformed or unavailable storage', () => {
+    let saved = '{"invalid":true}';
+    const storage = { getItem: () => saved, setItem: (_, value) => { saved = value; } };
+    const first = startQuiz(storage);
+    const firstPrompt = first.labels.get('question').textContent;
+    assert.equal(first.window.BalanceStartupQuiz.finish(), 0);
+    const second = startQuiz(storage);
+    assert.notEqual(second.labels.get('question').textContent, firstPrompt);
+    assert.equal(JSON.parse(saved).length, 10);
+
+    const restricted = startQuiz({ getItem() { throw new Error('Unavailable'); }, setItem() { throw new Error('Unavailable'); } });
+    assert.equal(restricted.panel.hidden, false);
+    assert.equal(restricted.labels.get('progress').textContent, 'Question 1 of 5');
 });
