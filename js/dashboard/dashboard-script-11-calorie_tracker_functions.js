@@ -128,6 +128,7 @@ async function submitSimpleMealText() {
         inputMethod: 'text',
         saveFn: async (nutritionData) => {
             await saveMealLogWithType({
+                meal_insight: nutritionData.meal_insight,
                 foodItems: nutritionData.foodItems,
                 totals: nutritionData.totals,
                 micronutrients: nutritionData.micronutrients,
@@ -489,6 +490,7 @@ async function submitQuickMealText() {
         inputMethod: 'text',
         saveFn: async (nutritionData) => {
             await saveMealLogWithType({
+                meal_insight: nutritionData.meal_insight,
                 foodItems: nutritionData.foodItems,
                 totals: nutritionData.totals,
                 micronutrients: nutritionData.micronutrients,
@@ -802,6 +804,7 @@ async function _processSingleQuickMeal(data) {
 
         const savedMeal = await saveMealLogWithType({
             photoUrl: nativePhotoUrl || undefined,
+            meal_insight: nutritionData.meal_insight,
             foodItems: nutritionData.foodItems || [],
             totals: nutritionData.totals || {},
             micronutrients: nutritionData.micronutrients || {},
@@ -1283,6 +1286,7 @@ async function submitMealDescription() {
         inputMethod: capturedInputMethod,
         saveFn: async (nutritionData) => {
             await saveMealLogWithType({
+                meal_insight: nutritionData.meal_insight,
                 foodItems: nutritionData.foodItems,
                 totals: nutritionData.totals,
                 micronutrients: nutritionData.micronutrients,
@@ -2943,6 +2947,7 @@ function scheduleMealFeedSharePrompt(meal, mealData) {
     if (mealData && mealData.suppressSharePrompt) return;
     if (String((meal && meal.meal_type) || (mealData && mealData.mealType) || '').toLowerCase() === 'water') return;
     if (window.BalancePrivateShareStudio?.isEnabled?.()) {
+        if (mealData && mealData.meal_insight) meal.meal_insight = mealData.meal_insight;
         window._pbbPrivateMealCompleteMeal = meal;
         window.BalancePrivateShareStudio.renderMealCompletePage?.(meal);
         return;
@@ -4198,6 +4203,7 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
 
         const savedMeal = await saveMealLogWithType({
             photoUrl,
+            meal_insight: data.pendingRecentMeal ? null : nutritionData.meal_insight,
             foodItems: finalFoodItems,
             totals: finalTotals,
             micronutrients: finalMicronutrients,
@@ -10450,6 +10456,7 @@ function showMealAnalysisSuccess(data, photoUrl, savedMeal) {
     }
 
     const privateMeal = savedMeal || window._pbbPrivateMealCompleteMeal;
+    if (privateMeal && data.meal_insight) privateMeal.meal_insight = data.meal_insight;
     if (privateMeal && window.BalancePrivateShareStudio?.renderMealCompletePage?.(privateMeal)) return;
     showMealBreakdownPopup(data, photoUrl, savedMeal);
 }

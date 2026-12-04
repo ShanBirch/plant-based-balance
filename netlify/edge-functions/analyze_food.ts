@@ -84,7 +84,7 @@ export default async function (request: Request, context: Context) {
           },
           "confidence": "high/medium/low",
           "notes": "string",
-          "meal_insight": "2-3 educational sentences about the nutritional highlights of this meal. Mention specific standout nutrients, interesting food-science facts about the ingredients, or how the components work together nutritionally."
+          "meal_insight": "1-2 short, plain-language sentences describing THIS specific food or drink and its actual nutritional benefits. Name its ingredients and explain what they contribute using the analysed serving and nutrients. Do not give generic balanced-diet advice, discuss estimates, or invent benefits. Only call it high-protein, high-fibre or low-calorie when the nutrition supports that claim. For kombucha, describe fermented tea and mention live cultures only conditionally; never promise improved gut health. For treats, describe their energy and any relevant limitation without judgement."
         }
         IMPORTANT: Use published nutrition energy when known; fallback estimates use available carbohydrate excluding fibre.`
       : `You are a precise nutrition analysis AI. Analyze the food in this image and provide accurate nutritional information.
@@ -140,7 +140,7 @@ RESPONSE FORMAT - Return ONLY valid JSON with this exact structure:
   },
   "confidence": "high/medium/low",
   "notes": "Any additional observations or caveats about the analysis",
-  "meal_insight": "2-3 educational sentences about the nutritional highlights of this meal. Mention specific standout nutrients, interesting food-science facts about the ingredients, or how the components work together nutritionally."
+  "meal_insight": "1-2 short, plain-language sentences describing THIS specific food or drink and its actual nutritional benefits. Name its ingredients and explain what they contribute using the analysed serving and nutrients. Do not give generic balanced-diet advice, discuss estimates, or invent benefits. Only call it high-protein, high-fibre or low-calorie when the nutrition supports that claim. For kombucha, describe fermented tea and mention live cultures only conditionally; never promise improved gut health. For treats, describe their energy and any relevant limitation without judgement."
 }
 
 IMPORTANT:

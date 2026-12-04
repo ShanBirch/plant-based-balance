@@ -244,9 +244,16 @@
   }
 
   function mealNutritionLesson(meal, name) {
+    // Analysis copy is separate from notes, which describe estimation/matching.
+    if (typeof meal.meal_insight === 'string' && meal.meal_insight.trim()) return meal.meal_insight.trim();
     var protein = Number(meal.protein_g) || 0;
     var calories = Number(meal.calories) || 0;
-    var text = name.toLowerCase();
+    var foods = Array.isArray(meal.food_items) ? meal.food_items : [];
+    var text = (name + ' ' + foods.map(function (item) { return item.name || ''; }).join(' ')).toLowerCase();
+    if (/\bkombucha\b/.test(text)) {
+      var lowEnergy = calories > 0 && calories <= 40 ? 'This serving has about ' + Math.round(calories) + ' calories, making it a light drink option. ' : '';
+      return lowEnergy + 'Kombucha is fermented tea. Some varieties contain live cultures, but these vary by product and do not guarantee a gut-health benefit.';
+    }
     var proteinSource = /\b(tofu|tempeh|beans?|lentils?|chickpeas?|edamame|eggs?|yog[hu]urt|fish|chicken|beef|protein powder)\b/.test(text);
     var substantialProtein = protein >= 5 && calories > 0 && protein * 4 / calories >= 0.2;
     var lesson = [];
@@ -266,7 +273,13 @@
     } else if (/\b(rice|pasta|bread|potato|potatoes)\b/.test(text)) {
       lesson.push('Carbohydrate foods help fuel movement and replenish stored energy after exercise. Your serving can vary with your appetite and activity.');
     }
-    if (!lesson.length) lesson.push('Think about what this meal brings to your day: protein supports muscle repair, carbohydrate fuels activity, and fibre supports bowel health. A mix of foods across the day helps cover these needs; no single food has to do everything.');
+    if (!lesson.length && /\b(nuts?|almonds?|walnuts?|seeds?|avocado|olive oil)\b/.test(text)) {
+      lesson.push(name + ' contributes fats that help your body absorb fat-soluble vitamins. Nuts, seeds, avocado and olive oil provide mainly unsaturated fats.');
+    }
+    if (!lesson.length && Number(meal.fiber_g) >= 3) lesson.push(name + ' provides about ' + Math.round(Number(meal.fiber_g)) + ' g of fibre in this serving, supporting bowel regularity and helping you feel satisfied.');
+    if (!lesson.length && Number(meal.carbs_g) >= 10) lesson.push(name + ' provides carbohydrate to fuel activity and replenish stored energy after exercise.');
+    if (!lesson.length && /\b(tea|coffee)\b/.test(text)) lesson.push(name + ' contributes fluid to your day. Its caffeine content depends on the type and preparation.');
+    if (!lesson.length) lesson.push(name + (calories > 0 ? ' provides about ' + Math.round(calories) + ' calories in this serving.' : ' is logged, but there is not enough ingredient information to identify a specific nutritional benefit.'));
     return lesson.join('\n\n');
   }
 

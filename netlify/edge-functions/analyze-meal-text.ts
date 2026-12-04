@@ -298,7 +298,7 @@ function mealPlanNutritionData(
     micronutrients: {},
     confidence: "high",
     notes: `Matched ${meal.name} from your active meal plan${removalNote}.`,
-    meal_insight: `${meal.name} was matched from your active meal plan${removalNote}, so the saved plan calories and macros were used instead of re-estimating the whole meal from text.`,
+    meal_insight: "",
     matched_meal_plan: {
       meal_id: meal.id,
       plan_id: meal.plan_id,
@@ -424,7 +424,7 @@ RESPONSE FORMAT - Return ONLY valid JSON with this exact structure:
   },
   "confidence": "high/medium/low",
   "notes": "Any additional observations or caveats about the analysis",
-  "meal_insight": "1 short educational sentence about the nutritional highlight of this meal."
+  "meal_insight": "1-2 short, plain-language sentences describing THIS specific food or drink and its actual nutritional benefits. Name its ingredients and explain what they contribute using the analysed serving and nutrients. Do not give generic balanced-diet advice, discuss estimates, or invent benefits. Only call it high-protein, high-fibre or low-calorie when the nutrition supports that claim. For kombucha, describe fermented tea and mention live cultures only conditionally; never promise improved gut health. For treats, describe their energy and any relevant limitation without judgement."
 }
 
 IMPORTANT:

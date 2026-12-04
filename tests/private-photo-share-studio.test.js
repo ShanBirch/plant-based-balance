@@ -176,10 +176,10 @@ test('members receive the progress-first workout completed page', () => {
 test('private reveal, tour, and cache-busted modules ship together', () => {
   assert.match(dashboard, /photo-share-studio-all-members-v1/);
   assert.match(dashboard, /BalancePrivateShareStudio\.isEnabled\(\)/);
-  assert.match(dashboard, /pbb-private-share-studio\.js\?v=22-meal-nutrition-lesson/);
+  assert.match(dashboard, /pbb-private-share-studio\.js\?v=23-specific-meal-benefits/);
   assert.match(dashboard, /dashboard-script-10-points_widget_functions\.js\?v=[^"\s]+/);
   assert.match(dashboard, /dashboard-script-10-points_widget_functions\.js\?v=[^'\"]+/);
-  assert.match(dashboard, /dashboard-script-11-calorie_tracker_functions\.js\?v=42-meal-photo-recovery/);
+  assert.match(dashboard, /dashboard-script-11-calorie_tracker_functions\.js\?v=43-specific-meal-benefits/);
   assert.match(serviceWorker, /const CACHE_NAME = 'pbb-app-v[0-9]+-[^']+'/);
 });
 
