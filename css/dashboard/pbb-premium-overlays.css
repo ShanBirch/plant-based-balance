@@ -3048,7 +3048,8 @@ h4,
     color: #f8f7f2 !important;
 }
 
-p,
+/* The startup overlay uses its own paired ink and background colors. */
+p:where(:not(#login-loading-overlay *)),
 .calorie-widget-meta,
 .nutrition-period-date,
 .calorie-separator,

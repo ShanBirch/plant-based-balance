@@ -148,3 +148,12 @@ test('startup removes an unanswered quiz immediately and leaves an earned score 
         }
     }
 });
+
+test('the late dashboard palette leaves startup text on its dedicated reading surface', () => {
+    const lateTheme = read('css/dashboard/pbb-premium-overlays.css');
+    assert.match(lateTheme, /p:where\(:not\(#login-loading-overlay \*\)\),\s*\.calorie-widget-meta,/);
+
+    const html = read('dashboard.html');
+    assert.match(html, /\.startup-quiz-question \{\s*background: #fffdf7;/);
+    assert.match(html, /\.startup-quiz-question \[data-quiz-question\] \{\s*color: #151515;\s*-webkit-text-fill-color: #151515;/);
+});

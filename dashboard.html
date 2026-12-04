@@ -22,6 +22,17 @@ html:not([data-pbb-shell-ready]) body > .container { visibility: hidden !importa
 }
 html[data-pbb-theme="dark"] #login-loading-overlay { background: var(--pbb-loading-bg, #191510); }
 #login-loading-overlay > * { max-width: 100%; }
+/* The prompt and score share one opaque reading surface in either theme.
+   Apply the ink directly to the text node's element for native WebViews. */
+#startup-quiz .startup-quiz-question {
+    background: #fffdf7;
+    border-radius: 10px;
+    padding: 8px 10px;
+}
+#startup-quiz .startup-quiz-question [data-quiz-question] {
+    color: #151515;
+    -webkit-text-fill-color: #151515;
+}
 
 /* Retired FitGotchi combat surfaces. Keep legacy DOM hooks inert for older
    cached helpers; XP, character animations and community games are unchanged. */
@@ -628,7 +639,7 @@ if (!window._pbbIsIOSSafari && !window._pbbIsNativeAndroid) {
 <!-- Early stub definitions to prevent "undefined" errors before main scripts load -->
 <script src="js/dashboard/script_part_4.js?v=theme-toggle-shell-v2"></script>
 
-<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=89-startup-quiz-contrast">
+<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=90-startup-quiz-reading-surface">
 <link rel="stylesheet" href="css/learn-action-review.css?v=4-balance-layout">
 <link rel="stylesheet" href="css/dashboard/pbb-social-journey.css?v=28-learn-weekly-actions">
 
@@ -679,7 +690,7 @@ html.pbb-coached-month #social-journey-card { display:none!important; }
             </div>
             <div class="startup-quiz-steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
             <p class="startup-quiz-intro" data-quiz-intro>Can you get 5 right while Balance opens?</p>
-            <p class="startup-quiz-question" aria-live="polite" aria-atomic="true" data-quiz-question></p>
+            <p class="startup-quiz-question" aria-live="polite" aria-atomic="true"><span data-quiz-question></span></p>
             <div class="startup-quiz-buttons" role="group" aria-label="Choose an answer">
                 <button type="button" data-quiz-answer="true">True</button>
                 <button type="button" data-quiz-answer="false">False</button>
@@ -19106,7 +19117,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 
-<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261101-free-picker-theme-v3">
+<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261204-startup-quiz-contrast">
 <link rel="stylesheet" href="css/dashboard/pbb-quiz-theme.css?v=5-shared-player">
 <link rel="stylesheet" href="css/dashboard/pbb-weighin-theme.css?v=1-balance-gold">
 <link rel="stylesheet" href="css/dashboard/pbb-meal-plan.css?v=20260918-compact-3-six-weeks">
