@@ -243,6 +243,33 @@
     window._pbbPrivateMealCompleteMeal = null;
   }
 
+  function mealNutritionLesson(meal, name) {
+    var protein = Number(meal.protein_g) || 0;
+    var calories = Number(meal.calories) || 0;
+    var text = name.toLowerCase();
+    var proteinSource = /\b(tofu|tempeh|beans?|lentils?|chickpeas?|edamame|eggs?|yog[hu]urt|fish|chicken|beef|protein powder)\b/.test(text);
+    var substantialProtein = protein >= 5 && calories > 0 && protein * 4 / calories >= 0.2;
+    var lesson = [];
+    if (substantialProtein) {
+      lesson.push('This serving contributes protein, which helps repair and maintain muscle after training. Protein can also help you feel satisfied between meals.');
+    } else if (proteinSource) {
+      lesson.push('This meal includes a food that can contribute protein. Protein helps repair and maintain muscle; how much you get depends on the ingredients and serving size.');
+    }
+    if (/\b(bliss balls?|protein balls?|energy balls?)\b/.test(text)) {
+      lesson.push('Bliss balls vary a lot by recipe. Nuts, seeds and dried fruit can make them an energy-dense snack, so a small serving can provide plenty of fuel. A protein-style name alone does not tell you how much protein is inside.');
+    } else if (/\b(chocolate|candy|lollies|confectionery)\b/.test(text)) {
+      lesson.push('Chocolate can fit into a balanced diet and be enjoyed for taste. Many chocolate bars provide concentrated energy with relatively little protein or fibre, so they may be less filling on their own. Pairing one with yoghurt or fruit can make a more substantial snack.');
+    } else if (/\b(beans?|lentils?|chickpeas?|oats?|wholegrain|whole grain)\b/.test(text)) {
+      lesson.push('Foods such as legumes and whole grains contribute fibre, which supports bowel health and can help a meal feel more filling.');
+    } else if (/\b(vegetables?|broccoli|spinach|carrots?|salad|fruit|berries|apple|banana)\b/.test(text)) {
+      lesson.push('Fruit and vegetables add variety, fibre and micronutrients. Including different types across the week helps cover a wider range of nutrients.');
+    } else if (/\b(rice|pasta|bread|potato|potatoes)\b/.test(text)) {
+      lesson.push('Carbohydrate foods help fuel movement and replenish stored energy after exercise. Your serving can vary with your appetite and activity.');
+    }
+    if (!lesson.length) lesson.push('Think about what this meal brings to your day: protein supports muscle repair, carbohydrate fuels activity, and fibre supports bowel health. A mix of foods across the day helps cover these needs; no single food has to do everything.');
+    return lesson.join('\n\n');
+  }
+
   function renderMealCompletePage(meal) {
     if (!meal || !isEnabled() || String(meal.meal_type || '').toLowerCase() === 'water') return false;
     ensureWorkoutCompleteStyles();
@@ -256,7 +283,7 @@
     var foods = Array.isArray(meal.food_items) ? meal.food_items : [];
     var name = String(foods.map(function (item) { return item.name; }).filter(Boolean).slice(0, 3).join(', ') || meal.meal_type || 'Meal');
     var estimate = String(meal.notes || meal.meal_description || '').trim();
-    var options = { kicker: 'Meal logged', sectionLabel: 'Nutrition', emoji: '🥗', title: name, copy: estimate || 'Your meal is saved.',
+    var options = { kicker: 'Meal logged', sectionLabel: 'Nutrition', emoji: '🥗', title: name, copy: mealNutritionLesson(meal, name),
       stats: [{ value: String(Math.round(Number(meal.calories) || 0)), label: 'Calories' }, { value: String(Math.round(Number(meal.protein_g) || 0)) + ' g', label: 'Protein' }],
       details: [{ label: 'Carbs', value: String(Math.round(Number(meal.carbs_g) || 0)) + ' g' }, { label: 'Fat', value: String(Math.round(Number(meal.fat_g) || 0)) + ' g' }],
       onDone: closeMealCompletePage,
@@ -267,7 +294,7 @@
     page.setAttribute('aria-modal', 'true');
     page.querySelector('.pwc-title').id = 'pbb-meal-confirmation-title';
     page.setAttribute('aria-labelledby', 'pbb-meal-confirmation-title');
-    page.querySelector('.pwc-celebration').textContent = estimate ? 'About this estimate' : 'Saved to Balance';
+    page.querySelector('.pwc-celebration').textContent = 'What this meal offers';
     var main = page.querySelector('.pwc-main');
     main.insertBefore(page.querySelector('.pwc-title'), main.firstChild);
     page.querySelector('.pwc-hero-mark').remove();
@@ -278,6 +305,15 @@
     summary.textContent = 'Nutrition details';
     nutrition.before(disclosure);
     disclosure.append(summary, nutrition);
+    var estimateDisclosure = document.createElement('details');
+    estimateDisclosure.className = 'pwc-meal-details';
+    var estimateSummary = document.createElement('summary');
+    estimateSummary.textContent = 'About this estimate';
+    var estimateCopy = document.createElement('p');
+    estimateCopy.className = 'pwc-copy';
+    estimateCopy.textContent = estimate || 'Nutrition and portions are estimates. Ingredients, preparation and serving size can change the totals.';
+    estimateDisclosure.append(estimateSummary, estimateCopy);
+    disclosure.after(estimateDisclosure);
     var actions = page.querySelector('.pwc-actions');
     var done = actions.querySelector('[data-complete-done]');
     var share = actions.querySelector('[data-complete-share]');

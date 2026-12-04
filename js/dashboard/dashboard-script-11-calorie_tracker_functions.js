@@ -6,6 +6,8 @@
 let mealCameraSource = 'widget'; // Track where camera was opened from
 let mealCameraStream = null; // Camera stream (legacy, no longer used)
 let capturedMealFile = null; // Captured meal photo file
+const mealCapturedPhotoPreviewUrls = new Map();
+const mealPhotoRecoveryInFlight = new Set();
 const mealCapturedPhotoFallbacks = new Map(); // Original photos awaiting a successful upload
 let selectedMealType = 'breakfast'; // Default meal type
 let selectedInputMethod = null; // 'photo', 'text', or 'voice'
@@ -2067,17 +2069,24 @@ function getMealSharePhotoUrl(meal) {
         if (url) return url;
     }
 
-    return '';
+    return typeof mealCapturedPhotoPreviewUrls !== 'undefined' && meal.id
+        ? mealCapturedPhotoPreviewUrls.get(String(meal.id)) || '' : '';
 }
 
 function rememberMealCapturedPhotoFallback(meal, file) {
     if (!meal || !meal.id || !file) return;
     mealCapturedPhotoFallbacks.set(String(meal.id), file);
+    if (!mealCapturedPhotoPreviewUrls.has(String(meal.id))) {
+        mealCapturedPhotoPreviewUrls.set(String(meal.id), URL.createObjectURL(file));
+    }
+    persistMealPhotoRecovery(meal.id, file).catch(() => {});
 
     // Keep this short-lived recovery cache bounded on long-running sessions.
     while (mealCapturedPhotoFallbacks.size > 8) {
         const oldestKey = mealCapturedPhotoFallbacks.keys().next().value;
         mealCapturedPhotoFallbacks.delete(oldestKey);
+        URL.revokeObjectURL(mealCapturedPhotoPreviewUrls.get(oldestKey));
+        mealCapturedPhotoPreviewUrls.delete(oldestKey);
     }
 }
 
@@ -2089,6 +2098,54 @@ function getMealCapturedPhotoFallback(meal) {
 function clearMealCapturedPhotoFallback(meal) {
     if (!meal || !meal.id) return;
     mealCapturedPhotoFallbacks.delete(String(meal.id));
+    URL.revokeObjectURL(mealCapturedPhotoPreviewUrls.get(String(meal.id)));
+    mealCapturedPhotoPreviewUrls.delete(String(meal.id));
+    persistMealPhotoRecovery(meal.id, null).catch(() => {});
+}
+
+// Keep upload failures on this device, scoped to the signed-in member.
+async function persistMealPhotoRecovery(mealId, file, readOnly = false) {
+    const userId = window.currentUser?.id;
+    if (!userId || typeof indexedDB === 'undefined') return null;
+    const key = userId + ':' + mealId;
+    const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('balance-meal-photo-recovery', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('photos');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    try {
+        return await new Promise((resolve, reject) => {
+            const tx = db.transaction('photos', readOnly ? 'readonly' : 'readwrite');
+            const store = tx.objectStore('photos');
+            const request = readOnly ? store.get(key) : file ? store.put(file, key) : store.delete(key);
+            tx.oncomplete = () => resolve(readOnly ? request.result : null);
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error);
+        });
+    } finally { db.close(); }
+}
+
+async function recoverMealPhotoForDetail(meal) {
+    const owner = window.currentUser?.id;
+    if (!owner || !meal?.id || mealPhotoRecoveryInFlight.has(meal.id)) return;
+    const savedUrl = getMealSharePhotoUrl(meal);
+    if (savedUrl && !savedUrl.startsWith('blob:')) return;
+    mealPhotoRecoveryInFlight.add(meal.id);
+    try {
+        const file = getMealCapturedPhotoFallback(meal) || await persistMealPhotoRecovery(meal.id, null, true);
+        if (!file || window.currentUser?.id !== owner) return;
+        rememberMealCapturedPhotoFallback(meal, file);
+        // Show the captured photo immediately while retrying its permanent upload.
+        if (currentMealsList[currentEditingMealIndex]?.id === meal.id) openMealDetailPopup(currentEditingMealIndex);
+        const attached = await attachPhotoToMealForFeedShare(meal, file);
+        if (window.currentUser?.id !== owner) return;
+        Object.assign(meal, attached);
+        clearMealCapturedPhotoFallback(meal);
+        if (currentMealsList[currentEditingMealIndex]?.id === meal.id) openMealDetailPopup(currentEditingMealIndex);
+    } catch (error) {
+        console.warn('Meal photo retained on this device; upload retry failed:', error);
+    } finally { mealPhotoRecoveryInFlight.delete(meal.id); }
 }
 
 function getMealPhotoUrlForSave(mealData) {
@@ -9717,6 +9774,7 @@ function renderMealsList(meals) {
 function openMealDetailPopup(index) {
     const meal = currentMealsList[index];
     if (!meal) return;
+    recoverMealPhotoForDetail(meal);
 
     // Track which meal is being viewed for edit functionality
     currentEditingMealIndex = index;

@@ -49,3 +49,11 @@ test('meal detail view uses the same resolved photo as the card', () => {
         /<img src="\$\{meal\.photo_url\}"/
     );
 });
+
+ test('a retained camera photo appears in meal details when upload failed', () => {
+    const context = { mealCapturedPhotoPreviewUrls: new Map([['meal-1', 'blob:retained-camera-photo']]) };
+    vm.runInNewContext(`${extractPhotoResolvers()}\nthis.resolve = getMealSharePhotoUrl;`, context);
+    assert.equal(context.resolve({ id:'meal-1', photo_url:'text-input' }), 'blob:retained-camera-photo');
+    assert.equal(context.resolve({ id:'meal-2', photo_url:'text-input' }), '');
+    assert.equal(context.resolve({ id:'meal-1', photo_url:'https://images.example/saved.jpg' }), 'https://images.example/saved.jpg');
+});
