@@ -2,7 +2,7 @@
 
 ## 5 December 2026 — Christmas fitness hooks for Facebook outreach
 
-Shannon approved the direct year-end fitness hook and delegated group-specific variations for future Christmas Facebook group posts. Open on a recognisable fitness goal or restart pattern, show the real interruption and how coaching fits, then make the eligible offer and use the approved CHRISTMAS CTA where permitted. Adapt the hook, example and coaching format to the verified audience. Keep the approved discount, deadline, exclusions and commitment disclosures. This approval covers the community outreach campaign.
+Shannon approved the direct year-end fitness hook and delegated group-specific variations for future Christmas Facebook group posts. Open on a recognisable fitness goal or restart pattern, show the real interruption and how coaching fits, then make the eligible offer and use the approved CHRISTMAS CTA where permitted. Adapt the hook, example and coaching format to the verified audience. Keep the approved discount, deadline, exclusions and commitment disclosures. This approval covers the community outreach campaign. Shannon then confirmed the same fitness-first voice is the default for future regular Facebook group promotions. Start with a desired fitness outcome and a recognisable obstacle, show the specific coaching support available, and finish with a clear next step. Write it in Shannon's direct, conversational voice and tailor the language and eligible service to the actual audience. The seasonal hook and terms apply during the Christmas campaign.
 
 ## 22 November 2026 — restore the clean Instagram cover family
 
