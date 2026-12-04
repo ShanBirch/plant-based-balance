@@ -1,5 +1,9 @@
 # Shannon Content Edit Memory
 
+## 5 December 2026 — Christmas fitness hooks for Facebook outreach
+
+Shannon approved the direct year-end fitness hook and delegated group-specific variations for future Christmas Facebook group posts. Open on a recognisable fitness goal or restart pattern, show the real interruption and how coaching fits, then make the eligible offer and use the approved CHRISTMAS CTA where permitted. Adapt the hook, example and coaching format to the verified audience. Keep the approved discount, deadline, exclusions and commitment disclosures. This approval covers the community outreach campaign.
+
 ## 22 November 2026 — restore the clean Instagram cover family
 
 Shannon rejected the mixed newest cover treatments after comparing them with the older black / cream / black-and-white-photo grid. He confirmed he will supply his own black-and-white photos, while Codex handles the designed posts and Reel covers. Default to near-black with tall condensed cream typography or warm cream with bold black typography, a short centred headline, muted-gold emphasis and a narrow rule, generous negative space, and the actual quiet Balance mark. Remove cover diagrams, subtitle strips, presenter bubbles, heavy footer bands and competing labels. Keep the substantive teaching, human footage and active visual editing inside the video. This feedback changes the cover system, not the approved videos, captions or publication dates.
