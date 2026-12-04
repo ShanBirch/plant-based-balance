@@ -20,13 +20,25 @@
         [/\b(?:lat pull[ -]?down|pull[ -]?ups?|chin[ -]?ups?)\b/i,
             [['Pull Up', 'Pull-up bar'], ['Machine Assisted Wide Grip Pull Up', 'Assisted pull-up machine'], ['Wide Grip Lat Pulldown', 'Cable machine'], ['Narrow Grip Lat Pulldown', 'Cable machine']]],
         [/\b(?:biceps?|preacher|hammer) curls?\b/i,
-            [['Dumbbell Bicep Curl', 'Dumbbells'], ['Dumbbell Hammer Curl', 'Dumbbells'], ['Barbell Bicep Curl', 'Barbell']]]
+            [['Dumbbell Bicep Curl', 'Dumbbells'], ['Dumbbell Hammer Curl', 'Dumbbells'], ['Barbell Bicep Curl', 'Barbell']]],
+        [/\blateral raises?\b/i,
+            [['Dumbbell Lateral Raise', 'Dumbbells'], ['Band Lateral Raise', 'Resistance band'], ['Dumbbell Single Arm Lateral Raise', 'Dumbbell']]],
+        [/\bcalf raises?\b/i,
+            [['Body Weight Calf Raise', 'No equipment'], ['Dumbbell Calf Raise', 'Dumbbells'], ['Band Calf Raise', 'Resistance band']]],
+        [/\b(?:leg|hamstring) curls?\b/i,
+            [['Slider Single Leg Hamstring Curl', 'Slider'], ['Suspension Hamstring Curl', 'Suspension trainer'], ['Machine Lying Leg Curl', 'Leg curl machine']]],
+        [/\btriceps? (?:extensions?|pushdowns?)\b/i,
+            [['Dumbbell Lying Tricep Extension', 'Dumbbells'], ['Band Overhead Tricep Extension', 'Resistance band'], ['Cable Rope Tricep Extension', 'Cable machine']]],
+        [/\bhip abductions?\b/i,
+            [['Lying Hip Abductions', 'No equipment'], ['Mini Band Standing Hip Abduction', 'Mini band'], ['Mini Band Side Lying Hip Abduction', 'Mini band']]],
+        [/\bchest fly(?:es|s)?\b/i,
+            [['Dumbbell Flat Bench Chest Fly', 'Dumbbells + bench'], ['Band Anchored Chest Fly', 'Resistance band + anchor'], ['Cable Standing Horizontal Chest Fly', 'Cable machine']]]
     ];
     const videoPattern = /^(?:\/assets\/exercise-videos\/compat\/|https:\/\/f005\.backblazeb2\.com\/file\/plantbasedbalancestories\/balance-social\/app-exercise-videos\/phone-v1\/)[^?#]+\.mp4$/i;
 
     function movementGroup(name) {
         const lower = name.toLowerCase();
-        if (/\b(?:jump|hold|plank|stretch|fly|upright)\b|\b(?:to|into)\b/.test(lower)) return null;
+        if (/\b(?:jump(?:ing)?|hold|plank|stretch|upright|farmer|pilates|piked?|plyo(?:metric)?|handstand)\b|\b(?:to|into|with)\b/.test(lower)) return null;
         // Check split squats before the wider squat group.
         if (/\bsplit squats?\b/.test(lower)) return groups[2];
         return groups.find(([match]) => match.test(lower));
@@ -38,7 +50,15 @@
             && catalog[candidate] !== currentUrl && !occupied.has(candidate.toLowerCase());
         const group = movementGroup(name);
         if (!query) {
-            return (group?.[1] || []).filter(([candidate]) => hasDemo(candidate))
+            const seen = new Set();
+            const related = group ? Object.keys(catalog).filter(candidate => movementGroup(candidate) === group)
+                .sort((a, b) => a.length - b.length || a.localeCompare(b)) : [];
+            return [...(group?.[1] || []), ...related.map(candidate => [candidate])]
+                .filter(([candidate]) => {
+                    if (!hasDemo(candidate) || seen.has(catalog[candidate])) return false;
+                    seen.add(catalog[candidate]);
+                    return true;
+                })
                 .map(([candidate, equipment]) => ({ name: candidate, equipment, keepTarget: true }));
         }
         const terms = query.toLowerCase().split(/\s+/);
@@ -61,8 +81,10 @@
     async function loadProgramChoices(client, userId, programKey, names) {
         const keys = [...new Set(names.map(name => programRowKey(programKey, name)))];
         if (!keys.length) return new Map();
-        const { data, error } = await client.from('workout_customizations')
+        const request = client.from('workout_customizations')
             .select('workout_key,added_exercises').eq('user_id', userId).in('workout_key', keys);
+        const { data, error } = await (typeof request.abortSignal === 'function' && typeof AbortSignal.timeout === 'function'
+            ? request.abortSignal(AbortSignal.timeout(2400)) : request);
         if (error) throw error;
         const rows = new Map((data || []).map(row => [row.workout_key, row.added_exercises?.[0]?.name]));
         return new Map(names.map(name => [name, rows.get(programRowKey(programKey, name))]));
@@ -109,7 +131,7 @@
 
     function open(card, returnFocus) {
         const name = card?.dataset.exerciseName;
-        if (!name || !card.parentElement || document.getElementById('workout-switch-dialog') || typeof EXERCISE_VIDEOS === 'undefined') return;
+        if (!name || !card.parentElement || document.getElementById('workout-switch-dialog')) return;
 
         const dialog = document.createElement('dialog');
         dialog.id = 'workout-switch-dialog';
@@ -121,7 +143,6 @@
                     <button type="button" class="workout-switch-close" aria-label="Close exercise picker" autofocus>×</button>
                 </header>
                 <input type="search" class="workout-switch-search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off">
-                <label class="workout-switch-keep" hidden><input type="checkbox"> Keep for this program</label>
                 <div class="workout-switch-scroll">
                     <p class="workout-switch-status" role="status" hidden></p>
                     <div class="workout-switch-list"></div>
@@ -129,27 +150,22 @@
             </div>`;
         const close = dialog.querySelector('.workout-switch-close');
         const search = dialog.querySelector('.workout-switch-search');
-        const keep = dialog.querySelector('.workout-switch-keep');
         const status = dialog.querySelector('.workout-switch-status');
         const programKey = card.dataset.switchProgramKey;
         const programOriginal = card.dataset.switchProgramOriginal;
         const userId = root.currentUser?.id;
         const client = root.supabaseClient;
-        keep.hidden = !programKey || !programOriginal || !userId || !client || !!root.isAdminViewing;
+        const canKeep = !!(programKey && programOriginal && userId && client && !root.isAdminViewing);
         const results = dialog.querySelector('.workout-switch-list');
         const original = dialog.querySelector('.workout-switch-original');
-        original.textContent = name + ' · This workout only';
+        original.textContent = name;
         const occupied = new Set([...card.parentElement.querySelectorAll(':scope > .exercise-logger-card[data-exercise-name]')]
             .map(element => element.dataset.exerciseName.toLowerCase()));
         let page = 0;
-        let preview = null;
+        let catalog = typeof EXERCISE_VIDEOS === 'undefined' ? null : EXERCISE_VIDEOS;
         let applied = false;
         let searching = false;
         let saving = false;
-        keep.addEventListener('change', () => {
-            original.textContent = name + (keep.firstElementChild.checked ? ' · This workout and future workouts in this program' : ' · This workout only');
-        });
-
         function showNotice(message) {
             const notice = document.createElement('p');
             notice.setAttribute('role', 'status');
@@ -157,121 +173,176 @@
             results.append(notice);
         }
 
+
+        async function loadCatalog() {
+            status.hidden = true;
+            results.replaceChildren();
+            showNotice('Loading exercises…');
+            search.disabled = true;
+            try {
+                catalog = await root.ensureBalanceExerciseCatalog();
+                if (dialog.open) render();
+            } catch (_) {
+                if (!dialog.open) return;
+                results.replaceChildren();
+                showNotice('Couldn’t load the exercise library.');
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.textContent = 'Try again';
+                retry.addEventListener('click', loadCatalog);
+                results.append(retry);
+            } finally {
+                search.disabled = !catalog;
+            }
+        }
+
+        function pausePreviews() {
+            results.querySelectorAll('video').forEach(video => video.pause());
+        }
+
+        function showKeepPrompt(choice) {
+            pausePreviews();
+            search.hidden = true;
+            dialog.querySelector('h2').textContent = 'Keep this exercise?';
+            original.textContent = choice.name;
+            results.replaceChildren();
+            const text = document.createElement('p');
+            text.textContent = 'Would you like to use it in future workouts in this program too?';
+            const actions = document.createElement('div');
+            actions.className = 'workout-switch-keep-actions';
+            const today = document.createElement('button');
+            today.type = 'button';
+            today.textContent = 'This workout only';
+            today.addEventListener('click', () => dialog.close());
+            const keep = document.createElement('button');
+            keep.type = 'button';
+            keep.className = 'workout-switch-use';
+            keep.textContent = 'Keep for this program';
+            keep.addEventListener('click', async () => {
+                if (saving || root.currentUser?.id !== userId) return;
+                saving = true;
+                dialog.setAttribute('aria-busy', 'true');
+                status.hidden = false;
+                status.textContent = 'Saving your program…';
+                [today, keep, close].forEach(button => { button.disabled = true; });
+                try {
+                    await saveProgramChoice(client, userId, programKey, programOriginal, choice.name);
+                    track('workout_exercise_switch_program_saved');
+                    dialog.close();
+                } catch (_) {
+                    status.textContent = 'Couldn’t save the program switch. Try again or keep the switch for this workout only.';
+                    status.scrollIntoView({ block: 'nearest' });
+                } finally {
+                    saving = false;
+                    dialog.removeAttribute('aria-busy');
+                    [today, keep, close].forEach(button => { button.disabled = false; });
+                }
+            });
+            actions.append(today, keep);
+            results.append(text, actions);
+            results.parentElement.scrollTop = 0;
+            today.focus({ preventScroll: true });
+        }
+
         function render() {
-            preview = null;
+            pausePreviews();
             results.replaceChildren();
             results.parentElement.scrollTop = 0;
             if (hasStarted(card)) {
                 search.hidden = true;
-                keep.hidden = true;
                 showNotice('This exercise already has set activity. You can add another exercise from the workout menu.');
                 return;
             }
 
             const query = search.value.trim();
-            const choices = switchChoices(name, EXERCISE_VIDEOS, occupied, query);
+            const choices = switchChoices(name, catalog, occupied, query);
             if (!query && programOriginal && !occupied.has(programOriginal.toLowerCase()) &&
-                isVideoBacked(EXERCISE_VIDEOS, programOriginal) && !choices.some(choice => choice.name === programOriginal)) {
+                isVideoBacked(catalog, programOriginal) && !choices.some(choice => choice.name === programOriginal)) {
                 choices.unshift({ name: programOriginal, equipment: 'Original exercise', keepTarget: sameMovement(name, programOriginal) });
             }
-            const visible = query ? choices : choices.slice(page, page + 3);
+            const visible = choices.slice(page, page + 3);
             if (!visible.length) showNotice(query ? 'No matching exercises with demos.' : 'Search the library to choose a replacement.');
             for (const choice of visible) {
                 const row = document.createElement('div');
                 row.className = 'workout-switch-choice';
                 const title = document.createElement('strong');
                 title.textContent = choice.name;
-                const watch = document.createElement('button');
-                watch.type = 'button';
-                watch.textContent = 'Watch demo';
-                watch.setAttribute('aria-label', 'Watch demo for ' + choice.name);
-                watch.setAttribute('aria-expanded', 'false');
                 const use = document.createElement('button');
                 use.type = 'button';
                 use.textContent = 'Use';
                 use.setAttribute('aria-label', 'Use ' + choice.name);
                 use.className = 'workout-switch-use';
-                const url = EXERCISE_VIDEOS[choice.name];
-                row.append(title);
+
+                const url = catalog[choice.name];
+                const source = root.resolveExerciseVideoSource?.(url) || url;
+                const video = document.createElement('video');
+                video.controls = true;
+                video.playsInline = true;
+                video.muted = true;
+                video.preload = 'auto';
+                const poster = root.findExerciseThumbnail?.(choice.name, source);
+                if (poster) video.poster = poster;
+                const videoSrc = source.includes('#') ? source : source + '#t=0.1';
+                video.src = videoSrc;
+                video.setAttribute('aria-label', choice.name + ' demo');
+                video.addEventListener('play', () => {
+                    for (const other of results.querySelectorAll('video')) {
+                        if (other !== video) other.pause();
+                    }
+                });
+                video.addEventListener('error', () => {
+                    const retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.textContent = 'Retry video';
+                    retry.setAttribute('aria-label', 'Retry video for ' + choice.name);
+                    video.replaceWith(retry);
+                    retry.addEventListener('click', () => {
+                        retry.replaceWith(video);
+                        video.load();
+                    }, { once: true });
+                });
+
+                const details = document.createElement('div');
+                details.className = 'workout-switch-choice-details';
+                details.append(title);
                 if (choice.equipment) {
                     const gear = document.createElement('small');
                     gear.textContent = choice.equipment;
-                    row.append(gear);
+                    details.append(gear);
                 }
-                const actions = document.createElement('div');
-                actions.className = 'workout-switch-choice-actions';
-                actions.append(watch, use);
-                row.append(actions);
-                watch.addEventListener('click', () => {
-                    const wasOpen = preview?.button === watch;
-                    if (preview) {
-                        preview.video.remove();
-                        preview.button.setAttribute('aria-expanded', 'false');
-                        preview = null;
-                    }
-                    if (wasOpen) return;
-                    const video = document.createElement('video');
-                    video.controls = true;
-                    video.playsInline = true;
-                    video.preload = 'metadata';
-                    video.src = url;
-                    video.setAttribute('aria-label', choice.name + ' demo');
-                    video.addEventListener('error', () => {
-                        const message = document.createElement('small');
-                        message.textContent = 'Demo unavailable right now.';
-                        video.replaceWith(message);
-                        if (preview?.video === video) preview.video = message;
-                    }, { once: true });
-                    row.append(video);
-                    watch.setAttribute('aria-expanded', 'true');
-                    preview = { button: watch, video };
-                    video.scrollIntoView({ block: 'nearest' });
-                });
-                use.addEventListener('click', async () => {
-                    if (saving) return;
-                    const saveToProgram = !keep.hidden && keep.firstElementChild.checked;
-                    if (saveToProgram) {
-                        if (hasStarted(card) || !card.isConnected || root.currentUser?.id !== userId) return;
-                        saving = true;
-                        dialog.setAttribute('aria-busy', 'true');
-                        status.hidden = false;
-                        status.textContent = 'Saving your program…';
-                        dialog.querySelectorAll('button,input').forEach(control => { control.disabled = true; });
-                        try {
-                            await saveProgramChoice(client, userId, programKey, programOriginal, choice.name);
-                        } catch (error) {
-                            status.textContent = 'Couldn’t save the program switch. Try again or choose this workout only.';
-                            status.scrollIntoView({ block: 'nearest' });
-                            return;
-                        } finally {
-                            saving = false;
-                            dialog.removeAttribute('aria-busy');
-                            dialog.querySelectorAll('button,input').forEach(control => { control.disabled = false; });
-                        }
-                        if (root.currentUser?.id !== userId || !dialog.open) return;
-                    }
+                details.append(use);
+                row.append(video, details);
+
+                use.addEventListener('click', () => {
                     if (hasStarted(card) || !root.switchActiveWorkoutExercise?.(card, choice.name, url, choice.keepTarget)) {
                         results.replaceChildren();
                         showNotice('Couldn’t switch this exercise. Close the picker to return to your workout.');
                         return;
                     }
                     applied = true;
-                    track('workout_exercise_switch_applied', { method: query ? 'search' : 'suggestion', scope: saveToProgram ? 'program' : 'session' });
-                    dialog.close();
+                    track('workout_exercise_switch_applied', { method: query ? 'search' : 'suggestion' });
+                    if (canKeep) showKeepPrompt(choice);
+                    else dialog.close();
                 });
                 results.append(row);
             }
-            if (!query && choices.length > 3) {
-                const more = document.createElement('button');
-                more.type = 'button';
-                more.className = 'workout-switch-more';
-                more.textContent = page ? 'First suggestions' : 'More suggestions';
-                more.addEventListener('click', () => {
-                    page = page ? 0 : 3;
-                    render();
-                    results.querySelector('.workout-switch-more')?.focus({ preventScroll: true });
-                });
-                results.append(more);
+            if (choices.length > 3) {
+                const pagination = document.createElement('div');
+                pagination.className = 'workout-switch-pagination';
+                for (const [label, change] of [[query ? 'Previous results' : 'Previous suggestions', -3], [query ? 'More results' : 'More suggestions', 3]]) {
+                    const nextPage = page + change;
+                    if (nextPage < 0 || nextPage >= choices.length) continue;
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.textContent = label;
+                    button.addEventListener('click', () => {
+                        page = nextPage;
+                        render();
+                        results.querySelector('button.workout-switch-use')?.focus({ preventScroll: true });
+                    });
+                    pagination.append(button);
+                }
+                results.append(pagination);
             }
         }
 
@@ -293,6 +364,7 @@
             if (root.visualViewport) dialog.style.setProperty('--workout-switch-height', root.visualViewport.height + 'px');
         };
         dialog.addEventListener('close', () => {
+            pausePreviews();
             root.visualViewport?.removeEventListener('resize', updateViewport);
             root.syncAndroidHistoryAfterSwipe?.(dialog.id);
             dialog._pbbSwipeBackCleanup?.();
@@ -305,8 +377,9 @@
 
         // Native dialog handles focus trapping and dismissal. Keep the previous card interactive after close.
         document.getElementById('view-active-workout').append(dialog);
-        render();
         dialog.showModal();
+        if (catalog) render();
+        else loadCatalog();
         root.pushNavigationState?.(dialog.id, dismiss);
         for (const type of ['touchstart', 'touchmove', 'touchend']) {
             dialog.addEventListener(type, event => event.stopPropagation(), { passive: true });

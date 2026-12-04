@@ -13,7 +13,8 @@ if ('caches' in window) {
 }
 
 function findVideoMatch(name) {
-    if(EXERCISE_VIDEOS[name]) return EXERCISE_VIDEOS[name];
+    const catalog = typeof EXERCISE_VIDEOS === 'undefined' ? {} : EXERCISE_VIDEOS;
+    if(catalog[name]) return catalog[name];
 
     // Check user's custom exercises cache for video
     if (window._customExercisesCache && window._customExercisesCache.length > 0) {
@@ -23,18 +24,18 @@ function findVideoMatch(name) {
 
     // Clean name logic: Remove common prefixes and trim
     const cleanName = name.replace(/(Dumbbell|Barbell|Body Weight|Band|Cable|Machine) /gi, '').trim();
-    if(EXERCISE_VIDEOS[cleanName]) return EXERCISE_VIDEOS[cleanName];
+    if(catalog[cleanName]) return catalog[cleanName];
 
     // Fuzzy Search (Simple Includes)
-    const keys = Object.keys(EXERCISE_VIDEOS);
+    const keys = Object.keys(catalog);
 
     // 1. Try to find a key that CONTAINS the clean name
     const partialMatch = keys.find(k => k.toLowerCase().includes(cleanName.toLowerCase()));
-    if(partialMatch) return EXERCISE_VIDEOS[partialMatch];
+    if(partialMatch) return catalog[partialMatch];
 
     // 2. Try to find a key that is CONTAINED BY the clean name
     const reverseMatch = keys.find(k => cleanName.toLowerCase().includes(k.toLowerCase()));
-    if(reverseMatch) return EXERCISE_VIDEOS[reverseMatch];
+    if(reverseMatch) return catalog[reverseMatch];
 
     return '';
 }

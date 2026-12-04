@@ -7734,10 +7734,10 @@ if (window._pbbIsIOSSafari) {
 
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=11-named-workouts"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=12-shared-catalog"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=11-named-workouts');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=12-shared-catalog');
 }
 </script>
 
@@ -13065,8 +13065,8 @@ if (window._pbbIsIOSSafari) {
 document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261204-exercise-switch"><\/script>');
 }
 </script>
-<link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=1">
-<script src="js/dashboard/pbb-workout-exercise-switch.js?v=1"></script>
+<link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=2">
+<script src="js/dashboard/pbb-workout-exercise-switch.js?v=2"></script>
 <script src="js/dashboard/pbb-workout-swipe-player.js?v=25-exercise-switch"></script>
 <script src="js/dashboard/pbb-onboarding-test-navigator.js?v=7-hidden-phone-safe"></script>
 
@@ -14187,7 +14187,7 @@ if(!window._pbbIsIOSSafari) {
     { tab:'learning', sel:'#learning-content', title:'More ways to learn', body:'Week 1 brain lessons now include matching pairs, putting ideas in order, filling blanks and selecting all that apply, alongside scenarios and true or false. Your completed lessons still count.' },
     { tab:'meals', sel:'.ai-plan-family', title:'Your plate and the family batch', body:'Open a family recipe to compare your serving with the batch. Choose grams or hands and household measures, then set how many portions to cook.', fallbackSel:'#ai-plan-loaded', condition:function(){ return !!(window._aiMealPlanCache && window._aiMealPlanCache.diet_type === 'family_lower_carb'); } },
     { tab:'movement-tab', sel:'#today-workout-card', title:'Open your saved workout offline', body:'On web, supported Android devices and updated iPhone apps, open Balance online first so its files and your workout can be saved. You can then reopen your saved workout without reception. Completed sets sync when you reconnect. New content and videos still need internet.' },
-    { tab:'movement-tab', sel:'#today-workout-card', title:'Switch exercise', body:'Open a workout and tap the three dots next to a set. Choose Switch exercise to see alternatives with video demos, or search the library. Choose Keep for this program when you want the switch to carry over.' },
+    { tab:'movement-tab', sel:'#today-workout-card', title:'Switch exercise', body:'Open a workout and tap the three dots next to a set. Choose Switch exercise to see alternatives with video demos, or search the library. After switching, choose whether to keep it for this program.' },
     { tab:'movement-tab', sel:'#today-workout-card', title:'More room for your sets', body:'Your set results and Start rest button share one spacious row. Open the three-dot Set options menu to Add Drop Set or Delete a set.' },
     { tab:'movement-tab', sel:'#today-workout-card', title:'Time your exercises', body:'For timed exercises, enter seconds and tap the play button beside the time to start an exercise countdown. It uses the same timer panel as rest, without marking your set complete.' },
     { tab:'movement-tab', sel:'#today-workout-card', title:'Rest between your sets', body:'Your workout shows Rest period after Kg: 90 seconds for compound lifts and 60 seconds for accessories, unless your coach sets another duration. Enter your results, then tap Start in the Rest period column to complete that set and open its countdown.' },
@@ -17351,7 +17351,7 @@ window.endFeatureTour = function(skipped){
   allFeatures.push({ id:'learn-experience-intro-20261008', tab:'learning', sel:'#learning-content', title:'Your experience, explained', body:'Open Week 1 and take lesson two: Your Brain Constructs Your Experience. Use a familiar gym example to understand thoughts, effort and how learning can help your agency.' });
   allFeatures.push({ id:'learn-week-one-quiz-variety-20261008', tab:'learning', sel:'#learning-content', title:'More ways to learn', body:'Week 1 brain lessons now include matching pairs, putting ideas in order, filling blanks and selecting all that apply, alongside scenarios and true or false. Your completed lessons still count.' });
   allFeatures.push({ id:'workout-messages-v1', tab:'movement-tab', sel:'#workout-focus-messages-button', fallbackSel:'#today-workout-card', title:'Messages during workouts', body:'Tap Messages beside the workout options to chat, then swipe up on the return handle to get back to your workout.', fallbackTitle:'Messages during workouts', fallbackBody:'Start a workout and tap the message icon beside the options to chat without leaving your session.' });
-  allFeatures.push({ id:'workout-exercise-switch-v1', tab:'movement-tab', sel:'#today-workout-card', title:'Switch exercise', body:'Open a workout and tap the three dots next to a set. Choose Switch exercise to see alternatives with video demos, or search the library. Choose Keep for this program when you want the switch to carry over.' });
+  allFeatures.push({ id:'workout-exercise-switch-v1', tab:'movement-tab', sel:'#today-workout-card', title:'Switch exercise', body:'Open a workout and tap the three dots next to a set. Choose Switch exercise to see alternatives with video demos, or search the library. After switching, choose whether to keep it for this program.' });
   allFeatures.push({ id:'workout-set-options-v1', tab:'movement-tab', sel:'#today-workout-card', title:'More room for your sets', body:'Your set results and Start rest button share one spacious row. Open the three-dot Set options menu to Add Drop Set or Delete a set.' });
   allFeatures.push({ id:'exercise-countdown-v1', tab:'movement-tab', sel:'#today-workout-card', title:'Time your exercises', body:'For timed exercises, enter seconds and tap the play button beside the time to start an exercise countdown. It uses the same timer panel as rest, without marking your set complete.' });
   allFeatures.push({ id:'exercise-rest-period-v1', tab:'movement-tab', sel:'#today-workout-card', title:'Rest between your sets', body:'Your workout shows Rest period after Kg: 90 seconds for compound lifts and 60 seconds for accessories, unless your coach sets another duration. Enter your results, then tap Start in the Rest period column to complete that set and open its countdown.' });
@@ -19282,12 +19282,37 @@ if (window._pbbIsIOSSafari) {
 </div>
 
 <script>
+const balanceExerciseCatalogSrc = 'exercise_videos.js?v=20261107-squat-demo';
+let balanceExerciseCatalogLoad;
+window.ensureBalanceExerciseCatalog = function () {
+    if (typeof EXERCISE_VIDEOS !== 'undefined') return Promise.resolve(EXERCISE_VIDEOS);
+    if (balanceExerciseCatalogLoad) return balanceExerciseCatalogLoad;
+    balanceExerciseCatalogLoad = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = balanceExerciseCatalogSrc;
+        script.onload = () => {
+            if (typeof EXERCISE_VIDEOS !== 'undefined') resolve(EXERCISE_VIDEOS);
+            else reject(new Error('Exercise catalog was not available'));
+        };
+        script.onerror = () => {
+            script.remove();
+            reject(new Error('Could not load the exercise catalog'));
+        };
+        document.head.appendChild(script);
+    }).catch(error => {
+        balanceExerciseCatalogLoad = null;
+        throw error;
+    });
+    return balanceExerciseCatalogLoad;
+};
+
 // On iOS Safari, defer workout data files (~747KB combined) to reduce memory pressure.
 // These are data objects not needed until user opens Movement tab.
 if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
-            var scripts = ['exercise_videos.js?v=20261107-squat-demo', 'workout_library.js', 'workout_library_extended.js?v=1-mat-only-prebuilt'];
+            window.ensureBalanceExerciseCatalog().catch(() => {});
+            var scripts = ['workout_library.js', 'workout_library_extended.js?v=1-mat-only-prebuilt'];
             var loaded = 0;
             scripts.forEach(function(src) {
                 var s = document.createElement('script');
@@ -19295,7 +19320,7 @@ if (window._pbbIsIOSSafari) {
                 s.src = src;
                 s.onload = function() {
                     loaded++;
-                    if (loaded === 3 && typeof WORKOUT_LIBRARY !== 'undefined' && typeof WORKOUT_LIBRARY_EXTENDED !== 'undefined') {
+                    if (loaded === scripts.length && typeof WORKOUT_LIBRARY !== 'undefined' && typeof WORKOUT_LIBRARY_EXTENDED !== 'undefined') {
                         WORKOUT_LIBRARY.yoga = WORKOUT_LIBRARY_EXTENDED.yoga;
                         WORKOUT_LIBRARY.bodyweight = WORKOUT_LIBRARY_EXTENDED.bodyweight;
                         WORKOUT_LIBRARY.home = WORKOUT_LIBRARY_EXTENDED.home;
@@ -19306,7 +19331,7 @@ if (window._pbbIsIOSSafari) {
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="exercise_videos.js?v=20261107-squat-demo"><\/script>');
+    document.write('<script src="' + balanceExerciseCatalogSrc + '"><\/script>');
     document.write('<script src="workout_library.js"><\/script>');
     document.write('<script src="workout_library_extended.js?v=1-mat-only-prebuilt"><\/script>');
 }
@@ -19321,7 +19346,7 @@ if (typeof WORKOUT_LIBRARY !== 'undefined' && typeof WORKOUT_LIBRARY_EXTENDED !=
 <script src="js/dashboard/pbb-exercise-video-backups.js?v=4-yoga-same-site"></script>
 <script>
 // Script-7 (29KB) - video logic. Defer on iOS to reduce memory pressure.
-var pbbVideoLogicSrc = 'js/dashboard/dashboard-script-7-video_logic.js?v=20261005-set-options';
+var pbbVideoLogicSrc = 'js/dashboard/dashboard-script-7-video_logic.js?v=20261204-catalog-guard';
 if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {

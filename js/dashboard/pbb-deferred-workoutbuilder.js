@@ -172,7 +172,8 @@ async function ensureWorkoutBuilderExerciseLibrary() {
         </div>`);
 
     try {
-        await loadBuilderScriptOnce('exercise_videos.js', hasExerciseVideoLibrary);
+        if (typeof window.ensureBalanceExerciseCatalog === 'function') await window.ensureBalanceExerciseCatalog();
+        else await loadBuilderScriptOnce('exercise_videos.js', hasExerciseVideoLibrary);
         return true;
     } catch (err) {
         console.error('Workout builder exercise library failed to load:', err);

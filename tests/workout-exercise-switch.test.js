@@ -14,9 +14,18 @@ test('equipment suggestions resolve to the phone-compatible catalog', () => {
         for (const [name] of group) assert.ok(picker.isVideoBacked(catalog, name), name);
     }
     const choices = picker.switchChoices('Seated Chest Press', catalog, occupied('Seated Chest Press', 'Push Up'));
-    assert.equal(choices.length, 3);
-    assert.ok(choices.every(choice => choice.equipment && choice.keepTarget && choice.name !== 'Push Up'));
+    assert.ok(choices.length >= 3);
+    assert.ok(choices.slice(0, 3).every(choice => choice.equipment && choice.keepTarget && choice.name !== 'Push Up'));
     assert.equal(picker.switchChoices('Seated Leg Press', catalog, occupied())[0].equipment, 'No equipment');
+});
+
+test('the catalog fills missing suggestions with distinct demos for the same movement', () => {
+    const choices = picker.switchChoices('Dumbbell Floor Press', catalog,
+        occupied('Push Up', 'Resistance Band Chest Press', 'Dumbbell Bench Press', 'Dumbbell Floor Press')).slice(0, 3);
+    assert.equal(choices.length, 3);
+    assert.equal(new Set(choices.map(choice => catalog[choice.name])).size, 3);
+    assert.ok(choices.every(choice => picker.sameMovement('Dumbbell Floor Press', choice.name)));
+    assert.ok(choices.every(choice => !/pike|plyo/i.test(choice.name)));
 });
 
 test('library search excludes exercises already in the session and unsuitable demo URLs', () => {
