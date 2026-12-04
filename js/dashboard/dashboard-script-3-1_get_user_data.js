@@ -228,20 +228,11 @@
         // restores gender from the database, otherwise it defaults to female
 
         // --- Login Loading Bar Progress Helper ---
-        // Drives all loading-screen variants: the linear bar, the circle ring
-        // around the logo, and the perimeter animation around the screen edges.
-        // pathLength="100" on the SVG shapes lets stroke-dasharray be treated as
-        // a percentage. Decorative variants (dots/pulse/orbit) animate via CSS
-        // and ignore the percent — only the text message updates for them.
         function updateLoginProgress(percent, message) {
             const bar = document.getElementById('login-loading-bar');
             const text = document.getElementById('login-loading-text');
             if (bar) bar.style.width = percent + '%';
             if (text) text.textContent = message;
-            const ring = document.querySelector('.login-loading-ring-fill');
-            if (ring) ring.setAttribute('stroke-dasharray', percent + ' 100');
-            const perim = document.querySelector('.login-loading-perimeter-fill');
-            if (perim) perim.setAttribute('stroke-dasharray', percent + ' 100');
         }
 
         updateLoginProgress(10, 'Authenticating...');
@@ -637,10 +628,13 @@
                 updateLoginProgress(100, 'Ready!');
                 if (!window.isAdminViewing) { try { localStorage.setItem('dashboardInitialized', 'true'); if (window.currentUser) localStorage.setItem('pbb_last_user_id', window.currentUser.id); } catch(e) {} }
                 if (overlay) {
+                    const shortcut = window._shortcutPhotoSessionActive || window._pendingBalanceShortcutAction || window._pbbShortcutLaunchAction;
+                    const quizHoldMs = shortcut ? 0 : window.BalanceStartupQuiz?.finish() || 0;
                     setTimeout(() => {
+                        overlay.inert = true;
                         overlay.classList.add('fade-out');
-                        overlay.addEventListener('transitionend', () => overlay.remove(), { once: true });
-                    }, 300);
+                        setTimeout(() => overlay.remove(), 500);
+                    }, Math.max(300, quizHoldMs));
                 }
                 window._appCriticalContentReady = true;
                 window.dispatchEvent(new Event('appCriticalContentReady'));

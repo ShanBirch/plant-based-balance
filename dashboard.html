@@ -16,11 +16,13 @@ html:not([data-pbb-shell-ready]) body > .container { visibility: hidden !importa
 #login-loading-overlay {
     position: fixed; inset: 0; z-index: 1000000; box-sizing: border-box;
     width: 100%; height: 100%; height: 100dvh;
-    padding: max(42px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
-    overflow: auto; overscroll-behavior: contain;
+    padding: max(52px, calc(env(safe-area-inset-top, 0px) + 10px)) max(20px, calc(env(safe-area-inset-right, 0px) + 10px)) max(34px, calc(env(safe-area-inset-bottom, 0px) + 10px)) max(20px, calc(env(safe-area-inset-left, 0px) + 10px));
+    overflow: hidden;
+    background: var(--pbb-loading-bg, #f7f1e3);
 }
-#login-loading-overlay > * { flex-shrink: 0; max-width: 100%; }
-@media (max-height: 500px) { #login-loading-overlay { justify-content: flex-start !important; } }
+html[data-pbb-theme="dark"] #login-loading-overlay { background: var(--pbb-loading-bg, #191510); }
+#login-loading-overlay > * { max-width: 100%; }
+
 /* Retired FitGotchi combat surfaces. Keep legacy DOM hooks inert for older
    cached helpers; XP, character animations and community games are unchanged. */
 .battle-trigger-btn,
@@ -626,7 +628,7 @@ if (!window._pbbIsIOSSafari && !window._pbbIsNativeAndroid) {
 <!-- Early stub definitions to prevent "undefined" errors before main scripts load -->
 <script src="js/dashboard/script_part_4.js?v=theme-toggle-shell-v2"></script>
 
-<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=87-admin-landscape-safe-area">
+<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=88-startup-quiz">
 <link rel="stylesheet" href="css/learn-action-review.css?v=4-balance-layout">
 <link rel="stylesheet" href="css/dashboard/pbb-social-journey.css?v=28-learn-weekly-actions">
 
@@ -663,110 +665,36 @@ html.pbb-coached-month #social-journey-card { display:none!important; }
 <script>if(window._crumb)window._crumb('body_start');</script>
 <script>if(window._crumb)window._crumb('body_login_overlay');</script>
 <!-- Login Loading Overlay -->
-<div id="login-loading-overlay" class="login-loading-overlay" data-bar-style="linear" style="display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--pbb-loading-bg, var(--bg, #f9f9f7));">
-    <!-- Perimeter progress (visible only for data-bar-style="perimeter") -->
-    <svg class="login-loading-perimeter" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <rect class="login-loading-perimeter-track" x="0.5" y="0.5" width="99" height="99" rx="1" ry="1" fill="none" stroke="rgba(0,0,0,0.06)" stroke-width="3" vector-effect="non-scaling-stroke" pathLength="100"></rect>
-        <rect class="login-loading-perimeter-fill" x="0.5" y="0.5" width="99" height="99" rx="1" ry="1" fill="none" stroke-width="4" vector-effect="non-scaling-stroke" pathLength="100" stroke-dasharray="0 100" stroke-linecap="round"></rect>
-        <rect class="login-loading-perimeter-chaser" x="0.5" y="0.5" width="99" height="99" rx="1" ry="1" fill="none" stroke-width="4" vector-effect="non-scaling-stroke" pathLength="100" stroke-dasharray="18 82" stroke-linecap="round"></rect>
-        <rect class="login-loading-perimeter-chaser login-loading-perimeter-chaser--alt" x="0.5" y="0.5" width="99" height="99" rx="1" ry="1" fill="none" stroke-width="4" vector-effect="non-scaling-stroke" pathLength="100" stroke-dasharray="10 90" stroke-linecap="round"></rect>
-    </svg>
-
-    <!-- Logo with optional circle ring / pulse rings -->
-    <div class="login-loading-logo-wrap">
-        <svg class="login-loading-ring" viewBox="0 0 140 140" aria-hidden="true">
-            <circle cx="70" cy="70" r="66" fill="none" stroke="rgba(0,0,0,0.08)" stroke-width="4"></circle>
-            <circle class="login-loading-ring-fill" cx="70" cy="70" r="66" fill="none" stroke="var(--pbb-loading-heading, var(--primary, #7BA883))" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 70 70)"></circle>
-            <circle class="login-loading-ring-chaser" cx="70" cy="70" r="66" fill="none" stroke="var(--pbb-loading-heading, var(--primary, #7BA883))" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="22 78"></circle>
-        </svg>
-        <span class="login-loading-pulse-ring" aria-hidden="true"></span>
-        <span class="login-loading-pulse-ring" style="animation-delay:0.37s;" aria-hidden="true"></span>
-        <span class="login-loading-pulse-ring" style="animation-delay:0.74s;" aria-hidden="true"></span>
-        <span class="login-loading-orbit" aria-hidden="true"><span></span><span></span><span></span></span>
-        <img src="balance_logo.png" alt="Balance Logo" class="login-loading-logo">
+<div id="login-loading-overlay" class="login-loading-overlay">
+    <div class="login-loading-content">
+        <div class="login-loading-brand">
+            <div class="login-loading-logo-wrap">
+                <img src="balance_logo.png" alt="" class="login-loading-logo">
+            </div>
+            <div class="login-loading-wordmark">Balance</div>
+        </div>
+        <section id="startup-quiz" aria-label="Opening quiz" hidden>
+            <div class="startup-quiz-meta">
+                <span data-quiz-topic></span><span data-quiz-progress></span>
+            </div>
+            <div class="startup-quiz-steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <p class="startup-quiz-intro" data-quiz-intro>Can you get 5 right while Balance opens?</p>
+            <p class="startup-quiz-question" aria-live="polite" aria-atomic="true" data-quiz-question></p>
+            <div class="startup-quiz-buttons" role="group" aria-label="Choose an answer">
+                <button type="button" data-quiz-answer="true">True</button>
+                <button type="button" data-quiz-answer="false">False</button>
+            </div>
+            <p class="startup-quiz-feedback" role="status" data-quiz-feedback></p>
+        </section>
+        <div class="login-loading-progress">
+            <p id="login-loading-text" class="login-loading-text">Opening Balance…</p>
+            <div class="login-loading-bar-track" aria-hidden="true">
+                <div id="login-loading-bar" class="login-loading-bar-fill"></div>
+            </div>
+        </div>
     </div>
-
-    <div id="login-loading-text" class="login-loading-text" style="color: var(--pbb-loading-heading, var(--primary)); font-weight: 600;">Loading your dashboard...</div>
-
-    <!-- Linear progress bar (default) -->
-    <div class="login-loading-bar-track" style="background: var(--pbb-loading-track, rgba(0,0,0,0.1));">
-        <div id="login-loading-bar" class="login-loading-bar-fill"></div>
-    </div>
-
-    <!-- Bouncing dots indicator -->
-    <div class="login-loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-
-    <div id="login-loading-tip" class="login-loading-tip"><span class="login-loading-tip-label"></span><span class="login-loading-tip-text"></span></div>
-
-    <!-- Emoji moved BELOW tips (was above logo) -->
-    <div id="login-loading-emoji" class="login-loading-emoji login-loading-emoji-footer" aria-hidden="true">🌱</div>
 </div>
-<script>
-// Show loading overlay on every app open. Pick a random energy-principle fact
-// so the startup screen teaches one useful brain-and-behaviour idea. The overlay
-// is dismissed at the end of init via dismissLoginOverlay() once the
-// progress bar fills.
-(function() {
-    var LOADING_VARIANTS = [
-        { emoji: "🧠", label: "Karl Friston", tip: "One influential idea in neuroscience says the brain survives by predicting what is causing its sensations, then reducing the gaps when it gets them wrong." },
-        { emoji: "🌑", label: "The dark skull", tip: "Your brain is sealed inside a dark skull. It never meets the outside world directly; it has to infer what is out there from signals reaching it." },
-        { emoji: "📡", label: "Sensory clues", tip: "Eyes, ears and skin do not deliver reality itself. They send signals, and your brain has to guess what caused them." },
-        { emoji: "🎯", label: "Best guess", tip: "What you experience is the brain's best current guess about the world, continuously checked against incoming sensory evidence." },
-        { emoji: "🔮", label: "Prediction first", tip: "Your brain does not simply wait for information. It predicts what it is about to see, hear and feel, then checks what arrives." },
-        { emoji: "😮", label: "Surprise", tip: "In predictive processing, surprise is not an emotion. It is the mismatch between what the brain expected and the signals it received." },
-        { emoji: "📉", label: "Prediction error", tip: "A prediction error is the brain's news that its guess missed something. That mismatch can drive attention, learning or action." },
-        { emoji: "⚡", label: "Free energy", tip: "The Free Energy Principle describes the brain as trying to keep sensory surprise within manageable bounds, not eliminate every unexpected moment." },
-        { emoji: "🔁", label: "The prediction cycle", tip: "Predict, sense, compare, update. Your brain runs versions of this loop constantly, usually without you noticing." },
-        { emoji: "↔️", label: "Two ways to adapt", tip: "When a prediction is wrong, the brain can revise its model or act so the world better matches what it expected." },
-        { emoji: "😶‍🌫️", label: "Active inference", tip: "Moving your eyes, turning your head and exploring are not separate from perception. Action helps the brain test its guesses." },
-        { emoji: "🎚️", label: "Precision", tip: "The brain weighs some signals more than others. A prediction or sensation judged more reliable gets more influence over what you notice and do." },
-        { emoji: "🔦", label: "Attention", tip: "Attention can be understood as giving more weight to certain sensory signals and prediction errors while treating others as background noise." },
-        { emoji: "🧪", label: "Uncertainty", tip: "When the brain is unsure, it often seeks more evidence. Looking closer, asking a question or trying one rep can make the next prediction better." },
-        { emoji: "🗺️", label: "Brain maps", tip: "Practice builds a better internal map of a movement. That is one reason technique can feel smoother over time." },
-        { emoji: "🏋️", label: "Practice", tip: "Repeating a movement in a consistent setting reduces uncertainty, so your brain can spend more attention refining it." },
-        { emoji: "📈", label: "Progress", tip: "Your brain learns from the gap between what it predicted and what happened. Tracking a workout makes that feedback easier to see." },
-        { emoji: "🪜", label: "Small steps", tip: "A manageable challenge gives your brain useful feedback without making the next attempt feel impossible." },
-        { emoji: "⚡", label: "Lisa Feldman Barrett", tip: "Your brain predicts your body's energy needs. Sleep, food and recovery can change how hard a workout feels before you even begin." },
-        { emoji: "🔋", label: "Body budgeting", tip: "Your brain manages a body budget. Sleep, movement, food and stress all affect the resources it expects to need." },
-        { emoji: "😮‍💨", label: "Effort", tip: "Effort is not just in your muscles. Your brain interprets signals from your body and predicts how demanding the next action will be." },
-        { emoji: "😴", label: "Recovery", tip: "Poor sleep can make the same workout feel harder because your brain is working with a different estimate of your body's resources." },
-        { emoji: "❤️", label: "Body signals", tip: "Your brain constantly interprets signals like heart rate, breathing and temperature to guide how you feel and act." },
-        { emoji: "🌤️", label: "Context", tip: "The same body sensation can feel different depending on context. A racing heart may be read as danger, excitement or exercise." },
-        { emoji: "🧩", label: "Feelings", tip: "Feelings are shaped by body signals, past experience and the current situation. They are real, but they are not fixed instructions." },
-        { emoji: "🚶", label: "Movement", tip: "Movement changes the signals reaching your brain. A short walk can shift the state from which you make your next decision." },
-        { emoji: "🔁", label: "Behaviour change", tip: "Habits save mental energy. Pairing a small action with the same cue makes healthy behaviour easier to repeat." },
-        { emoji: "🔔", label: "Cues", tip: "A habit starts with a cue. Seeing your shoes by the door can prompt action before motivation enters the conversation." },
-        { emoji: "🧱", label: "Less friction", tip: "Make the helpful action easier to begin. Preparing your clothes or meal ingredients removes decisions when energy is low." },
-        { emoji: "🌱", label: "Tiny habits", tip: "A smaller action is easier to repeat. Repetition gives your brain more chances to learn the pattern." },
-        { emoji: "🗓️", label: "Consistency", tip: "Doing something at a similar time or after the same event helps the cue and behaviour become linked." },
-        { emoji: "✅", label: "Immediate reward", tip: "The brain learns faster when a behaviour has an immediate payoff. Tick it off, notice the win or enjoy how movement feels." },
-        { emoji: "🛤️", label: "Environment", tip: "Behaviour is easier when your surroundings support it. Put useful choices in sight and add friction to the ones that pull you off course." },
-        { emoji: "⏱️", label: "Starting", tip: "Motivation often follows action. Committing to the first two minutes can be enough to get the behaviour moving." },
-        { emoji: "🧭", label: "Identity", tip: "Each repetition is evidence for the kind of person you are becoming. Focus on casting another vote, not proving perfection." },
-        { emoji: "↩️", label: "Missed days", tip: "One missed day does not erase a habit. Returning at the next cue protects the pattern better than waiting for a perfect restart." }
-    ];
-    // Bar style variants — each app open picks one at random so the loading
-    // screen feels fresh. Progress-driven (linear, circle, perimeter) fill as
-    // loading advances; decorative (dots, pulse, orbit) animate continuously.
-    var BAR_STYLES = ['linear', 'circle', 'perimeter', 'dots', 'pulse', 'orbit'];
-    try {
-        var pick = LOADING_VARIANTS[Math.floor(Math.random() * LOADING_VARIANTS.length)];
-        var barStyle = BAR_STYLES[Math.floor(Math.random() * BAR_STYLES.length)];
-        var overlayEl = document.getElementById('login-loading-overlay');
-        if (overlayEl) overlayEl.setAttribute('data-bar-style', barStyle);
-        window._pbbLoadingBarStyle = barStyle;
-        var emojiEl = document.getElementById('login-loading-emoji');
-        var tipEl = document.getElementById('login-loading-tip');
-        if (emojiEl) emojiEl.textContent = pick.emoji;
-        if (tipEl) {
-            var labelEl = tipEl.querySelector('.login-loading-tip-label');
-            var textEl = tipEl.querySelector('.login-loading-tip-text');
-            if (labelEl) labelEl.textContent = pick.label + ' - ';
-            if (textEl) textEl.textContent = pick.tip;
-        }
-    } catch(e) { /* non-critical */ }
-})();
-</script>
+<script async src="js/dashboard/pbb-startup-quiz.js?v=1"></script>
 
 <!-- Guest Mode Banner + Signup Prompt -->
 <div id="guest-mode-banner" style="display:none; position:fixed; top:0; left:0; right:0; z-index:9999; background:linear-gradient(135deg,#48864B,#6ab04c); color:white; padding:calc(8px + env(safe-area-inset-top, 0px)) 16px 10px 16px; font-size:0.85rem; font-weight:600; text-align:center; box-shadow:0 2px 12px rgba(0,0,0,0.15); font-family:'Inter',sans-serif;">
@@ -3017,7 +2945,7 @@ if (window._pbbIsIOSSafari) {
     function _doLoadScript3() {
         if(window._crumb)window._crumb('script3_loading');
         var s = document.createElement('script');
-    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=68-startup-identity';
+    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=69-startup-quiz';
         document.head.appendChild(s);
     }
     if (window._pbbAuthIsReady) {
@@ -3028,7 +2956,7 @@ if (window._pbbIsIOSSafari) {
         }, { once: true });
     }
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=68-startup-identity"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=69-startup-quiz"><\/script>');
 }
 </script>
 
@@ -14175,6 +14103,7 @@ if(!window._pbbIsIOSSafari) {
   }
 
   const steps = [
+    { tab:'learning', sel:'.bottom-nav [aria-label="Course"]', title:'Five while you wait', body:'When Balance opens, try five quick true or false questions from your Course. Tap an answer while the app loads and see your score before it opens.' },
     { tab:'profile', sel: '#settings-your-checkin', title:'Choose next week’s workout days', body:'Open Your Check-In in Settings from Friday to Sunday and select next week’s workout days. Your sessions stay in order and your calendar updates when you submit. The change applies to the coming week only.' },
     {tab:'dashboard',sel:'#next-obvious-steps-card',title:'Your welcome is in Inbox',body:'Finish your setup, then open Inbox for your welcome and check-ins from Shannon. Tap Hear from your coach in To Do Next to open the same conversation.'},
     { tab:'movement-tab',sel:'#today-workout-card',condition:()=>window.BalanceFreeStarter?.standardText?.()===true,title:'Your plan and weekly text review',body:'Your membership includes a meal plan, weekly programme updates and a weekly text check-in with Shannon. Finish your setup so Shannon can review it. Voice check-ins and live sessions are separate.' },
@@ -17905,6 +17834,8 @@ window.endFeatureTour = function(skipped){
   });
 
   allFeatures.push({ id:'six-prepared-meal-weeks-v1', tab:'meals', sel:'#browse-plans-pill', title:'Six weeks of meals, ready to open', body:'Open your meal plan to browse all six weeks. Each week keeps the five-meal rhythm, with different recipes, photos and a shopping list matched to your portions. Your plan moves to the next week automatically and repeats after week six.' });
+
+  allFeatures.push({ id:'startup-quiz-v1', tab:'learning', sel:'.bottom-nav [aria-label="Course"]', title:'Five while you wait', body:'When Balance opens, try five quick true or false questions from your Course. Tap an answer while the app loads and see your score before it opens.' });
 
   var revealIdx = 0;
   var revealSteps = [];
