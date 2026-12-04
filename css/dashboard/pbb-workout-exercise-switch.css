@@ -70,10 +70,39 @@
     border-radius: 8px;
     background: #101010;
 }
-#workout-switch-dialog :is(.workout-switch-pagination,.workout-switch-keep-actions) { display: flex; flex-wrap: wrap; gap: 8px; }
-#workout-switch-dialog .workout-switch-keep-actions { margin-top: 14px; }
+#workout-switch-dialog .workout-switch-pagination { display: flex; flex-wrap: wrap; gap: 8px; }
+#workout-switch-dialog .workout-switch-keep:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    width: fit-content;
+    padding: 0 10px;
+    border: 1px solid var(--workout-focus-border);
+    border-radius: 9px;
+    background: var(--workout-focus-gold-soft);
+    font-size: .9rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+#workout-switch-dialog .workout-switch-keep input {
+    width: 20px;
+    height: 20px;
+    min-height: 20px;
+    margin: 0;
+    accent-color: var(--workout-focus-gold);
+}
 #workout-switch-dialog :is(button, input):disabled { cursor: wait; }
 #workout-switch-dialog .workout-switch-status:not([hidden]) { margin-bottom: 10px; }
 @media (max-height: 460px) {
     #workout-switch-dialog .workout-switch-panel { padding: 10px 14px; gap: 8px; }
+}
+@media (max-height: 460px) and (min-width: 480px) {
+    #workout-switch-dialog .workout-switch-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    #workout-switch-dialog :is(.workout-switch-header,.workout-switch-scroll),
+    #workout-switch-dialog .workout-switch-search:has(+ .workout-switch-keep[hidden]) { grid-column: 1 / -1; }
 }

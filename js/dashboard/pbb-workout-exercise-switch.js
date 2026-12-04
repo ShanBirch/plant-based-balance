@@ -143,6 +143,7 @@
                     <button type="button" class="workout-switch-close" aria-label="Close exercise picker" autofocus>×</button>
                 </header>
                 <input type="search" class="workout-switch-search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off">
+                <label class="workout-switch-keep" hidden><input type="checkbox"> Keep for this program</label>
                 <div class="workout-switch-scroll">
                     <p class="workout-switch-status" role="status" hidden></p>
                     <div class="workout-switch-list"></div>
@@ -151,11 +152,13 @@
         const close = dialog.querySelector('.workout-switch-close');
         const search = dialog.querySelector('.workout-switch-search');
         const status = dialog.querySelector('.workout-switch-status');
+        const keep = dialog.querySelector('.workout-switch-keep');
+        const keepOption = keep.querySelector('input');
         const programKey = card.dataset.switchProgramKey;
         const programOriginal = card.dataset.switchProgramOriginal;
         const userId = root.currentUser?.id;
         const client = root.supabaseClient;
-        const canKeep = !!(programKey && programOriginal && userId && client && !root.isAdminViewing);
+        keep.hidden = !programKey || !programOriginal || !userId || !client || !!root.isAdminViewing;
         const results = dialog.querySelector('.workout-switch-list');
         const original = dialog.querySelector('.workout-switch-original');
         original.textContent = name;
@@ -166,6 +169,7 @@
         let applied = false;
         let searching = false;
         let saving = false;
+        keepOption.addEventListener('change', () => { status.hidden = true; });
         function showNotice(message) {
             const notice = document.createElement('p');
             notice.setAttribute('role', 'status');
@@ -179,6 +183,7 @@
             results.replaceChildren();
             showNotice('Loading exercises…');
             search.disabled = true;
+            keepOption.disabled = true;
             try {
                 catalog = await root.ensureBalanceExerciseCatalog();
                 if (dialog.open) render();
@@ -193,55 +198,12 @@
                 results.append(retry);
             } finally {
                 search.disabled = !catalog;
+                keepOption.disabled = !catalog;
             }
         }
 
         function pausePreviews() {
             results.querySelectorAll('video').forEach(video => video.pause());
-        }
-
-        function showKeepPrompt(choice) {
-            pausePreviews();
-            search.hidden = true;
-            dialog.querySelector('h2').textContent = 'Keep this exercise?';
-            original.textContent = choice.name;
-            results.replaceChildren();
-            const text = document.createElement('p');
-            text.textContent = 'Would you like to use it in future workouts in this program too?';
-            const actions = document.createElement('div');
-            actions.className = 'workout-switch-keep-actions';
-            const today = document.createElement('button');
-            today.type = 'button';
-            today.textContent = 'This workout only';
-            today.addEventListener('click', () => dialog.close());
-            const keep = document.createElement('button');
-            keep.type = 'button';
-            keep.className = 'workout-switch-use';
-            keep.textContent = 'Keep for this program';
-            keep.addEventListener('click', async () => {
-                if (saving || root.currentUser?.id !== userId) return;
-                saving = true;
-                dialog.setAttribute('aria-busy', 'true');
-                status.hidden = false;
-                status.textContent = 'Saving your program…';
-                [today, keep, close].forEach(button => { button.disabled = true; });
-                try {
-                    await saveProgramChoice(client, userId, programKey, programOriginal, choice.name);
-                    track('workout_exercise_switch_program_saved');
-                    dialog.close();
-                } catch (_) {
-                    status.textContent = 'Couldn’t save the program switch. Try again or keep the switch for this workout only.';
-                    status.scrollIntoView({ block: 'nearest' });
-                } finally {
-                    saving = false;
-                    dialog.removeAttribute('aria-busy');
-                    [today, keep, close].forEach(button => { button.disabled = false; });
-                }
-            });
-            actions.append(today, keep);
-            results.append(text, actions);
-            results.parentElement.scrollTop = 0;
-            today.focus({ preventScroll: true });
         }
 
         function render() {
@@ -250,6 +212,7 @@
             results.parentElement.scrollTop = 0;
             if (hasStarted(card)) {
                 search.hidden = true;
+                keep.hidden = true;
                 showNotice('This exercise already has set activity. You can add another exercise from the workout menu.');
                 return;
             }
@@ -313,16 +276,38 @@
                 details.append(use);
                 row.append(video, details);
 
-                use.addEventListener('click', () => {
-                    if (hasStarted(card) || !root.switchActiveWorkoutExercise?.(card, choice.name, url, choice.keepTarget)) {
+                use.addEventListener('click', async () => {
+                    if (saving || !card.isConnected || hasStarted(card) || root.currentUser?.id !== userId) return;
+                    const keepForProgram = !keep.hidden && keepOption.checked;
+                    if (keepForProgram) {
+                        saving = true;
+                        dialog.setAttribute('aria-busy', 'true');
+                        status.hidden = false;
+                        status.textContent = 'Saving your program…';
+                        const controls = [...dialog.querySelectorAll('button,input')];
+                        controls.forEach(control => { control.disabled = true; });
+                        try {
+                            await saveProgramChoice(client, userId, programKey, programOriginal, choice.name);
+                            track('workout_exercise_switch_program_saved');
+                        } catch (_) {
+                            status.textContent = 'Couldn’t save the program switch. Try again or untick Keep for this program.';
+                            status.scrollIntoView({ block: 'nearest' });
+                            return;
+                        } finally {
+                            saving = false;
+                            dialog.removeAttribute('aria-busy');
+                            controls.forEach(control => { control.disabled = false; });
+                        }
+                        if (!dialog.open || root.currentUser?.id !== userId || hasStarted(card)) return;
+                    }
+                    if (!root.switchActiveWorkoutExercise?.(card, choice.name, url, choice.keepTarget)) {
                         results.replaceChildren();
                         showNotice('Couldn’t switch this exercise. Close the picker to return to your workout.');
                         return;
                     }
                     applied = true;
-                    track('workout_exercise_switch_applied', { method: query ? 'search' : 'suggestion' });
-                    if (canKeep) showKeepPrompt(choice);
-                    else dialog.close();
+                    track('workout_exercise_switch_applied', { method: query ? 'search' : 'suggestion', scope: keepForProgram ? 'program' : 'session' });
+                    dialog.close();
                 });
                 results.append(row);
             }
