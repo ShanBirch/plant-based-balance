@@ -8,6 +8,10 @@ Guardrails: respect group promotion rules; no clinical accreditation, injury-fre
 Decision date: 20 November 2026. Compare qualified enquiries and agreed bookings with time spent posting and travel feasibility.
 Measurement: existing analytics.js preserves first/last touch, visitor/session IDs, UTMs and Meta click IDs. Facebook handoff uses local_pt_enquiry_click; replies and bookings require manual outcome reconciliation.
 
+## Coaching page refresh, 4 December 2026
+
+Hypothesis: people comparing Balance coaching options will find home visits more easily through a dedicated link on Coaching. Keep the existing landing variant and enquiry event. Track clicks from Coaching, landing views, fit-check clicks and enquiry handoff clicks. Count qualified enquiries separately from clicks and review them on 18 December 2026. Confirm suburb, fit, price and availability before booking.
+
 Suggested group post:
 
 Hey locals, I'm Shannon. I'm offering one-on-one personal training at your home around Tugun, Tweed Heads and the southern Gold Coast.
