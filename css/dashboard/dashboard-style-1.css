@@ -10958,7 +10958,11 @@
     }
     #startup-quiz[data-answer-state="correct"] .startup-quiz-feedback { color: var(--pbb-loading-correct); }
     #startup-quiz[data-answer-state="incorrect"] .startup-quiz-feedback { color: var(--pbb-loading-incorrect); }
-    #startup-quiz[data-result] :is(.startup-quiz-buttons, .startup-quiz-intro, .startup-quiz-feedback) { display: none; }
+    #startup-quiz[data-result] :is(.startup-quiz-buttons, .startup-quiz-intro, .startup-quiz-feedback:not([data-quiz-xp])) { display: none; }
+    #startup-quiz .startup-quiz-feedback[data-quiz-xp] {
+        margin-top: 6px;
+        color: var(--pbb-loading-accent);
+    }
     #startup-quiz[data-result] .startup-quiz-question {
         min-height: 2.4em;
         margin: 0;

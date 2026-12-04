@@ -269,6 +269,60 @@
     let showingResult = false;
     let resultAt;
     let finished = false;
+    const responses = {};
+    const rewardsInFlight = new Set();
+    let earnedRound;
+
+    function syncRewards() {
+        const client = root.supabaseClient;
+        const userId = root.currentUser?.id;
+        if (!client || !userId || !root._pbbAuthGuardReady || root.guestMode || root.isAdminViewing) return;
+
+        const prefix = 'pbb_startup_xp:' + userId + ':';
+        const saved = new Map();
+        if (earnedRound && !earnedRound.owner) {
+            earnedRound.owner = userId;
+            try {
+                root.localStorage.setItem(prefix + earnedRound.id, JSON.stringify(responses));
+            } catch (_) { /* Still submit immediately if storage is unavailable. */ }
+        }
+        if (earnedRound?.owner === userId && !earnedRound.settled) saved.set(earnedRound.id, responses);
+
+        try {
+            const storage = root.localStorage;
+            for (let i = 0; i < storage.length; i++) {
+                const key = storage.key(i);
+                if (!key?.startsWith(prefix)) continue;
+                const id = key.slice(prefix.length);
+                try { saved.set(id, JSON.parse(storage.getItem(key))); }
+                catch (_) { storage.removeItem(key); }
+            }
+        } catch (_) { /* Storage may be unavailable during startup. */ }
+
+        for (const [id, answers] of saved) {
+            if (rewardsInFlight.has(id)) continue;
+            rewardsInFlight.add(id);
+            Promise.resolve().then(async () => {
+                const { data, error } = await client.rpc('award_startup_quiz_xp', {
+                    p_expected_user_id: userId,
+                    p_round_id: id,
+                    p_answers: answers
+                });
+                if (error || !data) return;
+                try { root.localStorage.removeItem(prefix + id); } catch (_) {}
+                if (id === earnedRound?.id) {
+                    earnedRound.settled = true;
+                    feedback.textContent = data.accepted ? '+5 XP' : '';
+                }
+                if (data.accepted && root.currentUser?.id === userId) root.loadPointsWidget?.();
+            }).catch(() => { /* Keep the reward queued for the next online startup. */ })
+                .finally(() => rewardsInFlight.delete(id));
+        }
+    }
+
+    for (const event of ['pbbCurrentUserReady', 'appCriticalContentReady', 'online']) {
+        root.addEventListener(event, syncRewards);
+    }
 
     function showQuestion() {
         panel.removeAttribute('data-answer-state');
@@ -293,13 +347,23 @@
 
     buttons.forEach(button => button.addEventListener('click', () => {
         if (finished || showingResult || panel.hasAttribute('data-answer-state') || overlay.classList.contains('fade-out')) return;
-        const { correct } = questions[answered];
-        const right = (button.dataset.quizAnswer === 'true') === correct;
+        const { id, correct } = questions[answered];
+        responses[id] = button.dataset.quizAnswer === 'true';
+        const right = responses[id] === correct;
         steps[answered].dataset.done = '';
         answered++;
         if (right) score++;
         if (answered === total) {
             showResult();
+            if (score === total && !root.guestMode && !root.isAdminViewing) {
+                const roundId = root.crypto?.randomUUID?.();
+                if (roundId) {
+                    earnedRound = { id: roundId };
+                    feedback.dataset.quizXp = '';
+                    feedback.textContent = '+5 XP · saving';
+                    syncRewards();
+                }
+            }
             return;
         }
         panel.dataset.answerState = right ? 'correct' : 'incorrect';
@@ -334,4 +398,5 @@
 
     showQuestion();
     panel.hidden = false;
+    syncRewards();
 })(window);

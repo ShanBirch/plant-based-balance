@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const read = (file) => fs.readFileSync(require('node:path').join(__dirname, '..', file), 'utf8');
 const source = read('js/dashboard/pbb-startup-quiz.js');
 
-function startQuiz(localStorage) {
+function startQuiz(localStorage, options = {}) {
     function element() {
         return { dataset: {}, textContent: '', removeAttribute() {}, setAttribute() {} };
     }
@@ -29,7 +29,13 @@ function startQuiz(localStorage) {
         hasAttribute: () => !!panel.dataset.answerState
     };
     const events = [];
-    const window = { localStorage, trackBalanceActivity: (...entry) => events.push(entry) };
+    const handlers = new Map();
+    const window = {
+        localStorage,
+        addEventListener: (name, handler) => handlers.set(name, handler),
+        trackBalanceActivity: (...entry) => events.push(entry),
+        ...options
+    };
     const overlay = { style: {}, classList: { contains: () => false } };
     const document = { getElementById: (id) => id === 'startup-quiz' ? panel : overlay };
     let clock = 0;
@@ -41,6 +47,7 @@ function startQuiz(localStorage) {
     });
     return {
         window, labels, buttons, panel, document, events,
+        dispatch: (event) => handlers.get(event)?.(),
         advance: () => { clock += 360; timer?.(); },
         setClock: (value) => { clock = value; }
     };
@@ -213,4 +220,92 @@ test('unanswered opens still rotate and startup survives malformed or unavailabl
     const restricted = startQuiz({ getItem() { throw new Error('Unavailable'); }, setItem() { throw new Error('Unavailable'); } });
     assert.equal(restricted.panel.hidden, false);
     assert.equal(restricted.labels.get('progress').textContent, 'Question 1 of 5');
+});
+
+test('the database answer key matches the opening question bank', () => {
+    const sql = read('supabase/migrations/20261204035930_award_startup_quiz_xp.sql');
+    const expected = JSON.parse(sql.match(/v_answer_key CONSTANT JSONB := '([^']+)'/)[1]);
+    for (const [topic, entries] of Object.entries(bank)) {
+        assert.equal(entries.map(([, correct]) => correct ? '1' : '0').join(''), expected[topic]);
+    }
+});
+
+function answerRound(quiz, miss = false) {
+    for (let index = 0; index < 5; index++) {
+        const correct = answers.get(quiz.labels.get('question').textContent);
+        quiz.buttons[correct !== (miss && index === 0) ? 0 : 1].click();
+        quiz.advance();
+    }
+}
+
+test('perfect round earns five XP once auth is ready, without blocking startup or double-submitting', async () => {
+    const calls = [];
+    let refreshed = 0;
+    const quiz = startQuiz(undefined, {
+        crypto: { randomUUID: () => 'round-id' },
+        currentUser: { id: 'member' },
+        supabaseClient: { rpc: async (...args) => {
+            calls.push(args);
+            return { data: { accepted: true, pointsAwarded: 5 } };
+        } },
+        loadPointsWidget: () => { refreshed++; }
+    });
+    answerRound(quiz);
+    assert.equal(quiz.labels.get('question').textContent, '5 out of 5');
+    assert.equal(calls.length, 0);
+    assert.ok(quiz.window.BalanceStartupQuiz.finish() > 0);
+
+    quiz.window._pbbAuthGuardReady = true;
+    quiz.dispatch('pbbCurrentUserReady');
+    quiz.dispatch('appCriticalContentReady');
+    await new Promise(setImmediate);
+    assert.equal(calls.length, 1);
+    const [[rpc, payload]] = calls;
+    assert.equal(rpc, 'award_startup_quiz_xp');
+    assert.equal(payload.p_expected_user_id, 'member');
+    assert.equal(payload.p_round_id, 'round-id');
+    assert.equal(Object.keys(payload.p_answers).length, 5);
+    assert.equal(quiz.labels.get('feedback').textContent, '+5 XP');
+    assert.equal(refreshed, 1);
+});
+
+test('misses and guest rounds earn no XP, and failed saves retry for their owner', async () => {
+    const entries = new Map();
+    const storage = {
+        get length() { return entries.size; },
+        key: (i) => [...entries.keys()][i],
+        getItem: (key) => entries.get(key) ?? null,
+        setItem: (key, value) => entries.set(key, value),
+        removeItem: (key) => entries.delete(key)
+    };
+    const calls = [];
+    const signedIn = {
+        _pbbAuthGuardReady: true,
+        currentUser: { id: 'member' },
+        crypto: { randomUUID: () => 'round-id' },
+        supabaseClient: { rpc: async (...args) => { calls.push(args); return { error: 'offline' }; } }
+    };
+    answerRound(startQuiz(storage, signedIn), true);
+    answerRound(startQuiz(storage, { ...signedIn, guestMode: true }));
+    await new Promise(setImmediate);
+    assert.equal(calls.length, 0);
+    answerRound(startQuiz(storage, signedIn));
+    await new Promise(setImmediate);
+    assert.equal(calls.length, 1);
+    assert.ok(entries.has('pbb_startup_xp:member:round-id'));
+
+    startQuiz(storage, { ...signedIn, currentUser: { id: 'different-member' } });
+    await new Promise(setImmediate);
+    assert.equal(calls.length, 1);
+    startQuiz(storage, {
+        ...signedIn,
+        supabaseClient: { rpc: async (...args) => {
+            calls.push(args);
+            return { data: { accepted: true, alreadyAwarded: true, pointsAwarded: 0 } };
+        } }
+    });
+    await new Promise(setImmediate);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1][1].p_round_id, 'round-id');
+    assert.equal(entries.has('pbb_startup_xp:member:round-id'), false);
 });
