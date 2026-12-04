@@ -115,3 +115,36 @@ test('a launch with no answers, a background launch or an already-read score add
     completed.setClock(4000);
     assert.equal(completed.window.BalanceStartupQuiz.finish(), 0);
 });
+
+test('startup removes an unanswered quiz immediately and leaves an earned score visible until handoff', () => {
+    const startup = read('js/dashboard/dashboard-script-3-1_get_user_data.js');
+    const handoff = startup.match(/\(function dismissLoginOverlay\(\) \{[\s\S]*?\n            \}\)\(\);/)[0];
+
+    for (const [holdMs, shortcut] of [[0, false], [760, false], [1000, false], [760, true]]) {
+        const jobs = [];
+        const overlay = { removed: false, remove() { this.removed = true; } };
+        const window = {
+            _pendingBalanceShortcutAction: shortcut,
+            BalanceStartupShell: { reveal() {} },
+            BalanceStartupQuiz: { finish: () => holdMs },
+            dispatchEvent() {},
+            _pbbIsIOSSafari: true
+        };
+        vm.runInNewContext(handoff, {
+            window, localStorage: { getItem() {} },
+            document: { getElementById: () => overlay },
+            updateLoginProgress() {}, Event,
+            setTimeout: (job, delay) => jobs.push({ job, delay })
+        });
+        if (!holdMs || shortcut) {
+            assert.equal(overlay.removed, true);
+            assert.equal(jobs.length, 0);
+        } else {
+            assert.equal(overlay.removed, false);
+            assert.equal(jobs.length, 1);
+            assert.equal(jobs[0].delay, holdMs);
+            jobs[0].job();
+            assert.equal(overlay.removed, true);
+        }
+    }
+});

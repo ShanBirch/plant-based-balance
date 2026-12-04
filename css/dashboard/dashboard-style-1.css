@@ -10814,7 +10814,7 @@
         align-items: center;
         background: var(--pbb-loading-bg);
         color: var(--pbb-loading-heading);
-        transition: opacity 0.5s ease, visibility 0.5s ease;
+        color-scheme: only dark;
     }
     .login-loading-content {
         display: flex;
@@ -10830,6 +10830,7 @@
     }
     .login-loading-content > * { flex-shrink: 0; }
     html:not([data-pbb-theme="dark"]) .login-loading-overlay {
+        color-scheme: only light;
         --pbb-loading-bg:
             radial-gradient(ellipse at 50% 24%, #f3e7c8, transparent 50%),
             linear-gradient(180deg, #fffdf7, #f7f1e3 58%, #ece3d1);
@@ -10842,11 +10843,8 @@
         --pbb-loading-correct: #276347;
         --pbb-loading-incorrect: #8a3c22;
     }
-    .login-loading-overlay.fade-out {
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
-    }
+    /* Shortcut launches use this class to clear the loader immediately. */
+    #login-loading-overlay.fade-out { display: none !important; }
     .login-loading-overlay :is(p, span, button, .login-loading-wordmark) {
         -webkit-text-fill-color: currentColor;
     }
@@ -10984,8 +10982,8 @@
         animation: pbbQuizSparkle 700ms 90ms ease-out both;
     }
     @keyframes pbbQuizScore {
-        from { opacity: 0.78; transform: translateY(5px); }
-        to { opacity: 1; transform: translateY(0); }
+        from { transform: translateY(5px); }
+        to { transform: translateY(0); }
     }
     @keyframes pbbQuizSparkle {
         from { opacity: 0; transform: scale(0.5); }
@@ -11040,7 +11038,7 @@
         #startup-quiz { grid-column: 2; grid-row: 1 / span 2; }
     }
     @media (prefers-reduced-motion: reduce) {
-        .login-loading-overlay, .login-loading-bar-fill { transition: none; }
+        .login-loading-bar-fill { transition: none; }
         #startup-quiz[data-result],
         #startup-quiz[data-result="perfect"] .startup-quiz-question::before,
         #startup-quiz[data-result="perfect"] .startup-quiz-question::after { animation: none; }

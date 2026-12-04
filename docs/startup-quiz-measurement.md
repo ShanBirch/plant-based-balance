@@ -5,5 +5,5 @@ The startup screen now offers five true-or-false questions from Balance Learn. T
 - Variant is `startup_true_false_v1`. The event is `app_startup_quiz_finished` on successful startup when the quiz was available.
 - Primary metric is the share of those launches with at least one answer.
 - Diagnostics are questions answered, correct answers, five-question completion rate and quiz availability in milliseconds.
-- Guardrail is zero added score display time on launches with no answers. Quiz-related time before the fade is capped at one second for a newly displayed perfect score and 760 ms for a newly displayed partial score, including the existing 300 ms pause.
+- Guardrail is zero added score display time on launches with no answers. The screen switches directly to Home after a score has been visible for up to one second for a perfect round or 760 ms for a partial round.
 - Review the first two weeks on 18 December 2026. Break participation down by the time the quiz was available and review the result display time alongside it.

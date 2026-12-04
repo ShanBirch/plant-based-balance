@@ -60,7 +60,7 @@ test('admin read-only banner keeps the mobile workout below its measured safe ar
     const html = fs.readFileSync(path.join(root, 'dashboard.html'), 'utf8');
     const startup = fs.readFileSync(path.join(root, 'js/dashboard/dashboard-script-3-1_get_user_data.js'), 'utf8');
     const playerSource = fs.readFileSync(path.join(root, 'js/dashboard/pbb-workout-swipe-player.js'), 'utf8');
-    assert.match(html, /dashboard-script-3-1_get_user_data\.js\?v=69-startup-quiz/g);
+    assert.match(html, /dashboard-script-3-1_get_user_data\.js\?v=70-startup-quiz-contrast/g);
     assert.match(startup, /env\(safe-area-inset-top, 0px\)/);
     assert.match(startup, /getBoundingClientRect\(\)\.height/);
     assert.match(startup, /--admin-view-banner-offset/);

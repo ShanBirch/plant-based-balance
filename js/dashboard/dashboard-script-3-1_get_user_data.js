@@ -617,7 +617,7 @@
 
             // --- Dismiss Login Loading Overlay ---
             // The overlay is shown on every app open (see dashboard.html). Fill the
-            // bar to 100%, fade out, and fire the critical-content-ready signals.
+            // bar to 100%, show any quiz score, and fire the critical-content-ready signals.
             (function dismissLoginOverlay() {
                 // Capture "was returning user" BEFORE we set dashboardInitialized below
                 // so we can still gate feature reveals / Month Wrapped to returning users.
@@ -630,11 +630,8 @@
                 if (overlay) {
                     const shortcut = window._shortcutPhotoSessionActive || window._pendingBalanceShortcutAction || window._pbbShortcutLaunchAction;
                     const quizHoldMs = shortcut ? 0 : window.BalanceStartupQuiz?.finish() || 0;
-                    setTimeout(() => {
-                        overlay.inert = true;
-                        overlay.classList.add('fade-out');
-                        setTimeout(() => overlay.remove(), 500);
-                    }, Math.max(300, quizHoldMs));
+                    if (quizHoldMs > 0) setTimeout(() => overlay.remove(), quizHoldMs);
+                    else overlay.remove();
                 }
                 window._appCriticalContentReady = true;
                 window.dispatchEvent(new Event('appCriticalContentReady'));
