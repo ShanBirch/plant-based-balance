@@ -1,0 +1,79 @@
+#workout-switch-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    box-sizing: border-box;
+    width: min(460px, calc(100dvw - max(14px, env(safe-area-inset-left, 0px)) - max(14px, env(safe-area-inset-right, 0px))));
+    max-width: none;
+    left: max(14px, env(safe-area-inset-left, 0px), calc((100dvw - 460px) / 2));
+    right: auto;
+    margin-inline: 0;
+    max-height: calc(var(--workout-switch-height, 100dvh) - max(42px, env(safe-area-inset-top, 0px)) - max(20px, env(safe-area-inset-bottom, 0px)) - 16px);
+    margin-top: max(50px, calc(env(safe-area-inset-top, 0px) + 8px));
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--workout-focus-border);
+    border-radius: 18px;
+    background: var(--workout-focus-surface);
+    color: var(--workout-focus-text);
+    -webkit-text-fill-color: var(--workout-focus-text);
+}
+#workout-switch-dialog::backdrop { background: rgba(0, 0, 0, .58); }
+#workout-switch-dialog .workout-switch-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--workout-switch-height, 100dvh) - max(42px, env(safe-area-inset-top, 0px)) - max(20px, env(safe-area-inset-bottom, 0px)) - 18px);
+    min-height: 0;
+    padding: 14px;
+    gap: 12px;
+    box-sizing: border-box;
+}
+#workout-switch-dialog .workout-switch-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+#workout-switch-dialog h2 { margin: 0 0 4px; font-size: 1.2rem; }
+#workout-switch-dialog p, #workout-switch-dialog small { margin: 0; font-size: .84rem; }
+#workout-switch-dialog :is(button, input) {
+    box-sizing: border-box;
+    min-height: 44px;
+    background: var(--workout-focus-surface);
+    color: var(--workout-focus-text);
+    -webkit-text-fill-color: var(--workout-focus-text);
+    border: 1px solid var(--workout-focus-text);
+    border-radius: 9px;
+    padding: 6px 12px;
+    font: inherit;
+}
+#workout-switch-dialog input { width: 100%; font-size: 16px; }
+#workout-switch-dialog input::placeholder { color: var(--workout-focus-text); opacity: 1; }
+#workout-switch-dialog button { cursor: pointer; font-size: .84rem; }
+#workout-switch-dialog .workout-switch-close { min-width: 44px; padding: 0; font-size: 1.5rem; flex-shrink: 0; }
+#workout-switch-dialog :is(button, input):focus-visible { outline: 2px solid var(--workout-focus-text); outline-offset: 2px; }
+#workout-switch-dialog .workout-switch-scroll { overflow: auto; overscroll-behavior: contain; min-height: 0; padding: 3px; scroll-padding: 3px; }
+#workout-switch-dialog .workout-switch-choice {
+    display: grid;
+    gap: 6px;
+    padding: 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--workout-focus-border);
+    border-radius: 12px;
+}
+#workout-switch-dialog .workout-switch-choice-actions { display: flex; justify-content: space-between; gap: 8px; }
+#workout-switch-dialog .workout-switch-use { background: var(--workout-focus-gold-soft); min-width: 68px; font-weight: 700; }
+#workout-switch-dialog video { display: block; width: 100%; max-height: min(260px, 42dvh); border-radius: 8px; background: #101010; }
+#workout-switch-dialog .workout-switch-more { width: 100%; }
+
+
+#workout-switch-dialog .workout-switch-keep:not([hidden]) { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: .9rem; }
+#workout-switch-dialog .workout-switch-keep input { width: 20px; min-height: 20px; height: 20px; margin: 0; accent-color: var(--workout-focus-gold); }
+#workout-switch-dialog :is(button, input):disabled { cursor: wait; }
+
+#workout-switch-dialog .workout-switch-status:not([hidden]) { margin-bottom: 10px; }
+@media (max-height: 460px) and (min-width: 480px) {
+    #workout-switch-dialog .workout-switch-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto minmax(0, 1fr);
+        gap: 8px 12px;
+    }
+    #workout-switch-dialog :is(.workout-switch-header,.workout-switch-scroll),
+    #workout-switch-dialog .workout-switch-search:has(+ .workout-switch-keep[hidden]) { grid-column: 1 / -1; }
+}

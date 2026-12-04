@@ -3028,7 +3028,8 @@ function renderWeeklyCalendar() {
                             ...item.workout,
                             currentWeek: workoutWeek,
                             totalWeeks: activeCustomProgram.duration_weeks,
-                            programName: activeCustomProgram.program_name
+                            programName: activeCustomProgram.program_name,
+                            switchProgramKey: activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null
                         },
                         customWorkout: {
                             ...item.workout,
@@ -3880,7 +3881,8 @@ window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate)
                         ...dayWorkout,
                         currentWeek: workoutWeek,
                         totalWeeks: activeCustomProgram.duration_weeks,
-                        programName: activeCustomProgram.program_name
+                        programName: activeCustomProgram.program_name,
+                        switchProgramKey: activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null
                     });
                     return;
                 }
@@ -3894,7 +3896,7 @@ window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate)
                         // Rotate through the available workouts so a 6-week program
                         // doesn't do the same session every week.
                         const workout = workouts[(currentWeek - 1) % workouts.length];
-                        startLibraryWorkout(categoryKey, subcategoryKey, workout.id);
+                        startLibraryWorkout(categoryKey, subcategoryKey, workout.id, activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null);
                         return;
                     }
                     console.warn('Custom program workout not found in library:', categoryKey, subcategoryKey);
@@ -16212,13 +16214,15 @@ async function renderMovementView() {
                             ...item.workout,
                             currentWeek: workoutWeek,
                             totalWeeks: activeCustomProgram.duration_weeks,
-                            programName: activeCustomProgram.program_name
+                            programName: activeCustomProgram.program_name,
+                            switchProgramKey: activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null
                         },
                         customWorkout: {
                             ...item.workout,
                             currentWeek: workoutWeek,
                             totalWeeks: activeCustomProgram.duration_weeks,
-                            programName: activeCustomProgram.program_name
+                            programName: activeCustomProgram.program_name,
+                            switchProgramKey: activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null
                         },
                         fallback: 'yoga',
                         fallbackIdx: idx
@@ -16753,7 +16757,9 @@ async function renderMovementView() {
         window._pbbTodayInlineWorkout = heroInlineWorkout;
         heroOnclick = `startInlineWorkout(window._pbbTodayInlineWorkout)`;
     } else if (heroLibraryInfo) {
-        heroOnclick = `startLibraryWorkout('${heroLibraryInfo.category}', '${heroLibraryInfo.subcategory}', '${heroLibraryInfo.workoutId}')`;
+        const programKey = usingCustomProgram && scheduleItem.customWorkout && !wasOverriddenToYoga && activeCustomProgram.id
+            ? 'coached/' + activeCustomProgram.id : null;
+        heroOnclick = `startLibraryWorkout('${heroLibraryInfo.category}', '${heroLibraryInfo.subcategory}', '${heroLibraryInfo.workoutId}', ${JSON.stringify(programKey)})`;
     } else if (heroActivityWorkout) {
         window._pbbTodayActivityPrefill = {
             activityType: heroActivityWorkout.activityType || 'other',
@@ -17063,6 +17069,55 @@ function hideAllAppViews() {
     });
 }
 
+function setExerciseSwitchContext(card, exercise) {
+    card.dataset.switchExercise = '';
+    if (exercise.switchProgramKey) {
+        card.dataset.switchProgramKey = exercise.switchProgramKey;
+        card.dataset.switchProgramOriginal = exercise.switchProgramOriginal;
+    }
+}
+
+async function applyWorkoutProgramSwitches(exercises, user, programKey) {
+    const picker = window.PBBWorkoutExerciseSwitch;
+    if (!programKey || !user?.id || window.isAdminViewing || !picker || !window.supabaseClient ||
+        typeof EXERCISE_VIDEOS === 'undefined') return exercises;
+
+    const sourceNames = exercises.filter(exercise => !exercise.isUserAdded).map(exercise => exercise.name);
+    let choices;
+    try {
+        choices = await picker.loadProgramChoices(window.supabaseClient, user.id, programKey, sourceNames);
+    } catch (error) {
+        console.warn('Could not load program exercise switches:', error);
+        return exercises.map(exercise => exercise.isUserAdded ? exercise : {
+            ...exercise, switchProgramKey: programKey, switchProgramOriginal: exercise.name
+        });
+    }
+
+    const occupied = new Set(exercises.map(exercise => exercise.name.toLowerCase()));
+    return exercises.map(exercise => {
+        if (exercise.isUserAdded) return exercise;
+        const original = exercise.name;
+        const context = { switchProgramKey: programKey, switchProgramOriginal: original };
+        const name = choices.get(original);
+        if (!name || occupied.has(name.toLowerCase()) || !picker.isVideoBacked(EXERCISE_VIDEOS, name)) {
+            return { ...exercise, ...context };
+        }
+        occupied.add(name.toLowerCase());
+        const week = getCurrentWeeklyPlanItem(exercise);
+        const keepTarget = picker.sameMovement(original, name);
+        return {
+            ...context,
+            name,
+            video_url: EXERCISE_VIDEOS[name],
+            sets: getExercisePrescribedSets(exercise),
+            reps: keepTarget ? (week?.reps || exercise.reps) : '',
+            timeBased: /\b(?:hold|plank|stretch)\b/i.test(name),
+            restSeconds: getExerciseRestSeconds(exercise),
+            isProgramSwap: true
+        };
+    });
+}
+
 async function startActiveWorkout(id, forcedDayIndex = null) {
     if (window.BalanceFreeStarter && !window.BalanceFreeStarter.canStartWorkout()) return;
     const program = WORKOUT_DB[id];
@@ -17119,6 +17174,7 @@ async function startActiveWorkout(id, forcedDayIndex = null) {
         })));
     }
 
+    exercises = await applyWorkoutProgramSwitches(exercises, user, 'builtin/' + id);
     if (user) {
         await preloadWorkoutHistoryForExercises(user.id, exercises.map(ex => ex.name));
     }
@@ -17152,12 +17208,15 @@ async function startActiveWorkout(id, forcedDayIndex = null) {
         const previousSummary = getPreviousWorkoutSummary(ex.name);
         // Use previous session's set count if available, otherwise use prescribed sets
         const prescribedSets = ex.sets || 3;
-        const numSets = previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets;
+        card.dataset.prescribedSets = String(prescribedSets);
+        card.dataset.prescribedReps = String(ex.reps || ex.time || '');
+        setExerciseSwitchContext(card, ex);
+        const numSets = !ex.isProgramSwap && previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets;
         let setsHtml = '';
         for(let s=1; s<=numSets; s++) {
             // Get prefill data from previous session for this set number
             const prevSet = previousSummary && previousSummary.sets[s - 1] ? previousSummary.sets[s - 1] : null;
-            setsHtml += getSetRowHtml(ex.name, s, isTimeBased, prevSet);
+            setsHtml += getSetRowHtml(ex.name, s, isTimeBased, ex.isProgramSwap ? null : prevSet);
         }
 
         const videoUrl = findVideoMatch(ex.name);
@@ -17221,6 +17280,7 @@ async function startActiveWorkout(id, forcedDayIndex = null) {
                 <button onclick="addWorkoutSet(this, '${escapedName}', ${isTimeBased})" style="width:100%; background:transparent; border:2px dashed #e2e8f0; color:#94a3b8; font-weight:700; font-size:0.8rem; padding:12px; border-radius:12px; cursor:pointer;">+ ADD SET</button>
             </div>
         `;
+        if (ex.isProgramSwap) card.querySelector('button[onclick^="deleteExerciseFromWorkout"]')?.remove();
         list.appendChild(card);
 
         // Setup volume tracking for this card
@@ -18875,6 +18935,7 @@ function startExerciseTimer(button) {
         return;
     }
     const card = button.closest('.exercise-logger-card');
+    row.dataset.exerciseTimerStarted = '';
     const set = row.querySelector('.set-number')?.textContent?.trim() || '';
     startRestTimer(true, Math.ceil(seconds), { label: (card?.dataset?.exerciseName || 'Exercise') + (set ? ' · Set ' + set : '') });
 }
@@ -22938,7 +22999,7 @@ function queueWorkoutExerciseVideosForOffline(exercises) {
     }
 }
 
-async function startLibraryWorkout(categoryKey, subcategoryKey, workoutId) {
+async function startLibraryWorkout(categoryKey, subcategoryKey, workoutId, programKey = null) {
     if (window.BalanceFreeStarter && !window.BalanceFreeStarter.canStartWorkout()) return;
     const category = WORKOUT_LIBRARY[categoryKey];
     const subcategory = category.subcategories[subcategoryKey];
@@ -22984,6 +23045,7 @@ async function startLibraryWorkout(categoryKey, subcategoryKey, workoutId) {
         })));
     }
 
+    exercises = await applyWorkoutProgramSwitches(exercises, user, programKey);
     if (user) {
         await preloadWorkoutHistoryForExercises(user.id, exercises.map(ex => ex.name));
     }
@@ -23055,9 +23117,8 @@ async function startInlineWorkout(workout) {
     window.currentInlineWorkoutWeek = fallbackInlineWeek;
     window.currentInlineWorkoutTotalWeeks = Number(workout.totalWeeks || workout.durationWeeks || window.activeCustomProgramCache?.duration_weeks || '') || null;
 
-    const exercises = [...workout.exercises];
-
     const user = window.currentUser;
+    const exercises = await applyWorkoutProgramSwitches(workout.exercises, user, workout.switchProgramKey);
     if (user) {
         await preloadWorkoutHistoryForExercises(user.id, exercises.map(ex => ex.name));
         window.currentInlineWorkoutWeek = getCustomProgramWorkoutWeekNumber(workout, window.activeCustomProgramCache, fallbackInlineWeek);
@@ -23110,79 +23171,106 @@ function renderWorkoutExercises(exercises) {
     const container = document.getElementById('workout-exercises-list');
     container.innerHTML = '';
 
-    exercises.forEach((ex, idx) => {
-        const card = document.createElement('div');
-        card.className = 'exercise-logger-card';
-        card.setAttribute('data-exercise-name', ex.name);
-        card.dataset.restSeconds = String(getExerciseRestSeconds(ex));
-        card.setAttribute('data-is-user-added', ex.isUserAdded || false);
-        card.style.cssText = 'background:white; border-radius:24px; box-shadow:0 10px 30px rgba(0,0,0,0.05); margin-bottom:25px; overflow:hidden; border:1px solid #f1f5f9;';
-
-        const videoUrl = ex.video_url || ex.videoUrl || findVideoMatch(ex.name);
-        const previousSummaryHtml = formatPreviousWorkoutSummary(ex.name);
-        const previousSummary = getPreviousWorkoutSummary(ex.name);
-        const isUserAdded = ex.isUserAdded || false;
-        const escapedName = ex.name.replace(/'/g, "\\'");
-
-        const prescribedSets = getExercisePrescribedSets(ex);
-        card.dataset.prescribedSets = String(prescribedSets || '');
-        card.dataset.prescribedReps = String(ex.reps || ex.time || '');
-        const hasWeekSpecificPlan = !!getCurrentWeeklyPlanItem(ex);
-        const numSets = (ex.prescriptionOverridesHistory || ex.durationBudgeted || hasWeekSpecificPlan) ? prescribedSets : (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets);
-        const isTimeBased = isTimeBasedExercise(ex);
-        const prescribedSet = getPrescribedSetPrefill(ex, isTimeBased);
-        const setsHtml = Array.from({length: numSets}, (_, setIdx) => {
-            const prevSet = previousSummary && previousSummary.sets[setIdx] ? previousSummary.sets[setIdx] : null;
-            return getSetRowHtml(ex.name, setIdx + 1, isTimeBased, mergeSetPrefill(prevSet, prescribedSet));
-        }).join('');
-
-        card.innerHTML = `
-            <div style="padding: 15px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                    <div style="flex: 1;">
-                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px; min-width: 0; flex-wrap: wrap;">
-                            <span style="font-weight: 700; font-size: 1.05rem; flex: 1; min-width: 0;">${ex.name}</span>
-                            ${isUserAdded ? '<span style="background: var(--primary); color: white; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: 600;">ADDED</span>' : ''}
-                            ${previousSummaryHtml}
-                        </div>
-                        <div class="workout-exercise-tip" style="color: var(--text-muted); font-size: 0.85rem;">${ex.desc || ''}</div>
-                        ${getExerciseWeeklyPlanHtml(ex)}
-                        ${getCoachCueHtml(ex)}
-                        ${isTimeBased && /\d+\s*[x×]\s*\d+/.test(String(ex.reps || '')) ? `<div class="workout-compound-timed-target" style="margin-top:8px; font-size:0.85rem; font-weight:700; color:var(--text-main);">Target: ${escapeHtml(String(ex.reps))} per set</div>` : ''}
-                    </div>
-                    <button onclick="deleteExerciseFromWorkout('${escapedName}', ${isUserAdded})" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 5px; font-size: 0.8rem; font-weight: 600;">
-                        <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;">
-                            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            ${getExerciseNotesHtml(ex.name)}
-
-            ${videoUrl ? createExerciseVideoBlockHtml(videoUrl, ex.name, ex.thumbnail_url || ex.thumbnailUrl || '') : ''}
-
-            ${getVolumeDisplayHtml(ex.name)}
-
-            <div style="display:grid; grid-template-columns:30px 1fr 1fr 1fr 52px 28px 28px; gap:8px; padding:10px 15px 0 15px; font-size:0.7rem; color:#94a3b8; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; text-align:center;">
-                <div>Set</div><div>Time</div><div>Reps</div><div>Kg</div><div class="workout-rest-heading">Rest period</div><div></div><div></div>
-            </div>
-
-            <div class="sets-list-container">
-                ${setsHtml}
-            </div>
-
-            <div style="padding:15px; border-top:1px solid #f8fafc;">
-                <button onclick="addWorkoutSet(this, '${escapedName}', false)" style="width:100%; background:transparent; border:2px dashed #e2e8f0; color:#94a3b8; font-weight:700; font-size:0.8rem; padding:12px; border-radius:12px; cursor:pointer;">+ ADD SET</button>
-            </div>
-        `;
+    exercises.forEach(exercise => {
+        const card = createWorkoutExerciseCard(exercise);
         container.appendChild(card);
-
-        // Setup volume tracking for this card
         setupVolumeTracking(card);
     });
     queueWorkoutExerciseVideosForOffline(exercises);
     window.PBBWorkoutSwipePlayer?.sync();
+}
+
+function createWorkoutExerciseCard(ex, { sessionSwap = !!ex.isProgramSwap } = {}) {
+    const card = document.createElement('div');
+    card.className = 'exercise-logger-card';
+    card.setAttribute('data-exercise-name', ex.name);
+    setExerciseSwitchContext(card, ex);
+    card.dataset.restSeconds = String(getExerciseRestSeconds(ex));
+    card.setAttribute('data-is-user-added', ex.isUserAdded || false);
+    card.style.cssText = 'background:white; border-radius:24px; box-shadow:0 10px 30px rgba(0,0,0,0.05); margin-bottom:25px; overflow:hidden; border:1px solid #f1f5f9;';
+
+    const videoUrl = ex.video_url || ex.videoUrl || findVideoMatch(ex.name);
+    const previousSummaryHtml = formatPreviousWorkoutSummary(ex.name);
+    const previousSummary = getPreviousWorkoutSummary(ex.name);
+    const isUserAdded = ex.isUserAdded || false;
+    const escapedName = ex.name.replace(/'/g, "\\'");
+
+    const prescribedSets = getExercisePrescribedSets(ex);
+    card.dataset.prescribedSets = String(prescribedSets || '');
+    card.dataset.prescribedReps = String(ex.reps || ex.time || '');
+    const hasWeekSpecificPlan = !!getCurrentWeeklyPlanItem(ex);
+    const numSets = (sessionSwap || ex.prescriptionOverridesHistory || ex.durationBudgeted || hasWeekSpecificPlan) ? prescribedSets : (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets);
+    const isTimeBased = isTimeBasedExercise(ex);
+    const prescribedSet = getPrescribedSetPrefill(ex, isTimeBased);
+    const setsHtml = Array.from({length: numSets}, (_, setIdx) => {
+        const prevSet = previousSummary && previousSummary.sets[setIdx] ? previousSummary.sets[setIdx] : null;
+        return getSetRowHtml(ex.name, setIdx + 1, isTimeBased, sessionSwap ? null : mergeSetPrefill(prevSet, prescribedSet));
+    }).join('');
+
+    card.innerHTML = `
+        <div style="padding: 15px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px; min-width: 0; flex-wrap: wrap;">
+                        <span style="font-weight: 700; font-size: 1.05rem; flex: 1; min-width: 0;">${ex.name}</span>
+                        ${isUserAdded ? '<span style="background: var(--primary); color: white; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: 600;">ADDED</span>' : ''}
+                        ${previousSummaryHtml}
+                    </div>
+                    <div class="workout-exercise-tip" style="color: var(--text-muted); font-size: 0.85rem;">${ex.desc || ''}</div>
+                    ${getExerciseWeeklyPlanHtml(ex)}
+                    ${getCoachCueHtml(ex)}
+                    ${isTimeBased && /\d+\s*[x×]\s*\d+/.test(String(ex.reps || '')) ? `<div class="workout-compound-timed-target" style="margin-top:8px; font-size:0.85rem; font-weight:700; color:var(--text-main);">Target: ${escapeHtml(String(ex.reps))} per set</div>` : ''}
+                </div>
+                <button onclick="deleteExerciseFromWorkout('${escapedName}', ${isUserAdded})" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 5px; font-size: 0.8rem; font-weight: 600;">
+                    <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;">
+                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        ${getExerciseNotesHtml(ex.name)}
+
+        ${videoUrl ? createExerciseVideoBlockHtml(videoUrl, ex.name, ex.thumbnail_url || ex.thumbnailUrl || '') : ''}
+
+        ${getVolumeDisplayHtml(ex.name)}
+
+        <div style="display:grid; grid-template-columns:30px 1fr 1fr 1fr 52px 28px 28px; gap:8px; padding:10px 15px 0 15px; font-size:0.7rem; color:#94a3b8; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; text-align:center;">
+            <div>Set</div><div>Time</div><div>Reps</div><div>Kg</div><div class="workout-rest-heading">Rest period</div><div></div><div></div>
+        </div>
+
+        <div class="sets-list-container">
+            ${setsHtml}
+        </div>
+
+        <div style="padding:15px; border-top:1px solid #f8fafc;">
+            <button onclick="addWorkoutSet(this, '${escapedName}', ${sessionSwap ? isTimeBased : false})" style="width:100%; background:transparent; border:2px dashed #e2e8f0; color:#94a3b8; font-weight:700; font-size:0.8rem; padding:12px; border-radius:12px; cursor:pointer;">+ ADD SET</button>
+        </div>
+    `;
+    if (sessionSwap) card.querySelector('button[onclick^="deleteExerciseFromWorkout"]')?.remove();
+    return card;
+}
+
+function switchActiveWorkoutExercise(card, name, videoUrl, keepTarget) {
+    const list = document.getElementById('workout-exercises-list');
+    if (card.parentElement !== list || !videoUrl || EXERCISE_VIDEOS[name] !== videoUrl) return false;
+
+    const ex = {
+        name,
+        switchProgramKey: card.dataset.switchProgramKey,
+        switchProgramOriginal: card.dataset.switchProgramOriginal,
+        video_url: videoUrl,
+        sets: card.querySelectorAll('.set-wrapper').length,
+        reps: keepTarget ? card.dataset.prescribedReps : '',
+        timeBased: /\b(?:hold|plank|stretch)\b/i.test(name),
+        restSeconds: getWorkoutRestSeconds(card)
+    };
+    const replacement = createWorkoutExerciseCard(ex, { sessionSwap: true });
+    card.replaceWith(replacement);
+    setupVolumeTracking(replacement);
+    window.PBBWorkoutSwipePlayer?.sync({ focusName: name });
+    backupWorkoutData();
+    return true;
 }
 
 // Render yoga exercises with individual timers
@@ -24476,6 +24564,7 @@ function addExerciseToUI(exercise) {
     // Scroll to the new exercise and setup volume tracking
     const newCard = container.lastElementChild;
     if (newCard) {
+        newCard.dataset.switchExercise = '';
         newCard.dataset.prescribedSets = String(exercise.sets || newCard.querySelectorAll('.set-wrapper').length || 1);
         newCard.dataset.prescribedReps = String(exercise.reps || 'Log each set');
         try {

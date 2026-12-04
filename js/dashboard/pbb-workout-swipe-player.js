@@ -1019,6 +1019,17 @@
             closeSetOptions();
             if (typeof root.deleteSetRow === 'function') root.deleteSetRow(remove);
         });
+        if (wrapper.closest('[data-switch-exercise]')) {
+            const switchExercise = document.createElement('button');
+            switchExercise.type = 'button';
+            switchExercise.setAttribute('role', 'menuitem');
+            switchExercise.textContent = 'Switch exercise';
+            switchExercise.addEventListener('click', () => {
+                closeSetOptions();
+                root.PBBWorkoutExerciseSwitch?.open(wrapper.closest('.exercise-logger-card'), button);
+            });
+            menu.append(switchExercise);
+        }
         menu.append(addDrop, deleteButton);
         button.addEventListener('click', () => {
             const opening = menu.hidden;
