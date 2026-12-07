@@ -61,7 +61,7 @@ self.PBB_OFFLINE_ASSETS = [
   "./js/dashboard/dashboard-script-16-chat_state.js",
   "./js/dashboard/dashboard-script-16-chat_state.js?v=20261101-free-challenges-58",
   "./js/dashboard/dashboard-script-2-activity_insights_view.js",
-  "./js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-chart-clarity-v13",
+  "./js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-chart-clarity-v14",
   "./js/dashboard/dashboard-script-3-1_get_user_data.js",
   "./js/dashboard/dashboard-script-3-1_get_user_data.js?v=70-startup-quiz-contrast",
   "./js/dashboard/dashboard-script-4-symptoms_list_removed_symptoms.js",

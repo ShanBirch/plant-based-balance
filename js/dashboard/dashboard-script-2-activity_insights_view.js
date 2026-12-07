@@ -1609,8 +1609,10 @@
             if (n > 30 && !sleepTickIndices.has(i)) return;
             const x = toX(i), yT = toY(d.totalHrs), isLast = i === n - 1;
             svg += '<circle cx="' + x + '" cy="' + yT + '" r="' + (isLast ? 5 : 3.5) + '" fill="var(--pbb-insights-card-bg)" stroke="var(--pbb-sleep-total)" stroke-width="2"/>';
-            if (sleepTickIndices.has(i))
-                svg += '<text x="' + x + '" y="' + (yT - 9) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--pbb-sleep-total)">' + d.totalHrs.toFixed(1) + 'h</text>';
+            if (sleepTickIndices.has(i)) {
+                const labelAnchor = n === 1 ? 'middle' : i === 0 ? 'start' : isLast ? 'end' : 'middle';
+                svg += '<text x="' + x + '" y="' + (yT - 9) + '" text-anchor="' + labelAnchor + '" font-size="9.5" font-weight="700" fill="var(--pbb-sleep-total)">' + d.totalHrs.toFixed(1) + 'h</text>';
+            }
             if (d.deepHrs > 0) {
                 svg += '<circle cx="' + x + '" cy="' + toY(d.deepHrs) + '" r="2.8" fill="var(--pbb-sleep-deep)"/>';
             }
@@ -2275,8 +2277,9 @@
             svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? areaMeta.color : 'white') + '" stroke="' + areaMeta.color + '" stroke-width="2"/>';
             if (volTickIndices.has(i)) {
                 const displayVal = preferLbs ? (v * 2.20462) : v;
+                const labelAnchor = n === 1 ? 'middle' : i === 0 ? 'start' : isLast ? 'end' : 'middle';
                 const valLabel = displayVal >= 1000 ? (displayVal / 1000).toFixed(1) + 'k' : Math.round(displayVal).toString();
-                svg += '<text x="' + x.toFixed(1) + '" y="' + (y - 9).toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + areaMeta.color + '">' + valLabel + '</text>';
+                svg += '<text x="' + x.toFixed(1) + '" y="' + (y - 9).toFixed(1) + '" text-anchor="' + labelAnchor + '" font-size="9" font-weight="700" fill="' + areaMeta.color + '">' + valLabel + '</text>';
             }
         });
 
@@ -3073,8 +3076,9 @@
             const dotColor = metGoal ? '#10b981' : '#94a3b8';
             svg += '<circle cx="' + x + '" cy="' + y + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? '#10b981' : 'white') + '" stroke="' + dotColor + '" stroke-width="2"/>';
             if (tickIndices.has(i)) {
+                const labelAnchor = n === 1 ? 'middle' : i === 0 ? 'start' : isLast ? 'end' : 'middle';
                 const stepsLabel = d.steps >= 1000 ? (d.steps / 1000).toFixed(1) + 'k' : d.steps;
-                svg += '<text x="' + x + '" y="' + (y - 9) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#10b981">' + stepsLabel + '</text>';
+                svg += '<text x="' + x + '" y="' + (y - 9) + '" text-anchor="' + labelAnchor + '" font-size="9.5" font-weight="700" fill="#10b981">' + stepsLabel + '</text>';
             }
         });
 
