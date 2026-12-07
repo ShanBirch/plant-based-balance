@@ -50,15 +50,6 @@ struct BalanceQuickMealView: View {
                             .padding(4)
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary))
                             .disabled(saving)
-
-                        Button {
-                            Task { await logMeal() }
-                        } label: {
-                            Text(saving ? "Logging meal…" : "Log Meal")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(saving || photoData == nil)
                     }
                     if let message {
                         Text(message)
@@ -69,6 +60,20 @@ struct BalanceQuickMealView: View {
                 .padding()
                 .frame(maxWidth: 460)
                 .frame(maxWidth: .infinity)
+            }
+            if !saved {
+                Divider()
+                Button {
+                    Task { await logMeal() }
+                } label: {
+                    Text(saving ? "Logging meal…" : "Log Meal")
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(saving || photoData == nil)
+                .frame(maxWidth: 428)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
             }
         }
         .background(Color(uiColor: .systemBackground))

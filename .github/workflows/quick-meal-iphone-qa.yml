@@ -4,9 +4,15 @@ jobs:
   qa:
     runs-on: macos-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone-SE-3rd-generation, iPhone-16e]
     steps:
       - uses: actions/checkout@v4
       - name: Run the standalone sheet on an iPhone simulator
+        env:
+          QA_DEVICE: ${{ matrix.device }}
         run: |
           set -euo pipefail
           sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
@@ -92,7 +98,9 @@ jobs:
                   editor.tap()
                   editor.typeText("Tofu and rice")
                   let log = app.buttons["Log Meal"]
-                  if !log.isHittable { app.scrollViews.firstMatch.swipeUp() }
+                  let keyboard = app.keyboards.firstMatch
+                  XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+                  XCTAssertLessThanOrEqual(log.frame.maxY, keyboard.frame.minY)
                   XCTAssertTrue(log.isHittable)
                   capture("small-portrait-light-keyboard")
                   log.tap()
@@ -115,7 +123,8 @@ jobs:
                   let cancel = app.buttons["Cancel"]
                   let log = app.buttons["Log Meal"]
                   capture("small-landscape-dark-open")
-                  if !log.isHittable { scroll.swipeUp() }
+                  scroll.swipeUp()
+                  XCTAssertTrue(app.textViews.firstMatch.isHittable)
                   XCTAssertTrue(log.isHittable)
                   XCTAssertTrue(cancel.isHittable)
                   capture("small-landscape-dark-scrolled")
@@ -134,7 +143,7 @@ jobs:
           cd "$root"
           xcodegen generate
           runtime="$(xcrun simctl list runtimes | awk '/iOS.*com.apple.CoreSimulator.SimRuntime.iOS/ {print $NF}' | tail -1)"
-          phone="$(xcrun simctl create 'Balance Small iPhone' 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation' "$runtime" || xcrun simctl create 'Balance Small iPhone' 'com.apple.CoreSimulator.SimDeviceType.iPhone-16e' "$runtime")"
+          phone="$(xcrun simctl create 'Balance iPhone' "com.apple.CoreSimulator.SimDeviceType.$QA_DEVICE" "$runtime")"
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone" -b
           mkdir -p "$root/screens"
@@ -147,5 +156,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: quick-meal-iphone-screenshots
+          name: quick-meal-screenshots-${{ matrix.device }}
           path: ${{ runner.temp }}/meal-camera-qa/screens
