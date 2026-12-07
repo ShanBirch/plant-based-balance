@@ -639,7 +639,7 @@ if (!window._pbbIsIOSSafari && !window._pbbIsNativeAndroid) {
 <!-- Early stub definitions to prevent "undefined" errors before main scripts load -->
 <script src="js/dashboard/script_part_4.js?v=theme-toggle-shell-v2"></script>
 
-<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=91-startup-quiz-xp">
+<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=92-insights-charts">
 <link rel="stylesheet" href="css/learn-action-review.css?v=4-balance-layout">
 <link rel="stylesheet" href="css/dashboard/pbb-social-journey.css?v=28-learn-weekly-actions">
 
@@ -1930,12 +1930,12 @@ if(!window._pbbIsIOSSafari) {
         window.addEventListener('pbbInitComplete', function() {
             setTimeout(function() {
                 var s = document.createElement('script');
-                s.src = 'js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-strength-clean-v12';
+                s.src = 'js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-chart-clarity-v13';
                 document.head.appendChild(s);
             }, 4000);
         }, { once: true });
     } else {
-        document.write('<script src="js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-strength-clean-v12"><\/script>');
+        document.write('<script src="js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-chart-clarity-v13"><\/script>');
     }
     </script>
 
@@ -11649,7 +11649,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     <!-- ===== ACTIVITY INSIGHTS VIEW ===== -->
     <div id="view-insights" class="app-view activity-insights-view" style="display:none; min-height: 100vh; height: auto; background: #f8fafc; z-index: 100000; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; overflow-y: auto; overflow-x: hidden;">
         <!-- Header -->
-        <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+        <div class="insights-hub-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
             <div style="width: 30px;"></div>
             <div style="font-weight: 700; color: var(--text-main); font-size: 1.1rem;">Activity Insights</div>
             <div style="width: 30px;"></div>
@@ -20669,13 +20669,13 @@ if (window._pbbIsIOSSafari) {
         setTimeout(function() {
             if (document.querySelector('script[src*="dashboard-script-8-progress_analytics_view.js"]')) return;
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=3-daily-calories-detail';
+            s.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=4-insights-charts';
             s.dataset.pbbProgressAnalytics = '1';
             document.head.appendChild(s);
         }, 1500);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-8-progress_analytics_view.js?v=3-daily-calories-detail"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-8-progress_analytics_view.js?v=4-insights-charts"><\/script>');
 }
 </script>
 

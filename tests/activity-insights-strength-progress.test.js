@@ -11,7 +11,7 @@ test('strength insight offers useful history ranges and fills the detail view', 
   assert.match(dashboard, /insights-strength-detail-card/);
   assert.match(insights, /\[1, 3, 6, 12\]/);
   assert.match(insights, /setInsightsVolumeRange/);
-  assert.match(insights, /getMonth\(\) - 12/);
+  assert.match(insights, /_strengthRangeCutoff\(12\)/);
   assert.match(css, /\.insights-strength-detail-card[\s\S]*?min-height: calc\(100dvh - 150px\)/);
 });
 

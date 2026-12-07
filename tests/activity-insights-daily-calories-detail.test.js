@@ -30,5 +30,5 @@ test('Daily Calories and its history action use paired theme roles and visible s
   assert.match(css, /\.insights-calories-period-grid > div\s*\{[^}]*background:\s*var\(--pbb-insights-soft-bg\)/s);
   assert.match(css, /\.insights-calories-meal-history\s*\{[^}]*color:\s*var\(--pbb-insights-on-gold/s);
   assert.match(css, /\.insights-calories-meal-history:focus-visible/);
-  assert.match(dashboard, /dashboard-script-8-progress_analytics_view\.js\?v=3-daily-calories-detail/g);
+  assert.match(dashboard, /dashboard-script-8-progress_analytics_view\.js\?v=4-insights-charts/g);
 });

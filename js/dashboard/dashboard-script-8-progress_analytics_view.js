@@ -218,6 +218,22 @@ function renderWorkoutHistory(workoutHistory) {
     container.innerHTML = html || '<div style="text-align: center; color: var(--text-muted); padding: 20px;">No recent workouts</div>';
 }
 
+function getProgressChartTimeline(dateKeys, width) {
+    const times = dateKeys.map(date => Date.parse(date));
+    const span = times[times.length - 1] - times[0];
+    const tickCount = span ? Math.min(4, Math.floor(span / 86400000) + 1) : 1;
+    const ticks = Array.from({ length: tickCount }, (_, index) => {
+        const fraction = tickCount === 1 ? 0 : index / (tickCount - 1);
+        const date = new Date(times[0] + fraction * span);
+        return {
+            x: span ? fraction * width : width / 2,
+            label: date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+            anchor: tickCount === 1 ? 'middle' : index === 0 ? 'start' : index === tickCount - 1 ? 'end' : 'middle'
+        };
+    });
+    return { ticks, x: index => span ? (times[index] - times[0]) / span * width : width / 2 };
+}
+
 // Render Body Weight Graph - line chart of weigh-in data over time
 function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     const container = document.getElementById(containerId);
@@ -234,11 +250,6 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     // Sort ascending by date
     const sorted = [...weighIns].sort((a, b) => new Date(a.weigh_in_date) - new Date(b.weigh_in_date));
 
-    const dates = sorted.map(w => {
-        const d = new Date(w.weigh_in_date);
-        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    });
-
     const weights = sorted.map(w => {
         const kg = parseFloat(w.weight_kg) || 0;
         return preferLbs ? +(kg * 2.20462).toFixed(1) : +kg.toFixed(1);
@@ -254,20 +265,23 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     // Chart dimensions
     const width = 400;
     const height = 270;
-    const padding = { top: 20, right: 15, bottom: 45, left: 45 };
+    const padding = { top: 20, right: 15, bottom: 45, left: 68 };
     const chartWidth = width - padding.left - padding.right;
     const chartHeight = height - padding.top - padding.bottom;
 
     const pointCount = sorted.length;
-    const xStep = pointCount > 1 ? chartWidth / (pointCount - 1) : 0;
+    const tickCount = Math.min(pointCount, 4);
+    const labelIndices = new Set(Array.from({ length: tickCount }, (_, index) =>
+        tickCount === 1 ? 0 : Math.round(index * (pointCount - 1) / (tickCount - 1))));
+    const timeline = getProgressChartTimeline(sorted.map(row => row.weigh_in_date), chartWidth);
 
     // Build SVG
-    let svg = `<svg viewBox="0 0 ${width} ${height}" style="width: 100%; display: block; overflow: visible;">`;
+    let svg = `<svg class="insights-chart" role="img" aria-label="Body weight by weigh-in date" viewBox="0 0 ${width} ${height}" style="width: 100%; display: block; overflow: visible;">`;
 
     // Gradient fill under the line
     svg += `
         <defs>
-            <linearGradient id="weightFillGrad" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="weightFillGrad-${containerId}" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#7BA883" stop-opacity="0.3"/>
                 <stop offset="100%" stop-color="#7BA883" stop-opacity="0.02"/>
             </linearGradient>
@@ -284,7 +298,7 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     }
 
     // Y-axis unit label
-    svg += `<text x="${padding.left - 35}" y="${padding.top + chartHeight / 2}" text-anchor="middle" font-size="9" fill="#94a3b8" transform="rotate(-90, ${padding.left - 35}, ${padding.top + chartHeight / 2})">${unitLabel}</text>`;
+    svg += `<text x="${14}" y="${padding.top + chartHeight / 2}" text-anchor="middle" font-size="9" fill="#94a3b8" transform="rotate(-90, ${14}, ${padding.top + chartHeight / 2})">${unitLabel}</text>`;
 
     // Build line path and area fill
     let linePath = '';
@@ -292,9 +306,9 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     const points = [];
 
     weights.forEach((weight, i) => {
-        const x = padding.left + xStep * i;
+        const x = padding.left + timeline.x(i);
         const y = padding.top + chartHeight - ((weight - yMin) / (yMax - yMin)) * chartHeight;
-        points.push({ x, y, weight, date: dates[i] });
+        points.push({ x, y });
         if (i === 0) {
             linePath = `M ${x},${y}`;
             areaPath = `M ${x},${padding.top + chartHeight} L ${x},${y}`;
@@ -310,29 +324,22 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     }
 
     // Area fill
-    svg += `<path d="${areaPath}" fill="url(#weightFillGrad)"/>`;
+    svg += `<path d="${areaPath}" fill="url(#weightFillGrad-${containerId})"/>`;
 
     // Line
     svg += `<path d="${linePath}" fill="none" stroke="#7BA883" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
 
     // Data points
     points.forEach((p, i) => {
+        if (pointCount > 30 && !labelIndices.has(i)) return;
         const isFirst = i === 0;
         const isLast = i === points.length - 1;
         const r = (isFirst || isLast) ? 5 : 3.5;
         svg += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isLast ? '#7BA883' : 'white'}" stroke="#7BA883" stroke-width="2"/>`;
     });
 
-    // X-axis date labels
-    const labelFreq = Math.max(1, Math.ceil(pointCount / 7));
-    points.forEach((p, i) => {
-        const showLabel = pointCount <= 8 || i === 0 || i === pointCount - 1 || i % labelFreq === 0;
-        if (showLabel) {
-            let anchor = 'middle';
-            if (i === 0 && pointCount > 1) anchor = 'start';
-            else if (i === pointCount - 1 && pointCount > 1) anchor = 'end';
-            svg += `<text x="${p.x}" y="${height - 8}" text-anchor="${anchor}" font-size="9" fill="#94a3b8">${p.date}</text>`;
-        }
+    timeline.ticks.forEach(tick => {
+        svg += `<text x="${padding.left + tick.x}" y="${height - 8}" text-anchor="${tick.anchor}" font-size="9" fill="#94a3b8">${tick.label}</text>`;
     });
 
     svg += '</svg>';
@@ -343,16 +350,6 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     const change = currentWeight - startWeight;
     const changeColor = change < 0 ? '#10b981' : (change > 0 ? '#ef4444' : '#94a3b8');
     const changePrefix = change > 0 ? '+' : '';
-
-    const highCal = Math.max(...calories);
-    const lowCal = Math.min(...calories);
-    const highIndex = calories.indexOf(highCal);
-    const lowIndex = calories.indexOf(lowCal);
-    const loggedDays = calories.filter(cal => cal > 0).length;
-    const coverage = Math.round((loggedDays / calories.length) * 100);
-    const consistencyCopy = coverage >= 80
-        ? 'You logged meals consistently across this period, giving you a clearer intake trend.'
-        : `You logged ${loggedDays} of ${calories.length} tracked days. More complete days will make this trend more useful.`;
 
     const stats = `
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px;">
@@ -371,23 +368,7 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
         </div>
     `;
 
-    const periodSummary = `
-        <section class="insights-calories-period" aria-label="Daily calorie summary for this period">
-            <div class="insights-calories-period-heading">
-                <div><span>At a glance</span><h3>Your intake this period</h3></div>
-                <small>${loggedDays}/${calories.length} days logged</small>
-            </div>
-            <div class="insights-calories-period-grid">
-                <div><span>Latest</span><strong>${latestCal.toLocaleString()}</strong><small>kcal · ${dates[dates.length - 1]}</small></div>
-                <div><span>Highest</span><strong>${highCal.toLocaleString()}</strong><small>kcal · ${dates[highIndex]}</small></div>
-                <div><span>Lowest</span><strong>${lowCal.toLocaleString()}</strong><small>kcal · ${dates[lowIndex]}</small></div>
-                <div><span>Coverage</span><strong>${coverage}%</strong><small>Days with meals</small></div>
-            </div>
-            <div class="insights-calories-period-insight"><span aria-hidden="true">✦</span><div><strong>What this shows</strong><p>${consistencyCopy}</p></div></div>
-        </section>
-    `;
-
-    container.innerHTML = svg + stats + periodSummary;
+    container.innerHTML = svg + stats;
 }
 
 // Render Daily Calorie Intake Graph
@@ -401,10 +382,12 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
     }
 
     // Sort ascending by date
-    const sorted = [...nutritionDays].sort((a, b) => new Date(a.nutrition_date) - new Date(b.nutrition_date));
+    const sorted = nutritionDays.filter(day => Number(day.total_calories) > 0)
+        .sort((a, b) => a.nutrition_date.localeCompare(b.nutrition_date));
+    if (!sorted.length) return renderTotalIntakeGraph([], containerId);
 
     const dates = sorted.map(d => {
-        const date = new Date(d.nutrition_date);
+        const date = new Date(d.nutrition_date + 'T12:00:00');
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     });
 
@@ -421,20 +404,23 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
     // Chart dimensions
     const width = 400;
     const height = 230;
-    const padding = { top: 20, right: 15, bottom: 45, left: 45 };
+    const padding = { top: 20, right: 15, bottom: 45, left: 68 };
     const chartWidth = width - padding.left - padding.right;
     const chartHeight = height - padding.top - padding.bottom;
 
     const pointCount = sorted.length;
-    const xStep = pointCount > 1 ? chartWidth / (pointCount - 1) : 0;
+    const tickCount = Math.min(pointCount, 4);
+    const labelIndices = new Set(Array.from({ length: tickCount }, (_, index) =>
+        tickCount === 1 ? 0 : Math.round(index * (pointCount - 1) / (tickCount - 1))));
+    const timeline = getProgressChartTimeline(sorted.map(row => row.nutrition_date), chartWidth);
 
     // Build SVG
-    let svg = `<svg viewBox="0 0 ${width} ${height}" style="width: 100%; display: block; overflow: visible;">`;
+    let svg = `<svg class="insights-chart" role="img" aria-label="Logged calories by date" viewBox="0 0 ${width} ${height}" style="width: 100%; display: block; overflow: visible;">`;
 
     // Gradient fill under the line
     svg += `
         <defs>
-            <linearGradient id="intakeFillGrad" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id="intakeFillGrad-${containerId}" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#6366f1" stop-opacity="0.3"/>
                 <stop offset="100%" stop-color="#6366f1" stop-opacity="0.02"/>
             </linearGradient>
@@ -451,7 +437,7 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
     }
 
     // Y-axis unit label
-    svg += `<text x="${padding.left - 35}" y="${padding.top + chartHeight / 2}" text-anchor="middle" font-size="9" fill="#94a3b8" transform="rotate(-90, ${padding.left - 35}, ${padding.top + chartHeight / 2})">kcal</text>`;
+    svg += `<text x="${14}" y="${padding.top + chartHeight / 2}" text-anchor="middle" font-size="9" fill="#94a3b8" transform="rotate(-90, ${14}, ${padding.top + chartHeight / 2})">kcal</text>`;
 
     // Build line path and area fill
     let linePath = '';
@@ -459,9 +445,9 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
     const points = [];
 
     calories.forEach((cal, i) => {
-        const x = padding.left + xStep * i;
+        const x = padding.left + timeline.x(i);
         const y = padding.top + chartHeight - ((cal - yMin) / (yMax - yMin)) * chartHeight;
-        points.push({ x, y, cal, date: dates[i] });
+        points.push({ x, y });
         if (i === 0) {
             linePath = `M ${x},${y}`;
             areaPath = `M ${x},${padding.top + chartHeight} L ${x},${y}`;
@@ -477,28 +463,21 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
     }
 
     // Area fill
-    svg += `<path d="${areaPath}" fill="url(#intakeFillGrad)"/>`;
+    svg += `<path d="${areaPath}" fill="url(#intakeFillGrad-${containerId})"/>`;
 
     // Line
     svg += `<path d="${linePath}" fill="none" stroke="#6366f1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-    // Data points - BIGGER NODES as requested
+    // Data points
     points.forEach((p, i) => {
+        if (pointCount > 30 && !labelIndices.has(i)) return;
         const isLast = i === points.length - 1;
-        const r = isLast ? 6 : 5; // Bigger than default 3.5
+        const r = isLast ? 5 : 3;
         svg += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isLast ? '#6366f1' : 'white'}" stroke="#6366f1" stroke-width="2.5"/>`;
     });
 
-    // X-axis date labels
-    const labelFreq = Math.max(1, Math.ceil(pointCount / 7));
-    points.forEach((p, i) => {
-        const showLabel = pointCount <= 8 || i === 0 || i === pointCount - 1 || i % labelFreq === 0;
-        if (showLabel) {
-            let anchor = 'middle';
-            if (i === 0 && pointCount > 1) anchor = 'start';
-            else if (i === pointCount - 1 && pointCount > 1) anchor = 'end';
-            svg += `<text x="${p.x}" y="${height - 8}" text-anchor="${anchor}" font-size="9" fill="#94a3b8">${p.date}</text>`;
-        }
+    timeline.ticks.forEach(tick => {
+        svg += `<text x="${padding.left + tick.x}" y="${height - 8}" text-anchor="${tick.anchor}" font-size="9" fill="#94a3b8">${tick.label}</text>`;
     });
 
     svg += '</svg>';
@@ -507,15 +486,16 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
     const latestCal = calories[calories.length - 1] || 0;
     const avgCal = calories.length > 0 ? Math.round(calories.reduce((a, b) => a + b, 0) / calories.length) : 0;
     
-    // Weekly total (sum of last 7 days of the provided data slice)
-    const last7 = calories.slice(-7);
-    const weeklyTotal = last7.reduce((a, b) => a + b, 0);
+    const latestDate = Date.parse(sorted[sorted.length - 1].nutrition_date);
+    const weeklyTotal = calories.reduce((sum, cal, index) => {
+        return latestDate - Date.parse(sorted[index].nutrition_date) < 7 * 86400000 ? sum + cal : sum;
+    }, 0);
 
     const stats = `
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px;">
             <div style="background: #eef2ff; padding: 12px 8px; border-radius: 12px; text-align: center;">
                 <div style="font-size: 1.1rem; font-weight: 700; color: #6366f1;">${weeklyTotal.toLocaleString()}</div>
-                <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 3px; font-weight: 600; text-transform: uppercase;">Weekly Total</div>
+                <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 3px; font-weight: 600; text-transform: uppercase;">7 days to latest</div>
             </div>
             <div style="background: #eef2ff; padding: 12px 8px; border-radius: 12px; text-align: center;">
                 <div style="font-size: 1.1rem; font-weight: 700; color: #6366f1;">${avgCal.toLocaleString()}</div>
@@ -523,12 +503,41 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
             </div>
             <div style="background: #eef2ff; padding: 12px 8px; border-radius: 12px; text-align: center;">
                 <div style="font-size: 1.1rem; font-weight: 700; color: #6366f1;">${latestCal.toLocaleString()}</div>
-                <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 3px; font-weight: 600; text-transform: uppercase;">Today</div>
+                <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 3px; font-weight: 600; text-transform: uppercase;">Latest logged</div>
             </div>
         </div>
     `;
 
-    container.innerHTML = svg + stats;
+    const highCal = Math.max(...calories);
+    const lowCal = Math.min(...calories);
+    const highIndex = calories.indexOf(highCal);
+    const lowIndex = calories.indexOf(lowCal);
+    const loggedDays = calories.filter(cal => cal > 0).length;
+    const firstDay = Date.parse(sorted[0].nutrition_date);
+    const lastDay = Date.parse(sorted[sorted.length - 1].nutrition_date);
+    const periodDays = Math.round((lastDay - firstDay) / 86400000) + 1;
+    const coverage = Math.round((loggedDays / periodDays) * 100);
+    const consistencyCopy = coverage >= 80
+        ? 'You logged meals consistently across this period, giving you a clearer intake trend.'
+        : `You logged ${loggedDays} of ${periodDays} days between your first and latest entries. More complete days will make this trend more useful.`;
+
+    const periodSummary = `
+        <section class="insights-calories-period" aria-label="Daily calorie summary for this period">
+            <div class="insights-calories-period-heading">
+                <div><span>At a glance</span><h3>Your intake this period</h3></div>
+                <small>${loggedDays}/${periodDays} days logged</small>
+            </div>
+            <div class="insights-calories-period-grid">
+                <div><span>Latest</span><strong>${latestCal.toLocaleString()}</strong><small>kcal · ${dates[dates.length - 1]}</small></div>
+                <div><span>Highest</span><strong>${highCal.toLocaleString()}</strong><small>kcal · ${dates[highIndex]}</small></div>
+                <div><span>Lowest</span><strong>${lowCal.toLocaleString()}</strong><small>kcal · ${dates[lowIndex]}</small></div>
+                <div><span>Coverage</span><strong>${coverage}%</strong><small>Days with meals</small></div>
+            </div>
+            <div class="insights-calories-period-insight"><span aria-hidden="true">✦</span><div><strong>What this shows</strong><p>${consistencyCopy}</p></div></div>
+        </section>
+    `;
+
+    container.innerHTML = svg + stats + (containerId === 'insights-daily-calories-container' ? periodSummary : '');
 }
 
 // Update the intake graph timeframe and re-render

@@ -12174,3 +12174,123 @@ html[data-pbb-theme="light"] #weigh-in-editor-modal input {
     }
 }
 
+
+/* Keep the Insights header and scroll area clear of system bars. */
+:is(#view-insights, #view-insights-metric-detail) {
+    --insights-safe-top: env(safe-area-inset-top, 0px);
+    --insights-safe-bottom: env(safe-area-inset-bottom, 0px);
+    min-height: 0 !important;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    box-sizing: border-box;
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+    :is(#view-insights, #view-insights-metric-detail) {
+        --insights-safe-top: max(42px, env(safe-area-inset-top, 0px));
+        --insights-safe-bottom: max(20px, env(safe-area-inset-bottom, 0px));
+    }
+    #view-insights-metric-detail .insights-metric-detail-content {
+        padding-inline: 12px;
+    }
+}
+
+#view-insights > .insights-hub-header {
+    padding-top: calc(15px + var(--insights-safe-top)) !important;
+}
+
+#view-insights {
+    padding-bottom: var(--insights-safe-bottom);
+}
+
+#view-insights-metric-detail .insights-metric-detail-content {
+    padding-top: calc(12px + var(--insights-safe-top));
+    padding-bottom: calc(24px + var(--insights-safe-bottom));
+}
+
+#view-insights-metric-detail {
+    --pbb-chart-watch: #93c5fd;
+    --pbb-chart-estimate: #fdba74;
+    --pbb-chart-grid: #46433b;
+}
+
+html[data-pbb-theme="light"] #view-insights-metric-detail {
+    --pbb-chart-watch: #1d4ed8;
+    --pbb-chart-estimate: #9a3412;
+    --pbb-chart-grid: #d2cabe;
+}
+
+#view-insights-metric-detail .insights-chart text {
+    font-size: 15px;
+    font-weight: 650;
+    fill: var(--pbb-insights-text) !important;
+}
+
+#view-insights-metric-detail .insights-chart line[stroke="#f1f5f9"] {
+    stroke: var(--pbb-chart-grid);
+}
+
+#view-insights-metric-detail .insights-chart :is(path, circle)[stroke]:not([stroke="none"]) {
+    vector-effect: non-scaling-stroke;
+}
+
+#view-insights-metric-detail .insights-chart :is(circle[fill="white"], circle[fill="#fff"]) {
+    fill: var(--pbb-insights-card-bg) !important;
+}
+
+#view-insights-metric-detail #insights-bodyweight-container .insights-chart [stroke="#7BA883"],
+#view-insights-metric-detail #insights-bodyweight-container .insights-chart [stroke="#5b8c62"],
+#view-insights-metric-detail #insights-volume-container .insights-chart :is(path, circle)[stroke] {
+    stroke: var(--pbb-insights-gold-strong) !important;
+}
+
+.insights-chart-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-bottom: 10px;
+    color: var(--text-main);
+    font-size: .78rem;
+    font-weight: 650;
+}
+
+.insights-chart-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.insights-chart-key span::before {
+    content: "";
+    width: 16px;
+    border-top: 3px solid var(--insights-key-color, var(--pbb-insights-gold-strong));
+}
+
+.insights-chart-key--watch { --insights-key-color: var(--pbb-chart-watch, #3b82f6); }
+.insights-chart-key--estimate { --insights-key-color: var(--pbb-chart-estimate, #f97316); }
+:is(.insights-chart-key--estimate, .insights-chart-key--goal)::before {
+    height: 3px;
+    border: 0;
+    background: repeating-linear-gradient(to right, var(--insights-key-color, var(--pbb-insights-gold-strong)) 0 4px, transparent 4px 7px);
+}
+
+#view-insights-metric-detail .multi-week-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+}
+
+#view-insights-metric-detail .multi-week-nav button {
+    min-height: 36px;
+}
+
+#view-insights-metric-detail .multi-week-nav button:focus-visible {
+    outline: 2px solid var(--pbb-insights-gold-strong);
+    outline-offset: 2px;
+}
+
+#view-insights-metric-detail .cb-tooltip {
+    font-size: .78rem !important;
+    max-width: calc(100% - 8px);
+    white-space: normal !important;
+    box-sizing: border-box;
+}
+

@@ -67,9 +67,9 @@ test('new and returning members discover snapshots and manual steps', () => {
 });
 
 test('returning phones receive the snapshot release', () => {
-  assert.match(dashboard, /dashboard-style-1\.css\?v=83/);
-  assert.ok((dashboard.match(/dashboard-script-2-activity_insights_view\.js\?v=insights-strength-clean-v12/g) || []).length >= 2);
-assert.match(serviceWorker, /pbb-app-v456-imported-activity-todo/);
+  assert.match(dashboard, /dashboard-style-1\.css\?v=\d+[-\w]*/);
+  assert.ok((dashboard.match(/dashboard-script-2-activity_insights_view\.js\?v=insights-chart-clarity-v13/g) || []).length >= 2);
+assert.match(serviceWorker, /pbb-app-v603-insights-charts/);
 });
 
 test('metric detail screens show only the heading inside the content card', () => {

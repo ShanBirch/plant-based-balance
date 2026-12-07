@@ -739,31 +739,17 @@
             // Load the shared analytics renderer immediately when a member opens Insights.
             // Each visual is isolated so one unavailable graph cannot block the rest of the page.
             await ensureInsightsAnalyticsRenderers();
-            const bodyWeightDays = _getInsightsSelectedDays('insights-bodyweight-timeframe-nav', 30);
+            const bodyWeightDays = _getActiveDaysFromNav('insights-bw-timeframe-nav', 30);
             const burnDays = _getInsightsSelectedDays('insights-burned-timeframe-nav', 14);
             const calorieDays = _getInsightsSelectedDays('insights-cal-timeframe-nav', 30);
             const sleepDays = _getInsightsSelectedDays('insights-sleep-timeframe-nav', 14);
             const stepsDays = _getInsightsSelectedDays('insights-steps-timeframe-nav', 7);
-            _renderInsightsSafely('body weight', function() {
-                const cutoff = new Date();
-                cutoff.setDate(cutoff.getDate() - bodyWeightDays);
-                const cutoffStr = getLocalDateString(cutoff);
-                if (typeof window.renderBodyWeightGraph === 'function') {
-                    window.renderBodyWeightGraph(weighIns.filter(function(row) { return row.weigh_in_date >= cutoffStr; }), 'insights-bodyweight-container');
-                }
-            });
+            _renderInsightsSafely('body weight', function() { updateInsightsBodyWeightTimeframe(bodyWeightDays); });
             _renderInsightsSafely('weigh-in manager', function() { renderWeighInManager(weighIns); });
             _renderInsightsSafely('calories burned', function() {
                 renderInsightsCaloriesBurned(document.getElementById('insights-calories-burned-container'), nutritionDays, weighIns, wearableCalories, burnDays);
             });
-            _renderInsightsSafely('daily calories', function() {
-                const cutoff = new Date();
-                cutoff.setDate(cutoff.getDate() - calorieDays);
-                const cutoffStr = getLocalDateString(cutoff);
-                if (typeof window.renderTotalIntakeGraph === 'function') {
-                    window.renderTotalIntakeGraph(nutritionDays.filter(function(row) { return row.nutrition_date >= cutoffStr; }), 'insights-daily-calories-container');
-                }
-            });
+            _renderInsightsSafely('daily calories', function() { updateInsightsDailyCaloriesTimeframe(calorieDays); });
             _renderInsightsSafely('sleep', function() { renderInsightsSleep(sleepData, sleepDays); });
             _renderInsightsSafely('strength volume', function() { return renderVolumeGraph(userId); });
             _renderInsightsSafely('steps', function() { renderInsightsSteps(stepsData, stepsDays); });
@@ -804,7 +790,13 @@
             function finish() {
                 if (finished) return;
                 finished = true;
-                resolve(typeof window.renderBodyWeightGraph === 'function' && typeof window.renderTotalIntakeGraph === 'function');
+                const available = typeof window.renderBodyWeightGraph === 'function' && typeof window.renderTotalIntakeGraph === 'function';
+                if (!available) {
+                    const failedScript = document.querySelector('script[data-pbb-progress-analytics]');
+                    if (failedScript) failedScript.remove();
+                    window._pbbInsightsAnalyticsRendererPromise = null;
+                }
+                resolve(available);
             }
 
             const existing = Array.from(document.scripts || []).find(function(script) {
@@ -819,7 +811,7 @@
             }
 
             const script = document.createElement('script');
-            script.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=3-daily-calories-detail';
+            script.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=4-insights-charts';
             script.dataset.pbbProgressAnalytics = '1';
             script.onload = finish;
             script.onerror = finish;
@@ -1527,9 +1519,7 @@
         const avgHrs30 = Math.floor(avgMins30 / 60);
         const avgMinsRem30 = Math.round(avgMins30 % 60);
 
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - days);
-        const cutoffStr = cutoff.toISOString().split('T')[0];
+        const cutoffStr = _getInsightsPeriodStart(days);
         const rawRecords = sleepData.records.filter(r => r.date >= cutoffStr).sort((a, b) => a.date.localeCompare(b.date));
 
         if (rawRecords.length === 0) {
@@ -1539,17 +1529,17 @@
 
         const chartData = rawRecords.map(r => {
             const totalMins = r.duration_minutes || r.total_sleep_minutes || 0;
-            let dayLabel = '';
+            let shortDate = '';
             let dateLabel = '';
             if (r.date) {
                 const d = new Date(r.date + 'T12:00:00');
                 d.setDate(d.getDate() - 1);
-                dayLabel = d.toLocaleDateString('en-US', { weekday: 'short' });
+                shortDate = d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
                 dateLabel = d.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
             }
             return {
                 date: r.date,
-                dayLabel,
+                shortDate,
                 dateLabel,
                 totalHrs: totalMins / 60,
                 deepHrs: (r.deep_minutes || 0) / 60,
@@ -1557,9 +1547,11 @@
             };
         });
 
-        const hasStages = chartData.some(d => d.deepHrs > 0 || d.remHrs > 0);
+        const hasDeep = chartData.some(d => d.deepHrs > 0);
+        const hasRem = chartData.some(d => d.remHrs > 0);
+        const hasStages = hasDeep || hasRem;
 
-        const svgW = 400, svgH = 310;
+        const svgW = 400, svgH = 255;
         const pad = { top: 28, right: 20, bottom: 36, left: 40 };
         const cW = svgW - pad.left - pad.right;
         const cH = svgH - pad.top - pad.bottom;
@@ -1569,9 +1561,12 @@
         const maxTotal = Math.max(...chartData.map(d => d.totalHrs), 9);
         const yMax = Math.ceil(maxTotal / 2) * 2;
 
-        const toX = i => pad.left + xStep * i;
+        const toX = i => pad.left + (n > 1 ? xStep * i : cW / 2);
         const toY = hrs => pad.top + cH - (hrs / yMax) * cH;
-        const linePath = vals => vals.map((v, i) => (i === 0 ? 'M' : 'L') + ' ' + toX(i) + ',' + toY(v)).join(' ');
+        const linePath = vals => vals.map((v, i) => {
+            if (v == null) return '';
+            return (i === 0 || vals[i - 1] == null ? 'M' : 'L') + ' ' + toX(i) + ',' + toY(v);
+        }).join(' ');
         const areaPath = vals => {
             const bot = pad.top + cH;
             let d = 'M ' + toX(0) + ',' + bot + ' L ' + toX(0) + ',' + toY(vals[0]);
@@ -1580,10 +1575,10 @@
         };
 
         const totalVals = chartData.map(d => d.totalHrs);
-        const deepVals  = chartData.map(d => d.deepHrs);
-        const remVals   = chartData.map(d => d.remHrs);
+        const deepVals  = chartData.map(d => d.deepHrs || null);
+        const remVals   = chartData.map(d => d.remHrs || null);
 
-        let svg = '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width: 100%; display: block; overflow: visible;">';
+        let svg = '<svg class="insights-chart" role="img" aria-label="Sleep duration by night" viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width: 100%; display: block; overflow: visible;">';
         svg += '<defs><linearGradient id="insSlpGrad" x1="0" y1="0" x2="0" y2="1">'
             + '<stop offset="0%" stop-color="var(--pbb-sleep-total)" stop-opacity="0.22"/>'
             + '<stop offset="100%" stop-color="var(--pbb-sleep-total)" stop-opacity="0.02"/>'
@@ -1597,30 +1592,29 @@
         if (yMax >= 8) {
             const y8 = toY(8);
             svg += '<line class="insights-sleep-series insights-sleep-series--goal" x1="' + pad.left + '" y1="' + y8 + '" x2="' + (svgW - pad.right) + '" y2="' + y8 + '" stroke="var(--pbb-sleep-goal)" stroke-width="1.6" stroke-dasharray="5,4"/>';
-            svg += '<text x="' + (svgW - pad.right + 3) + '" y="' + (y8 + 4) + '" text-anchor="start" font-size="9" fill="var(--pbb-sleep-goal)">goal</text>';
         }
 
         svg += '<path d="' + areaPath(totalVals) + '" fill="url(#insSlpGrad)"/>';
         svg += '<path class="insights-sleep-series insights-sleep-series--total" d="' + linePath(totalVals) + '" fill="none" stroke="var(--pbb-sleep-total)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
-        if (hasStages) {
+        if (hasDeep) {
             svg += '<path class="insights-sleep-series insights-sleep-series--deep" d="' + linePath(deepVals) + '" fill="none" stroke="var(--pbb-sleep-deep)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+        }
+        if (hasRem) {
             svg += '<path class="insights-sleep-series insights-sleep-series--rem" d="' + linePath(remVals)  + '" fill="none" stroke="var(--pbb-sleep-rem)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
         }
 
-        const sleepTargetTicks = n <= 7 ? n : 7;
-        const sleepTickIndices = new Set(
-            sleepTargetTicks <= 1
-                ? [0]
-                : Array.from({length: sleepTargetTicks}, (_, k) => Math.round(k * (n - 1) / (sleepTargetTicks - 1)))
-        );
+        const sleepTickIndices = _insightsChartTicks(n);
 
         chartData.forEach((d, i) => {
+            if (n > 30 && !sleepTickIndices.has(i)) return;
             const x = toX(i), yT = toY(d.totalHrs), isLast = i === n - 1;
             svg += '<circle cx="' + x + '" cy="' + yT + '" r="' + (isLast ? 5 : 3.5) + '" fill="var(--pbb-insights-card-bg)" stroke="var(--pbb-sleep-total)" stroke-width="2"/>';
             if (sleepTickIndices.has(i))
                 svg += '<text x="' + x + '" y="' + (yT - 9) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--pbb-sleep-total)">' + d.totalHrs.toFixed(1) + 'h</text>';
-            if (hasStages) {
+            if (d.deepHrs > 0) {
                 svg += '<circle cx="' + x + '" cy="' + toY(d.deepHrs) + '" r="2.8" fill="var(--pbb-sleep-deep)"/>';
+            }
+            if (d.remHrs > 0) {
                 svg += '<circle cx="' + x + '" cy="' + toY(d.remHrs)  + '" r="2.8" fill="var(--pbb-sleep-rem)"/>';
             }
         });
@@ -1628,26 +1622,30 @@
         chartData.forEach((d, i) => {
             if (!sleepTickIndices.has(i)) return;
             const anchor = (i === 0 && n > 1) ? 'start' : (i === n - 1 && n > 1) ? 'end' : 'middle';
-            svg += '<text x="' + toX(i) + '" y="' + (svgH - 6) + '" text-anchor="' + anchor + '" font-size="10" fill="#94a3b8">' + d.dayLabel + '</text>';
+            svg += '<text x="' + toX(i) + '" y="' + (svgH - 6) + '" text-anchor="' + anchor + '" font-size="10" fill="#94a3b8">' + d.shortDate + '</text>';
         });
         svg += '</svg>';
 
         let legend = '<div style="display: flex; gap: 14px; font-size: 0.68rem; color: var(--text-muted); font-weight: 600; margin-bottom: 12px; flex-wrap: wrap;">'
             + '<div style="display: flex; align-items: center; gap: 5px;"><div style="width: 14px; height: 3px; border-radius: 2px; background: var(--pbb-sleep-total);"></div> Total</div>';
-        if (hasStages) {
+        if (hasDeep) {
             legend += '<div style="display: flex; align-items: center; gap: 5px;"><div style="width: 14px; height: 3px; border-radius: 2px; background: var(--pbb-sleep-deep);"></div> Deep</div>'
                 + '<div style="display: flex; align-items: center; gap: 5px;"><div style="width: 14px; height: 3px; border-radius: 2px; background: var(--pbb-sleep-rem);"></div> REM</div>';
         }
         legend += '<div style="display: flex; align-items: center; gap: 5px;"><div style="width: 14px; height: 2px; border-radius: 1px; background: var(--pbb-sleep-goal);"></div> 8h goal</div></div>';
 
-        const fmt = hrs => Math.floor(hrs) + 'h ' + Math.round((hrs % 1) * 60) + 'm';
+        const fmt = hrs => _formatInsightsDuration(Math.round(hrs * 60));
         const avgTotal = totalVals.reduce((s, v) => s + v, 0) / totalVals.length;
-        const avgDeep = hasStages ? deepVals.reduce((s, v) => s + v, 0) / deepVals.length : 0;
-        const avgRem = hasStages ? remVals.reduce((s, v) => s + v, 0) / remVals.length : 0;
+        const stageAverage = values => {
+            const recorded = values.filter(value => value != null);
+            return recorded.length ? recorded.reduce((sum, value) => sum + value, 0) / recorded.length : 0;
+        };
+        const avgDeep = stageAverage(deepVals);
+        const avgRem = stageAverage(remVals);
         const lastNight = chartData[chartData.length - 1];
         const stageValue = hrs => hrs > 0 ? fmt(hrs) : '—';
-        const statsGrid = '<section class="insights-sleep-last-night" aria-label="Last night sleep summary">'
-            + '<div style="font-size:0.68rem;font-weight:850;letter-spacing:0.08em;text-transform:uppercase;color:var(--pbb-insights-gold);margin:16px 0 8px;">Last night · ' + lastNight.dateLabel + '</div>'
+        const statsGrid = '<section class="insights-sleep-last-night" aria-label="Latest night sleep summary">'
+            + '<div style="font-size:0.68rem;font-weight:850;letter-spacing:0.08em;text-transform:uppercase;color:var(--pbb-insights-gold);margin:16px 0 8px;">Latest night · ' + lastNight.dateLabel + '</div>'
             + '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">'
             + '<div style="background:var(--pbb-insights-soft-bg);padding:12px 6px;border-radius:12px;text-align:center;border:1px solid var(--pbb-insights-border);"><div style="font-size:1.02rem;font-weight:850;color:var(--pbb-sleep-total);">' + fmt(lastNight.totalHrs) + '</div><div style="font-size:0.58rem;color:var(--text-muted);margin-top:4px;font-weight:750;letter-spacing:0.04em;">TOTAL</div></div>'
             + '<div style="background:var(--pbb-insights-soft-bg);padding:12px 6px;border-radius:12px;text-align:center;border:1px solid var(--pbb-insights-border);"><div style="font-size:1.02rem;font-weight:850;color:var(--pbb-sleep-deep);">' + stageValue(lastNight.deepHrs) + '</div><div style="font-size:0.58rem;color:var(--text-muted);margin-top:4px;font-weight:750;letter-spacing:0.04em;">DEEP</div></div>'
@@ -1656,7 +1654,7 @@
 
         let averages;
         if (hasStages) {
-            averages = '<div class="insights-sleep-period-averages" style="margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--pbb-insights-gold-soft);color:var(--text-muted);font-size:0.68rem;line-height:1.5;">Period averages · <strong style="color:var(--pbb-sleep-total);">Total ' + fmt(avgTotal) + '</strong> · <strong style="color:var(--pbb-sleep-deep);">Deep ' + fmt(avgDeep) + '</strong> · <strong style="color:var(--pbb-sleep-rem);">REM ' + fmt(avgRem) + '</strong></div>';
+            averages = '<div class="insights-sleep-period-averages" style="margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--pbb-insights-gold-soft);color:var(--text-muted);font-size:0.68rem;line-height:1.5;">Period averages · <strong style="color:var(--pbb-sleep-total);">Total ' + fmt(avgTotal) + '</strong> · <strong style="color:var(--pbb-sleep-deep);">Deep ' + stageValue(avgDeep) + '</strong> · <strong style="color:var(--pbb-sleep-rem);">REM ' + stageValue(avgRem) + '</strong></div>';
         } else {
             averages = '<div class="insights-sleep-period-averages" style="margin-top:10px;padding:10px 12px;border-radius:11px;background:var(--pbb-insights-gold-soft);color:var(--text-muted);font-size:0.68rem;line-height:1.5;">Period average · <strong style="color:var(--pbb-sleep-total);">' + fmt(avgTotal) + '</strong> · 30-day average <strong style="color:var(--pbb-sleep-total);">' + avgHrs30 + 'h ' + avgMinsRem30 + 'm</strong></div>';
         }
@@ -1667,8 +1665,8 @@
             + '</div>';
 
         const historyRows = chartData.slice().reverse().map(function(night) {
-            const stages = hasStages
-                ? '<span>Deep ' + fmt(night.deepHrs) + ' · REM ' + fmt(night.remHrs) + '</span>'
+            const stages = night.deepHrs > 0 || night.remHrs > 0
+                ? '<span>Deep ' + stageValue(night.deepHrs) + ' · REM ' + stageValue(night.remHrs) + '</span>'
                 : '<span>Sleep stages unavailable</span>';
             return '<li><div><strong>' + night.dateLabel + '</strong>' + stages + '</div><b>' + fmt(night.totalHrs) + '</b></li>';
         }).join('');
@@ -1698,7 +1696,7 @@
         const day = d.getDay(); // 0 = Sun
         const diff = day === 0 ? -6 : 1 - day; // shift to Monday
         d.setDate(d.getDate() + diff);
-        return d.toISOString().split('T')[0];
+        return _getInsightsDateKey(d);
     }
 
     function _parseRepsVal(repsStr) {
@@ -1760,7 +1758,7 @@
     function _addDaysToDateStr(dateStr, days) {
         const d = new Date(dateStr + 'T12:00:00');
         d.setDate(d.getDate() + days);
-        return d.toISOString().split('T')[0];
+        return _getInsightsDateKey(d);
     }
 
     function _buildContinuousWeekRange(firstWeek, lastWeek) {
@@ -1768,7 +1766,7 @@
         const d = new Date(firstWeek + 'T12:00:00');
         const end = new Date(lastWeek + 'T12:00:00');
         while (d <= end) {
-            weeks.push(d.toISOString().split('T')[0]);
+            weeks.push(_getInsightsDateKey(d));
             d.setDate(d.getDate() + 7);
         }
         return weeks;
@@ -1831,7 +1829,7 @@
     function _strengthRangeCutoff(months) {
         const cutoff = new Date();
         cutoff.setMonth(cutoff.getMonth() - months);
-        return cutoff.toISOString().split('T')[0];
+        return _getInsightsDateKey(cutoff);
     }
 
     function _renderRecentStrengthPbs(allRows, cutoffDate, preferLbs) {
@@ -2112,6 +2110,7 @@
 
         // Dots + value labels
         volumeKg.forEach((v, i) => {
+            if (n > 30 && !volTickIndices.has(i)) return;
             const x = toX(i), y = toY(v);
             const isLast = i === n - 1;
             svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? '#3b82f6' : 'white') + '" stroke="#3b82f6" stroke-width="2"/>';
@@ -2178,7 +2177,7 @@
             return;
         }
 
-        const currentWeekStart = _getWeekStart(new Date().toISOString().split('T')[0]);
+        const currentWeekStart = _getWeekStart(_getInsightsDateKey());
         const firstWeek = allWeeks[0] < currentWeekStart ? allWeeks[0] : currentWeekStart;
         const maxWeeks = Math.ceil(selectedMonths * 4.35) + 1;
         const displayWeeks = _buildContinuousWeekRange(firstWeek, currentWeekStart).slice(-maxWeeks);
@@ -2201,7 +2200,7 @@
 
         const latestVol = volumeKg[n - 1];
         const prevVol = n >= 2 ? volumeKg[n - 2] : null;
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = _getInsightsDateKey();
         const dayOffset = Math.round((new Date(todayStr + 'T12:00:00') - new Date(currentWeekStart + 'T12:00:00')) / 86400000);
         const prevWeekStart = _addDaysToDateStr(currentWeekStart, -7);
         const prevSameDay = _addDaysToDateStr(prevWeekStart, dayOffset);
@@ -2237,7 +2236,7 @@
         const xStep = n > 1 ? cW / (n - 1) : 0;
         const maxVol = Math.max(...volumeKg);
         const yMax = Math.ceil(maxVol / 1000) * 1000 || 1000;
-        const toX = i => pad.left + xStep * i;
+        const toX = i => pad.left + (n > 1 ? xStep * i : cW / 2);
         const toY = v => pad.top + cH - (v / yMax) * cH;
 
         const linePath = volumeKg.map((v, i) => (i === 0 ? 'M' : 'L') + ' ' + toX(i).toFixed(1) + ',' + toY(v).toFixed(1)).join(' ');
@@ -2249,7 +2248,7 @@
         })();
 
         const gradientId = 'insVolGrad' + selectedArea;
-        let svg = '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:100%;display:block;overflow:visible;">';
+        let svg = '<svg class="insights-chart" role="img" aria-label="Weekly strength volume" viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:100%;display:block;overflow:visible;">';
         svg += '<defs><linearGradient id="' + gradientId + '" x1="0" y1="0" x2="0" y2="1">'
             + '<stop offset="0%" stop-color="' + areaMeta.color + '" stop-opacity="0.18"/>'
             + '<stop offset="100%" stop-color="' + areaMeta.color + '" stop-opacity="0.02"/>'
@@ -2259,21 +2258,18 @@
             const v = (yMax / 4) * i;
             const y = toY(v);
             svg += '<line x1="' + pad.left + '" y1="' + y.toFixed(1) + '" x2="' + (svgW - pad.right) + '" y2="' + y.toFixed(1) + '" stroke="#f1f5f9" stroke-width="1"/>';
-            const label = v >= 1000 ? (v / 1000).toFixed(v % 1000 === 0 ? 0 : 1) + 'k' : Math.round(v).toString();
+            const displayValue = preferLbs ? v * 2.20462 : v;
+            const label = displayValue >= 1000 ? (displayValue / 1000).toFixed(displayValue % 1000 === 0 ? 0 : 1) + 'k' : Math.round(displayValue).toString();
             svg += '<text x="' + (pad.left - 5) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="#94a3b8">' + label + '</text>';
         }
 
         svg += '<path d="' + areaPath + '" fill="url(#' + gradientId + ')"/>';
         svg += '<path d="' + linePath + '" fill="none" stroke="' + areaMeta.color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
 
-        const volTargetTicks = n <= 6 ? n : 6;
-        const volTickIndices = new Set(
-            volTargetTicks <= 1
-                ? [0]
-                : Array.from({length: volTargetTicks}, (_, k) => Math.round(k * (n - 1) / (volTargetTicks - 1)))
-        );
+        const volTickIndices = _insightsChartTicks(n);
 
         volumeKg.forEach((v, i) => {
+            if (n > 30 && !volTickIndices.has(i)) return;
             const x = toX(i), y = toY(v);
             const isLast = i === n - 1;
             svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? areaMeta.color : 'white') + '" stroke="' + areaMeta.color + '" stroke-width="2"/>';
@@ -2300,7 +2296,7 @@
             + '</div>'
             + '<div style="background:#f0fdf4;padding:10px 6px;border-radius:10px;text-align:center;">'
             +   '<div style="font-size:0.95rem;font-weight:800;color:#10b981;">' + _fmtVolume(avgWeekVol, preferLbs) + '</div>'
-            +   '<div style="font-size:0.6rem;color:var(--text-muted);margin-top:2px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">12W Avg</div>'
+            +   '<div style="font-size:0.6rem;color:var(--text-muted);margin-top:2px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">Weekly avg</div>'
             + '</div>'
             + '<div style="background:#fafafa;padding:10px 6px;border-radius:10px;text-align:center;">'
             +   '<div style="font-size:0.95rem;font-weight:800;color:var(--text-main);">' + _fmtVolume(Math.max(...volumeKg), preferLbs) + '</div>'
@@ -2311,7 +2307,7 @@
         const splitWeek = byAreaWeek.all[currentWeekStart] ? currentWeekStart : displayWeeks.slice().reverse().find(w => byAreaWeek.all[w] > 0) || currentWeekStart;
         container.innerHTML = _renderStrengthRangeNav() + _renderVolumeAreaChips(selectedArea)
             + _renderVolumeProgressVerdict(selectedArea, byAreaWeek, displayWeeks, rangeRows, customMuscleMap, preferLbs)
-            + '<div style="font-size:0.7rem;color:var(--text-muted);font-weight:600;margin-bottom:10px;">Last ' + selectedMonths + ' month' + (selectedMonths === 1 ? '' : 's') + ' &middot; ' + (selectedArea === 'all' ? 'all exercises' : areaMeta.label.toLowerCase() + ' volume') + ' &middot; weight x reps per set</div>'
+            + '<div style="font-size:0.7rem;color:var(--text-muted);font-weight:600;margin-bottom:10px;">Last ' + selectedMonths + ' month' + (selectedMonths === 1 ? '' : 's') + ' &middot; ' + (selectedArea === 'all' ? 'all exercises' : areaMeta.label.toLowerCase() + ' volume') + ' &middot; ' + (preferLbs ? 'lb' : 'kg') + ' × reps per set</div>'
             + svg + statsHtml + _renderVolumeSplit(byAreaWeek, splitWeek, preferLbs)
             + _renderRecentStrengthPbs(rows, cutoffDate, preferLbs);
     }
@@ -2322,22 +2318,30 @@
         const sublineEl  = document.getElementById('insights-volume-subline');
         if (!container) return;
 
-        const twelveMonthsAgo = new Date();
-        twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
-        const sinceDate = twelveMonthsAgo.toISOString().split('T')[0];
+        const sinceDate = _strengthRangeCutoff(12);
+        const rows = [];
+        const pageSize = 500;
+        for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await supabaseClient
+                .from('workouts')
+                .select('workout_date, exercise_name, set_number, weight_kg, reps')
+                .eq('user_id', userId)
+                .eq('workout_type', 'history')
+                .gte('workout_date', sinceDate)
+                .order('workout_date', { ascending: false })
+                .order('id', { ascending: false })
+                .range(offset, offset + pageSize - 1);
+            if (error) {
+                console.warn('Volume insight load failed:', error);
+                container.textContent = 'Strength history unavailable. Reopen Activity Insights to try again.';
+                return;
+            }
+            const page = data || [];
+            rows.push(...page);
+            if (page.length < pageSize) break;
+        }
 
-        const { data: rows, error } = await supabaseClient
-            .from('workouts')
-            .select('workout_date, exercise_name, set_number, weight_kg, reps')
-            .eq('user_id', userId)
-            .eq('workout_type', 'history')
-            .gte('workout_date', sinceDate)
-            .order('workout_date', { ascending: false })
-            .limit(5000);
-
-        if (error) console.warn('Volume insight load failed:', error);
-
-        if (!rows || rows.length === 0) {
+        if (rows.length === 0) {
             if (headlineEl) headlineEl.textContent = '';
             if (sublineEl) sublineEl.textContent = '';
             container.innerHTML = _renderVolumeAreaChips(window._insightsVolumeSelectedArea || 'all')
@@ -2749,12 +2753,7 @@
             window._cachedWeighIns = weighIns;
 
             const bodyDays = _getActiveDaysFromNav('insights-bw-timeframe-nav', 30);
-            const bodyCutoff = bodyDays === 'all' ? null : _getInsightsDateKey(new Date(Date.now() - (bodyDays * 24 * 60 * 60 * 1000)));
-            const filteredBodyWeighIns = bodyCutoff ? weighIns.filter(function(row) {
-                return (row.weigh_in_date || '') >= bodyCutoff;
-            }) : weighIns;
-
-            renderBodyWeightGraph(filteredBodyWeighIns, 'insights-bodyweight-container');
+            updateInsightsBodyWeightTimeframe(bodyDays);
             renderWeighInManager(weighIns);
             renderInsightsSnapshotCards();
 
@@ -2920,20 +2919,35 @@
 
     // ===== CALORIES BURNED COMPARISON GRAPH =====
 
+    function _getInsightsPeriodStart(days) {
+        const start = new Date();
+        start.setDate(start.getDate() - (days - 1));
+        return _getInsightsDateKey(start);
+    }
+
+    function _insightsChartTicks(count) {
+        const ticks = Math.min(count, 4);
+        return new Set(Array.from({ length: ticks }, (_, index) =>
+            ticks === 1 ? 0 : Math.round(index * (count - 1) / (ticks - 1))));
+    }
+
     function updateInsightsBodyWeightTimeframe(days) {
         const nav = document.getElementById('insights-bw-timeframe-nav');
         if (nav) nav.querySelectorAll('button').forEach(function(button) {
             const value = button.getAttribute('data-days');
             button.classList.toggle('active', days === 'all' ? value === 'all' : parseInt(value, 10) === days);
         });
+        if (typeof window.renderBodyWeightGraph !== 'function') {
+            const container = document.getElementById('insights-bodyweight-container');
+            if (container) container.textContent = 'Chart unavailable. Reopen Activity Insights to try again.';
+            return;
+        }
         if (!window._insightsWeighIns) return;
         if (days === 'all') {
             renderBodyWeightGraph(window._insightsWeighIns, 'insights-bodyweight-container');
             return;
         }
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - days);
-        const cutoffStr = cutoff.toISOString().split('T')[0];
+        const cutoffStr = _getInsightsPeriodStart(days);
         renderBodyWeightGraph(window._insightsWeighIns.filter(w => w.weigh_in_date >= cutoffStr), 'insights-bodyweight-container');
     }
 
@@ -2947,10 +2961,13 @@
     function updateInsightsDailyCaloriesTimeframe(days) {
         const nav = document.getElementById('insights-cal-timeframe-nav');
         if (nav) nav.querySelectorAll('button').forEach(b => b.classList.toggle('active', parseInt(b.getAttribute('data-days')) === days));
+        if (typeof window.renderTotalIntakeGraph !== 'function') {
+            const container = document.getElementById('insights-daily-calories-container');
+            if (container) container.textContent = 'Chart unavailable. Reopen Activity Insights to try again.';
+            return;
+        }
         if (!window._insightsNutrition) return;
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - days);
-        const cutoffStr = cutoff.toISOString().split('T')[0];
+        const cutoffStr = _getInsightsPeriodStart(days);
         renderTotalIntakeGraph(window._insightsNutrition.filter(d => d.nutrition_date >= cutoffStr), 'insights-daily-calories-container');
     }
 
@@ -2983,9 +3000,7 @@
             return;
         }
 
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - days);
-        const cutoffStr = cutoff.toISOString().split('T')[0];
+        const cutoffStr = _getInsightsPeriodStart(days);
         const records = stepsData.filter(r => r.date >= cutoffStr).sort((a, b) => a.date.localeCompare(b.date));
 
         if (records.length === 0) {
@@ -2997,7 +3012,7 @@
         const chartData = records.map(r => {
             const d = new Date(r.date + 'T12:00:00');
             const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            return { label, steps: r.steps, date: r.date };
+            return { label, steps: Number(r.steps), date: r.date };
         });
 
         const STEP_GOAL = 10000;
@@ -3011,7 +3026,7 @@
         const n = chartData.length;
         const xStep = n > 1 ? cW / (n - 1) : 0;
 
-        const toX = i => pad.left + xStep * i;
+        const toX = i => pad.left + (n > 1 ? xStep * i : cW / 2);
         const toY = v => pad.top + cH - (v / yMax) * cH;
 
         const linePath = chartData.map((d, i) => (i === 0 ? 'M' : 'L') + ' ' + toX(i) + ',' + toY(d.steps)).join(' ');
@@ -3023,7 +3038,7 @@
         const tickCount = 4;
         const tickStep = yMax / tickCount;
 
-        let svg = '<svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width: 100%; display: block; overflow: visible;">';
+        let svg = '<svg class="insights-chart" role="img" aria-label="Daily step totals" viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width: 100%; display: block; overflow: visible;">';
         svg += '<defs><linearGradient id="insStepsGrad" x1="0" y1="0" x2="0" y2="1">'
             + '<stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>'
             + '<stop offset="100%" stop-color="#10b981" stop-opacity="0.02"/>'
@@ -3041,24 +3056,18 @@
         // 10k goal line
         const yGoal = toY(STEP_GOAL);
         if (yGoal >= pad.top) {
-            svg += '<line x1="' + pad.left + '" y1="' + yGoal + '" x2="' + (svgW - pad.right) + '" y2="' + yGoal + '" stroke="#10b981" stroke-width="1.2" stroke-dasharray="5,4" opacity="0.55"/>';
-            svg += '<text x="' + (svgW - pad.right + 3) + '" y="' + (yGoal + 4) + '" text-anchor="start" font-size="9" fill="#10b981" opacity="0.75">goal</text>';
+            svg += '<line x1="' + pad.left + '" y1="' + yGoal + '" x2="' + (svgW - pad.right) + '" y2="' + yGoal + '" stroke="#10b981" stroke-width="1.2" stroke-dasharray="5,4" opacity="0.9"/>';
         }
 
         // Area + line
         svg += '<path d="' + areaPath + '" fill="url(#insStepsGrad)"/>';
         svg += '<path d="' + linePath + '" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
 
-        // Determine tick label indices (up to 7)
-        const targetTicks = Math.min(n, 7);
-        const tickIndices = new Set(
-            targetTicks <= 1
-                ? [0]
-                : Array.from({ length: targetTicks }, (_, k) => Math.round(k * (n - 1) / (targetTicks - 1)))
-        );
+        const tickIndices = _insightsChartTicks(n);
 
         // Data points + value labels
         chartData.forEach((d, i) => {
+            if (n > 30 && !tickIndices.has(i)) return;
             const x = toX(i), y = toY(d.steps), isLast = i === n - 1;
             const metGoal = d.steps >= STEP_GOAL;
             const dotColor = metGoal ? '#10b981' : '#94a3b8';
@@ -3080,7 +3089,7 @@
         // Stats
         const totalSteps = chartData.reduce((s, d) => s + d.steps, 0);
         const avgSteps = Math.round(totalSteps / chartData.length);
-        const todayStr = getLocalDateString();
+        const todayStr = _getInsightsDateKey();
         const todayRecord = chartData.find(d => d.date === todayStr);
         const todaySteps = todayRecord ? todayRecord.steps : null;
         const daysMetGoal = chartData.filter(d => d.steps >= STEP_GOAL).length;
@@ -3099,7 +3108,7 @@
             + '🎯 <strong style="color: #10b981;">' + daysMetGoal + ' / ' + chartData.length + '</strong> days hit the 10,000-step goal'
             + '</div>';
 
-        container.innerHTML = svg + statsGrid;
+        container.innerHTML = '<div class="insights-chart-key"><span class="insights-chart-key--steps">Daily steps</span><span class="insights-chart-key--goal">10,000-step goal</span></div>' + svg + statsGrid;
         if (history) {
             history.innerHTML = '<h3>Daily totals</h3>' + chartData.slice().reverse().map(function(day) {
                 return '<div class="insights-dated-history-row"><span>' + _formatInsightsDate(day.date) + '</span><strong>' + _formatInsightsNumber(day.steps) + ' steps</strong></div>';
@@ -3127,7 +3136,8 @@
 
         const wearableByDate = {};
         wearableCalories.forEach(d => {
-            if (d.date && d.calories_burned) wearableByDate[d.date] = d.calories_burned;
+            const calories = Number(d.calories_burned);
+            if (d.date && Number.isFinite(calories) && calories > 0) wearableByDate[d.date] = calories;
         });
 
         const weightByDate = _interpolateWeightsForCB(weighIns, extendedDates);
@@ -3326,36 +3336,14 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
     for (let v = Math.ceil(yMin / yTickSize) * yTickSize; v <= yMax; v += yTickSize) yTicks.push(v);
 
     // X labels — evenly distributed ticks always including first and last
-    const targetTicks = n <= 7 ? n : n <= 14 ? Math.ceil(n / 2) : 6;
+    const targetTicks = Math.min(n, 4);
     const tickIndices = new Set(
         targetTicks <= 1
             ? [0]
             : Array.from({length: targetTicks}, (_, k) => Math.round(k * (n - 1) / (targetTicks - 1)))
     );
 
-    // Bridge gaps: linearly interpolate null values that sit between two
-    // known values so the line remains continuous across missed days.
-    // Leading/trailing nulls stay null (we don't extrapolate off the edges).
-    const bridgeGaps = (lineData) => {
-        const bridged = lineData.map(p => ({ date: p.date, calories: p.calories, interpolated: false }));
-        const knownIdx = [];
-        bridged.forEach((p, i) => { if (p.calories != null) knownIdx.push(i); });
-        for (let k = 0; k < knownIdx.length - 1; k++) {
-            const a = knownIdx[k], b = knownIdx[k + 1];
-            if (b - a <= 1) continue;
-            const av = bridged[a].calories, bv = bridged[b].calories;
-            for (let j = a + 1; j < b; j++) {
-                bridged[j].calories = av + (bv - av) * ((j - a) / (b - a));
-                bridged[j].interpolated = true;
-            }
-        }
-        return bridged;
-    };
-
-    const bridgedWatch = bridgeGaps(watchLineData);
-    const bridgedPhysics = bridgeGaps(physicsLineData);
-
-    let svg = `<svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;display:block;overflow:visible;">`;
+    let svg = `<svg class="insights-chart" aria-label="Daily estimated calorie burn" viewBox="0 0 ${svgW} ${svgH}" style="width:100%;display:block;overflow:visible;">`;
     svg += `<defs>
         <linearGradient id="cbWatchGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.15"/>
@@ -3403,43 +3391,46 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
         }).join(' ');
     };
 
-    // Area fills — use bridged data so fills span single-day gaps smoothly
+    // Area fills stop where records are missing.
     if (hasWatch) {
-        const a = buildAreaPath(bridgedWatch);
+        const a = buildAreaPath(watchLineData);
         if (a) svg += `<path d="${a}" fill="url(#cbWatchGrad)"/>`;
     }
     if (hasPhysics) {
-        const a = buildAreaPath(bridgedPhysics);
+        const a = buildAreaPath(physicsLineData);
         if (a) svg += `<path d="${a}" fill="url(#cbPhysicsGrad)"/>`;
     }
 
-    // Lines — use bridged data for a continuous line through missed days
+    // Draw each run of recorded values.
     if (hasWatch) {
-        const l = buildLinePath(bridgedWatch);
-        if (l) svg += `<path d="${l}" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+        const l = buildLinePath(watchLineData);
+        if (l) svg += `<path d="${l}" fill="none" stroke="var(--pbb-chart-watch, #3b82f6)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     if (hasPhysics) {
-        const l = buildLinePath(bridgedPhysics);
-        if (l) svg += `<path d="${l}" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7,4"/>`;
+        const l = buildLinePath(physicsLineData);
+        if (l) svg += `<path d="${l}" fill="none" stroke="var(--pbb-chart-estimate, #f97316)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7,4"/>`;
     }
 
-    // Dots — only on REAL data points (interpolated points stay dotless)
-    // Each dot is wrapped by an invisible larger hit-circle for tap access.
-    const dotStep = n <= 14 ? 1 : 3;
+    // Keep isolated readings visible and thin markers in long ranges.
+    const renderDot = (line, point, index, color) => {
+        const x = toX(index), y = toY(point.calories);
+        const isolated = line[index - 1]?.calories == null && line[index + 1]?.calories == null;
+        if (n > 30 && !isolated && !tickIndices.has(index)) return '';
+        const radius = n > 30 ? 2 : 3;
+        return `<circle class="cb-dot" data-date="${point.date}" cx="${x}" cy="${y}" r="12" fill="transparent" style="cursor:pointer;" tabindex="0" role="button" aria-label="View burn for ${point.date}"/>
+            <circle cx="${x}" cy="${y}" r="${radius}" fill="${color}" stroke="${color}" style="pointer-events:none;"/>`;
+    };
+
     if (hasWatch) {
         watchLineData.forEach((pt, i) => {
-            if (pt.calories == null || (i % dotStep !== 0 && i !== n - 1)) return;
-            const x = toX(i), y = toY(pt.calories);
-            svg += `<circle class="cb-dot" data-date="${pt.date}" cx="${x}" cy="${y}" r="12" fill="transparent" style="cursor:pointer;" tabindex="0" role="button" aria-label="View burn for ${pt.date}"/>`;
-            svg += `<circle cx="${x}" cy="${y}" r="3" fill="white" stroke="#3b82f6" stroke-width="2" style="pointer-events:none;"/>`;
+            if (pt.calories == null) return;
+            svg += renderDot(watchLineData, pt, i, 'var(--pbb-chart-watch, #3b82f6)');
         });
     }
     if (hasPhysics) {
         physicsLineData.forEach((pt, i) => {
-            if (pt.calories == null || (i % dotStep !== 0 && i !== n - 1)) return;
-            const x = toX(i), y = toY(pt.calories);
-            svg += `<circle class="cb-dot" data-date="${pt.date}" cx="${x}" cy="${y}" r="12" fill="transparent" style="cursor:pointer;" tabindex="0" role="button" aria-label="View burn for ${pt.date}"/>`;
-            svg += `<circle cx="${x}" cy="${y}" r="3" fill="white" stroke="#f97316" stroke-width="2" style="pointer-events:none;"/>`;
+            if (pt.calories == null) return;
+            svg += renderDot(physicsLineData, pt, i, 'var(--pbb-chart-estimate, #f97316)');
         });
     }
 
@@ -3454,13 +3445,10 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
 
     svg += '</svg>';
 
-    // Legend — only the watch line label sits above the chart; the actual label lives in its stat box
-    let legend = '';
-    if (hasWatch) {
-        legend = '<div style="display: flex; gap: 16px; margin-bottom: 12px; font-size: 0.72rem; color: var(--text-muted); font-weight: 600; flex-wrap: wrap;">'
-            + '<span style="display:flex;align-items:center;gap:5px;"><span style="display:inline-block;width:14px;height:3px;background:#3b82f6;border-radius:2px;"></span> Watch estimate</span>'
-            + '</div>';
-    }
+    const legend = '<div class="insights-chart-key">'
+        + (hasWatch ? '<span class="insights-chart-key--watch">Watch estimate</span>' : '')
+        + (hasPhysics ? '<span class="insights-chart-key--estimate">Food &amp; weight estimate</span>' : '')
+        + '</div>';
 
     // Stats row
     let statsRow = '<div style="display: flex; gap: 10px; margin-top: 14px;">';
@@ -3477,7 +3465,7 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
         const vals = physicsLineData.filter(d => d.calories).map(d => d.calories);
         const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
         statsRow += `<div style="flex:1;text-align:center;background:#fff7ed;border-radius:12px;padding:10px 6px;">
-            <div style="display:flex;align-items:center;justify-content:center;gap:5px;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);margin-bottom:3px;font-weight:700;"><span style="display:inline-block;width:14px;height:3px;border-top:2.5px dashed #f97316;flex-shrink:0;"></span>Actual Avg</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:5px;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted);margin-bottom:3px;font-weight:700;"><span style="display:inline-block;width:14px;height:3px;border-top:2.5px dashed #f97316;flex-shrink:0;"></span>Food &amp; weight avg</div>
             <div style="font-size:1.05rem;font-weight:800;color:#f97316;">${avg.toLocaleString()}</div>
             <div style="font-size:0.65rem;color:var(--text-muted);">kcal/day</div>
         </div>`;
@@ -3486,7 +3474,7 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
 
     // A compact read of the period makes the full-page view useful beyond the average.
     const preferredLine = hasWatch ? watchLineData : physicsLineData;
-    const preferredLabel = hasWatch ? 'Watch' : 'Actual';
+    const preferredLabel = hasWatch ? 'Watch' : 'Food and weight';
     const trackedPoints = preferredLine.filter(d => d.calories != null);
     const latestPoint = trackedPoints[trackedPoints.length - 1];
     const highPoint = trackedPoints.reduce((best, point) => !best || point.calories > best.calories ? point : best, null);
@@ -3506,7 +3494,7 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
         : `Your highest ${preferredLabel.toLowerCase()} estimate was ${formatBurn(highPoint)} kcal on ${formatShortDate(highPoint)}.`;
     const syncCopy = hasWatch && latestPoint
         ? `Watch data last synced ${formatShortDate(latestPoint)}.`
-        : 'Keep logging meals and weigh-ins to strengthen your actual burn estimate.';
+        : 'Keep logging meals and weigh-ins to strengthen your food and weight estimate.';
     const periodSummary = `<section class="insights-burn-period" aria-label="Burn summary for this period">
         <div class="insights-burn-period-heading">
             <div><span>At a glance</span><h3>Your burn this period</h3></div>
@@ -3526,12 +3514,12 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
     if (hasPhysics && hasWatch) {
         note = '<div class="insights-burn-note">'
             + '<strong style="color:var(--text-main);">🔵 Watch</strong> — your device\'s predicted burn.<br>'
-            + '<strong style="color:var(--text-main);">🟠 Actual</strong> — back-calculated from your real weight change + calories logged. The gap shows how accurate your watch is.'
+            + '<strong style="color:var(--text-main);">🟠 Food &amp; weight estimate</strong> — back-calculated from your real weight change + calories logged.'
             + '</div>';
     } else if (hasPhysics) {
         note = '<div class="insights-burn-note">Back-calculated from weight change + food logged. Connect Fitbit or Oura to see the watch estimate alongside it.</div>';
     } else if (hasWatch) {
-        note = '<div class="insights-burn-note">Watch estimate only. Log meals daily and weigh in regularly to unlock the physics-based actual burn line.</div>';
+        note = '<div class="insights-burn-note">Watch estimate only. Log meals daily and weigh in regularly to unlock the food and weight estimate.</div>';
     }
 
     // Wrap the SVG so the tooltip can be absolutely positioned over the chart area
@@ -3570,7 +3558,7 @@ function _renderCaloriesBurnedSVG(container, dates, watchLineData, physicsLineDa
             html += `<div style="display:flex;align-items:center;gap:6px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#3b82f6;"></span>Watch: <strong>${Math.round(info.watch).toLocaleString()}</strong> kcal</div>`;
         }
         if (info.actual != null) {
-            html += `<div style="display:flex;align-items:center;gap:6px;margin-top:2px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f97316;"></span>Actual: <strong>${Math.round(info.actual).toLocaleString()}</strong> kcal</div>`;
+            html += `<div style="display:flex;align-items:center;gap:6px;margin-top:2px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f97316;"></span>Food &amp; weight: <strong>${Math.round(info.actual).toLocaleString()}</strong> kcal</div>`;
         }
         if (intake != null) {
             html += `<div style="color:var(--text-muted);margin-top:4px;font-size:0.68rem;">🥗 Logged: ${Math.round(intake).toLocaleString()} kcal</div>`;
