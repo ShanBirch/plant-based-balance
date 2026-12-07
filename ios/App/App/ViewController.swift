@@ -1,6 +1,7 @@
 import UIKit
 import Capacitor
 import WebKit
+import SwiftUI
 
 /// Custom view controller that extends Capacitor's bridge view controller.
 ///
@@ -99,6 +100,11 @@ class ViewController: CAPBridgeViewController {
             return
         }
 
+        if action == "quick-log-photo" {
+            presentQuickMealCamera()
+            return
+        }
+
         guard let webView = webView else {
             retryPendingBalanceShortcutDelivery()
             return
@@ -123,6 +129,57 @@ class ViewController: CAPBridgeViewController {
             }
             self.retryPendingBalanceShortcutDelivery()
         }
+    }
+
+    private func presentQuickMealCamera() {
+        guard UIApplication.shared.applicationState == .active, viewIfLoaded?.window != nil else {
+            retryPendingBalanceShortcutDelivery()
+            return
+        }
+        if presentedViewController is UIHostingController<BalanceQuickMealView> {
+            BalanceShortcutHandoff.clear("quick-log-photo")
+            return
+        }
+        guard presentedViewController == nil else {
+            retryPendingBalanceShortcutDelivery()
+            return
+        }
+        BalanceShortcutHandoff.clear("quick-log-photo")
+        let logger = UIHostingController(rootView: BalanceQuickMealView(save: { [weak self] id, image, description in
+            guard let self else { return "unavailable" }
+            return await self.saveQuickMeal(id: id, image: image, description: description)
+        }, close: { [weak self] in
+            self?.dismiss(animated: true)
+        }))
+        logger.modalPresentationStyle = .fullScreen
+        present(logger, animated: false)
+    }
+
+    @MainActor private func saveQuickMeal(id: String, image: String, description: String) async -> String {
+        for _ in 0..<30 {
+            guard let webView else { return "unavailable" }
+            let url = webView.url
+            if url?.scheme == "https", url?.host == "plantbased-balance.org", url?.path == "/dashboard.html" {
+                do {
+                    let state = try await webView.callAsyncJavaScript("""
+                        if (typeof window.saveBalanceNativeMealPhoto !== 'function' && typeof window.ensureMealTrackerScripts === 'function') {
+                            window.ensureMealTrackerScripts().catch(() => {});
+                        }
+                        if (typeof window.saveBalanceNativeMealPhoto !== 'function' || !window.currentUser?.id) {
+                            return 'waiting';
+                        }
+                        return await window.saveBalanceNativeMealPhoto(id, image, description);
+                        """, arguments: ["id": id, "image": image, "description": description], in: nil, contentWorld: .page)
+                    if let state = state as? String, state != "waiting" { return state }
+                } catch {
+                    return "unavailable"
+                }
+            } else if url?.path == "/login.html" {
+                return "sign-in"
+            }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        return "unavailable"
     }
 
     private func retryPendingBalanceShortcutDelivery() {
@@ -167,8 +224,9 @@ class ViewController: CAPBridgeViewController {
 
     private func nativeBootstrapScript() -> String {
         var source = "window._fitgotchiNativePlatform = 'ios';"
+        source += "window._balanceNativeMealCamera = true;"
         source += "window._pbbIOSOfflineShellEnabled = true;"
-        if let action = BalanceShortcutHandoff.pendingAction() {
+        if let action = BalanceShortcutHandoff.pendingAction(), action != "quick-log-photo" {
             let escapedAction = javascriptStringLiteral(action)
             source += "window._pendingBalanceShortcutAction = '\(escapedAction)';"
             source += "window._pbbShortcutLaunchAction = '\(escapedAction)';"

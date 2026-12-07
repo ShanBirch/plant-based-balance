@@ -2970,7 +2970,8 @@ async function saveMealLogWithType(mealData) {
     // diverted into the builder as a new ingredient instead. This
     // covers the iOS / web Quick Log overlay path and any other
     // saveMealLogWithType caller that bypasses _processSingleQuickMeal.
-    if (window._builderInterceptNextQuickMeal
+    if (!mealData.nativeEntry
+        && window._builderInterceptNextQuickMeal
         && typeof window._isBuilderOpenForIntercept === 'function'
         && window._isBuilderOpenForIntercept()) {
         window._builderInterceptNextQuickMeal = false;
@@ -3008,7 +3009,7 @@ async function saveMealLogWithType(mealData) {
         }
     }
 
-    if (!userId) {
+    if (!userId || (mealData.nativeEntry && mealData.nativeEntry.userId !== userId)) {
         throw new Error('User not authenticated');
     }
 
@@ -3036,6 +3037,8 @@ async function saveMealLogWithType(mealData) {
             meal_description: mealData.mealDescription || null,
             analysis_timestamp: mealData.analysisTimestamp || new Date().toISOString()
     };
+
+    if (mealData.nativeEntry) insertData.id = mealData.nativeEntry.id;
 
     // Always include photo fields — use 'text-input' sentinel when no photo
     // to satisfy any NOT NULL constraint and match existing UI checks
@@ -4109,9 +4112,34 @@ async function handleMealPhotoSelect(event) {
     }
 }
 
-// Background photo analysis with retry logic, completely generic
+window.saveBalanceNativeMealPhoto = async function(id, imageBase64, description) {
+    const userId = window.currentUser?.id;
+    if (!userId) return 'sign-in';
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return 'failed';
+
+    // The logger retains this id across retries, including a lost response after insert.
+    const { data: existing, error } = await window.supabaseClient.from('meal_logs')
+        .select('id').eq('id', id).eq('user_id', userId).maybeSingle();
+    if (error) return 'failed';
+    if (existing) return 'saved';
+
+    const base64 = 'data:image/jpeg;base64,' + imageBase64;
+    const blob = await (await fetch(base64)).blob();
+    const file = new File([blob], 'meal-photo.jpg', { type: 'image/jpeg' });
+    const entry = {
+        base64,
+        base64Data: imageBase64,
+        description,
+        nativeEntry: { id, userId, mealType: autoDetectMealType() }
+    };
+    const saved = await processMealQueueItem(id, entry, file, file);
+    return saved ? 'saved' : 'failed';
+};
+
+// Background photo analysis with retry logic.
 async function processMealQueueItem(id, data, originalFile, compressedFile) {
-    const maxAttempts = 5;
+    const nativeEntry = data.nativeEntry;
+    const maxAttempts = nativeEntry ? 1 : 5;
     let attempt = 1;
     let success = false;
     let nutritionData = null;
@@ -4124,13 +4152,14 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
             console.log(`Analyzing food photo (attempt ${attempt})...`);
             const response = await fetch('/.netlify/functions/analyze-food', {
                 method: 'POST',
+                ...(nativeEntry && typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(60_000) } : {}),
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     imageBase64: data.base64Data,
                     mimeType: originalFile.type,
                     description: descriptionToUse,
                     only_verify: !!data.pendingRecentMeal,
-                    verify_water: id.startsWith('water_') || mealCameraSource === 'water'
+                    verify_water: !nativeEntry && (id.startsWith('water_') || mealCameraSource === 'water')
                 })
             });
 
@@ -4165,14 +4194,17 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
 
     if (!success) {
         const errorDetails = lastError?.message || "Unknown error";
-        console.error(`Offline meal processing failed permanently over 5 tries: ${errorDetails}`);
+        console.error(`Meal photo analysis failed after ${maxAttempts} attempt(s): ${errorDetails}`);
+        if (nativeEntry) return false;
         removePendingMealFromQueue(id);
         showMealAnalysisError(`Could not analyse your photo (${errorDetails}). Please try again.`);
         return;
     }
 
     // Success - save meal to database
+    let nativeMealSaved = false;
     try {
+        if (nativeEntry && window.currentUser?.id !== nativeEntry.userId) return false;
         let photoUrl = '';
         const uploadFile = compressedFile || originalFile;
         try {
@@ -4201,6 +4233,7 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
         } : nutritionData.totals;
         const finalMicronutrients = data.pendingRecentMeal ? (data.pendingRecentMeal.micronutrients || {}) : nutritionData.micronutrients;
 
+        const mealType = nativeEntry?.mealType || ((id.startsWith('water_') || mealCameraSource === 'water') ? 'water' : selectedMealType);
         const savedMeal = await saveMealLogWithType({
             photoUrl,
             meal_insight: data.pendingRecentMeal ? null : nutritionData.meal_insight,
@@ -4210,9 +4243,12 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
             confidence: data.pendingRecentMeal ? 'high' : nutritionData.confidence,
             notes: data.pendingRecentMeal ? (data.pendingRecentMeal.notes || getRecentMealName(data.pendingRecentMeal)) : nutritionData.notes,
             inputMethod: 'photo',
-            mealType: (id.startsWith('water_') || mealCameraSource === 'water') ? 'water' : selectedMealType,
+            mealType,
+            nativeEntry,
             mealDescription: descriptionToUse
         });
+
+        nativeMealSaved = !!(nativeEntry && savedMeal?.[0]?.id === id);
 
         if (!photoUrl && savedMeal && savedMeal[0]?.id && (compressedFile || originalFile)) {
             rememberMealCapturedPhotoFallback(savedMeal[0], compressedFile || originalFile);
@@ -4224,7 +4260,7 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
                 const photoTimestamp = originalFile.lastModified ? new Date(originalFile.lastModified).toISOString() : null;
                 const photoHash = await window.db?.points?.generatePhotoHash(data.base64);
                 if (typeof awardPointsForMeal === 'function') {
-                    await awardPointsForMeal(savedMeal[0].id, photoTimestamp, nutritionData.confidence, photoHash, (id.startsWith('water_') || mealCameraSource === 'water') ? 'water' : selectedMealType);
+                    await awardPointsForMeal(savedMeal[0].id, photoTimestamp, nutritionData.confidence, photoHash, mealType);
                 }
             } catch (pointsError) {
                 console.error('Error awarding points (meal still saved):', pointsError);
@@ -4235,6 +4271,8 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
         await loadTodayNutrition();
         try { await loadMicronutrientInsights(); } catch(e){}
         try { if (typeof checkMealBadges === 'function') checkMealBadges(); } catch(e){}
+
+        if (nativeEntry) return nativeMealSaved;
 
         // In quick mode, fire a local notification instead of showing the in-app popup
         if (data._quickMealMode) {
@@ -4248,6 +4286,7 @@ async function processMealQueueItem(id, data, originalFile, compressedFile) {
 
     } catch (error) {
         console.error('Error saving meal:', error);
+        if (nativeEntry) return nativeMealSaved;
         removePendingMealFromQueue(id);
         showMealAnalysisError(error.message || 'Failed to save meal. Please try again.');
     }

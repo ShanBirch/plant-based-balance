@@ -16,6 +16,19 @@
         </intent>
     </shortcut>
     <shortcut
+        android:shortcutId="meal_camera"
+        android:enabled="true"
+        android:icon="@drawable/ic_widget_camera"
+        android:shortcutShortLabel="@string/shortcut_meal_camera"
+        android:shortcutLongLabel="@string/shortcut_meal_camera">
+        <intent
+            android:action="com.fitgotchi.app.ACTION_QUICK_MEAL"
+            android:targetPackage="com.fitgotchi.app"
+            android:targetClass="com.fitgotchi.app.QuickMealActivity">
+            <extra android:name="mode" android:value="camera" />
+        </intent>
+    </shortcut>
+    <shortcut
         android:shortcutId="workout_builder"
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_workout_builder"

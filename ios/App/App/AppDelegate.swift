@@ -12,7 +12,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Initialize Firebase so FCM can issue tokens for iOS push.
         FirebaseApp.configure()
         if let url = launchOptions?[.url] as? URL {
-            _ = BalanceMetaTrialHandoff.store(url: url)
+            if let action = BalanceShortcutHandoff.action(forWidgetURL: url), action == "quick-log-photo" {
+                BalanceShortcutHandoff.store(action)
+            } else {
+                _ = BalanceMetaTrialHandoff.store(url: url)
+            }
         }
         if let shortcutItem = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem {
             _ = handleBalanceQuickAction(shortcutItem)

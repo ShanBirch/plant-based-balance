@@ -6,6 +6,7 @@
     <string name="custom_url_scheme">com.fitgotchi.app</string>
     <string name="shortcut_ask_balance_short">Ask</string>
     <string name="shortcut_ask_balance_long">Ask Balance</string>
+    <string name="shortcut_meal_camera">Meal Camera</string>
     <string name="shortcut_calorie_short">Log Meal</string>
     <string name="shortcut_calorie_long">Quick Log Meal</string>
     <string name="shortcut_admin_short">Admin</string>

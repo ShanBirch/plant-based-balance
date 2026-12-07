@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B501A0CE42674819AEE33125 /* BalanceQuickMealView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B501A0CE42674819AEE33124 /* BalanceQuickMealView.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		D5E6F7A81234567800DDEEFF /* GLTFKit2 in Frameworks */ = {isa = PBXBuildFile; productRef = D5E6F7A71234567800DDEEFF /* GLTFKit2 */; };
@@ -58,6 +59,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B501A0CE42674819AEE33124 /* BalanceQuickMealView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BalanceQuickMealView.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -136,6 +138,7 @@
 				C3D4E5F51234567800CCDDEE /* NativeCharacterViewerPlugin.swift */,
 				F1A2B3C4D5E6F7A800PSH001 /* FitGotchiPushPlugin.swift */,
 				F1E2D3C4B5A6978800112233 /* ViewController.swift */,
+				B501A0CE42674819AEE33124 /* BalanceQuickMealView.swift */,
 				B4C5D6E70000000000000103 /* BalanceShortcutHandoff.swift */,
 				B4C5D6E70000000000000104 /* BalanceAppShortcuts.swift */,
 				C0DE10000000000000002002 /* BalanceNutritionWidgetPlugin.swift */,
@@ -305,6 +308,7 @@
 				C3D4E5F61234567800CCDDEE /* NativeCharacterViewerPlugin.swift in Sources */,
 				F1A2B3C4D5E6F7A800PSH002 /* FitGotchiPushPlugin.swift in Sources */,
 				F1E2D3C4B5A6978800112234 /* ViewController.swift in Sources */,
+				B501A0CE42674819AEE33125 /* BalanceQuickMealView.swift in Sources */,
 				B4C5D6E70000000000000101 /* BalanceShortcutHandoff.swift in Sources */,
 				B4C5D6E70000000000000102 /* BalanceAppShortcuts.swift in Sources */,
 				C0DE10000000000000002001 /* BalanceNutritionWidgetPlugin.swift in Sources */,
@@ -467,14 +471,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.11;
+				MARKETING_VERSION = 1.12;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -498,14 +502,14 @@
 				DEVELOPMENT_TEAM = BPDFP9M7JU;
 				APP_PROFILE_SPECIFIER = Balance;
 				PROVISIONING_PROFILE_SPECIFIER = "$(APP_PROFILE_SPECIFIER)";
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.11;
+				MARKETING_VERSION = 1.12;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -525,7 +529,7 @@
 				CODE_SIGN_ENTITLEMENTS = BalanceNutritionWidget/BalanceNutritionWidget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = BPDFP9M7JU;
 				PROVISIONING_PROFILE_SPECIFIER = "$(WIDGET_PROFILE_SPECIFIER)";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -536,7 +540,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.11;
+				MARKETING_VERSION = 1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fitgotchi.app.BalanceNutritionWidget;
 				PRODUCT_BUNDLE_PACKAGE_TYPE = "XPC!";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -554,7 +558,7 @@
 				CODE_SIGN_ENTITLEMENTS = BalanceNutritionWidget/BalanceNutritionWidget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = BPDFP9M7JU;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = BalanceNutritionWidget/Info.plist;
@@ -564,7 +568,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.11;
+				MARKETING_VERSION = 1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fitgotchi.app.BalanceNutritionWidget;
 				PRODUCT_BUNDLE_PACKAGE_TYPE = "XPC!";
 				PRODUCT_NAME = "$(TARGET_NAME)";
