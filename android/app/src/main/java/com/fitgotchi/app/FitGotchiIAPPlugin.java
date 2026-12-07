@@ -36,7 +36,7 @@ public class FitGotchiIAPPlugin extends Plugin {
     public void initialize(PluginCall call) {
         billingClient = BillingClient.newBuilder(getContext())
                 .setListener(this::onPurchasesUpdated)
-                .enablePendingPurchases()
+                .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
                 .build();
 
         billingClient.startConnection(new BillingClientStateListener() {
@@ -90,43 +90,25 @@ public class FitGotchiIAPPlugin extends Plugin {
             return;
         }
 
-        final int[] pendingQueries = { 0 };
+        queryProducts(subProducts, () -> queryProducts(inapProducts, () -> resolveInit(call)));
+    }
 
-        if (!subProducts.isEmpty()) {
-            pendingQueries[0]++;
-            QueryProductDetailsParams subParams = QueryProductDetailsParams.newBuilder()
-                    .setProductList(subProducts)
-                    .build();
-            billingClient.queryProductDetailsAsync(subParams, (result, details) -> {
-                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && details != null) {
-                    for (ProductDetails pd : details) {
-                        productDetailsMap.put(pd.getProductId(), pd);
-                    }
+    private void queryProducts(List<QueryProductDetailsParams.Product> products, Runnable onComplete) {
+        if (products.isEmpty()) {
+            onComplete.run();
+            return;
+        }
+        QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
+                .setProductList(products)
+                .build();
+        billingClient.queryProductDetailsAsync(params, (result, details) -> {
+            if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                for (ProductDetails product : details.getProductDetailsList()) {
+                    productDetailsMap.put(product.getProductId(), product);
                 }
-                pendingQueries[0]--;
-                if (pendingQueries[0] <= 0) resolveInit(call);
-            });
-        }
-
-        if (!inapProducts.isEmpty()) {
-            pendingQueries[0]++;
-            QueryProductDetailsParams inapParams = QueryProductDetailsParams.newBuilder()
-                    .setProductList(inapProducts)
-                    .build();
-            billingClient.queryProductDetailsAsync(inapParams, (result, details) -> {
-                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && details != null) {
-                    for (ProductDetails pd : details) {
-                        productDetailsMap.put(pd.getProductId(), pd);
-                    }
-                }
-                pendingQueries[0]--;
-                if (pendingQueries[0] <= 0) resolveInit(call);
-            });
-        }
-
-        if (subProducts.isEmpty() && inapProducts.isEmpty()) {
-            resolveInit(call);
-        }
+            }
+            onComplete.run();
+        });
     }
 
     private void resolveInit(PluginCall call) {
@@ -165,6 +147,11 @@ public class FitGotchiIAPPlugin extends Plugin {
             List<ProductDetails.SubscriptionOfferDetails> offers = productDetails.getSubscriptionOfferDetails();
             if (offers != null && !offers.isEmpty()) {
                 paramsBuilder.setOfferToken(offers.get(0).getOfferToken());
+            }
+        } else {
+            ProductDetails.OneTimePurchaseOfferDetails offer = productDetails.getOneTimePurchaseOfferDetails();
+            if (offer != null && !offer.getOfferToken().isEmpty()) {
+                paramsBuilder.setOfferToken(offer.getOfferToken());
             }
         }
 
