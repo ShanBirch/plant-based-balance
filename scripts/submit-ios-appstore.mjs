@@ -43,6 +43,7 @@ const bundleId = requiredEnv('IOS_BUNDLE_ID');
 const versionString = requiredEnv('IOS_VERSION_STRING');
 const buildNumber = process.env.IOS_BUILD_NUMBER || '';
 const submitForReview = boolEnv('SUBMIT_FOR_REVIEW', false);
+const autoRelease = boolEnv('IOS_AUTO_RELEASE', false);
 const releaseNotes = requiredEnv('IOS_RELEASE_NOTES');
 const reviewNotes = process.env.IOS_REVIEW_NOTES || '';
 const waitMinutes = Number(process.env.PROCESSING_WAIT_MINUTES || 35);
@@ -461,6 +462,19 @@ await setEncryptionCompliance(build);
 const appStoreVersion = await getOrCreateAppStoreVersion(app);
 if (!(await stopIfAlreadySubmitted(appStoreVersion))) {
   await attachBuild(appStoreVersion, build);
+  if (autoRelease && appStoreVersion.attributes?.releaseType !== 'AFTER_APPROVAL') {
+    await asc(`/appStoreVersions/${appStoreVersion.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        data: {
+          type: 'appStoreVersions',
+          id: appStoreVersion.id,
+          attributes: { releaseType: 'AFTER_APPROVAL' },
+        },
+      }),
+    });
+    console.log('Set App Store release to automatic after approval.');
+  }
   await updateReleaseNotes(appStoreVersion, app);
   await updateReviewNotes(appStoreVersion);
   await inspectSubmissionReadiness(appStoreVersion, app);

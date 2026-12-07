@@ -16,6 +16,11 @@ on:
         required: true
         type: boolean
         default: true
+      auto_release:
+        description: Release automatically after App Review approves the version
+        required: false
+        type: boolean
+        default: false
       release_notes:
         description: What is new in this version
         required: true
@@ -53,6 +58,7 @@ jobs:
           IOS_BUILD_NUMBER: ${{ inputs.build_number }}
           PROCESSING_WAIT_MINUTES: "35"
           SUBMIT_FOR_REVIEW: ${{ inputs.submit_for_review }}
+          IOS_AUTO_RELEASE: ${{ inputs.auto_release }}
           IOS_RELEASE_NOTES: ${{ inputs.release_notes }}
           IOS_REVIEW_NOTES: ${{ inputs.review_notes }}
         run: node scripts/submit-ios-appstore.mjs
