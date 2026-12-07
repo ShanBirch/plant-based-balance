@@ -136,7 +136,7 @@ jobs:
           runtime="$(xcrun simctl list runtimes | awk '/iOS.*com.apple.CoreSimulator.SimRuntime.iOS/ {print $NF}' | tail -1)"
           phone="$(xcrun simctl create 'Balance Small iPhone' 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation' "$runtime" || xcrun simctl create 'Balance Small iPhone' 'com.apple.CoreSimulator.SimDeviceType.iPhone-16e' "$runtime")"
           xcrun simctl boot "$phone"
-          xcrun simctl status_bar "$phone" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl bootstatus "$phone" -b
           mkdir -p "$root/screens"
           set +e
           xcodebuild test -project MealCameraQA.xcodeproj -scheme MealCameraQA -destination "platform=iOS Simulator,id=$phone" -parallel-testing-enabled NO -resultBundlePath "$root/result.xcresult" CODE_SIGNING_ALLOWED=NO
