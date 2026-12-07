@@ -179,7 +179,7 @@ test('private reveal, tour, and cache-busted modules ship together', () => {
   assert.match(dashboard, /pbb-private-share-studio\.js\?v=23-specific-meal-benefits/);
   assert.match(dashboard, /dashboard-script-10-points_widget_functions\.js\?v=[^"\s]+/);
   assert.match(dashboard, /dashboard-script-10-points_widget_functions\.js\?v=[^'\"]+/);
-  assert.match(dashboard, /dashboard-script-11-calorie_tracker_functions\.js\?v=43-specific-meal-benefits/);
+  assert.match(dashboard, /dashboard-script-11-calorie_tracker_functions\.js\?v=44-native-meal-camera/);
   assert.match(serviceWorker, /const CACHE_NAME = 'pbb-app-v[0-9]+-[^']+'/);
 });
 
