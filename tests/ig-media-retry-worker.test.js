@@ -80,3 +80,10 @@ test('empty recovery scan makes no background request', async () => {
     assert.equal((await run()).dispatched, 0);
     assert.deepEqual(calls.dispatches, []);
 });
+
+test('a late draft callback cannot revive a manual media hold', async () => {
+    const { calls, media } = harness([{ id: 'a', status: 'manual_review', media_kind: 'photo' }]);
+    await media.markDraftAnalysis(['a'], { analyzed_kinds: ['photo'] });
+    await media.markDraftDispatchFailed(['a'], 'late error');
+    assert.deepEqual(calls.writes, []);
+});

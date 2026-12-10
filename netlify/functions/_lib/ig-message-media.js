@@ -243,16 +243,17 @@ async function markRetry(row, error) {
     const attempts = Number(row.attempt_count || 0);
     const exhausted = attempts >= MAX_ATTEMPTS;
     const delay = RETRY_DELAYS_MS[Math.min(Math.max(0, attempts - 1), RETRY_DELAYS_MS.length - 1)];
-    await supabaseQuery(`ig_message_media?id=eq.${encodeURIComponent(row.id)}`, {
+    const updated = await supabaseQuery(mediaLeaseFilter(row), {
         method: 'PATCH',
         body: {
             status: exhausted ? 'manual_review' : 'retry_wait',
             next_attempt_at: new Date(Date.now() + delay).toISOString(),
             processing_token: null,
+            processing_started_at: null,
             last_error: String(error?.message || error || 'media processing failed').slice(0, 800),
         },
     });
-    if (exhausted) await ensureManualReviewAlert(row, error);
+    if (exhausted && updated.length) await ensureManualReviewAlert(updated[0], error);
 }
 
 async function ensureManualReviewAlert(row, error) {
@@ -291,7 +292,7 @@ async function ensureManualReviewAlert(row, error) {
         },
     }, `ig_media_review:${row.id}`);
     if (result.alertId) {
-        await supabaseQuery(`ig_message_media?id=eq.${encodeURIComponent(row.id)}`, {
+        await supabaseQuery(mediaLeaseFilter(row), {
             method: 'PATCH',
             body: {
                 analysis: {
@@ -364,11 +365,11 @@ async function processClaimedMedia(row) {
             };
         }
 
-        const updated = await supabaseQuery(`ig_message_media?id=eq.${encodeURIComponent(row.id)}`, {
+        const updated = await supabaseQuery(mediaLeaseFilter(row), {
             method: 'PATCH',
             body: patch,
         });
-        return updated[0] || { ...row, ...patch };
+        return updated[0] || null;
     } catch (error) {
         await markRetry(row, error);
         return null;
@@ -434,7 +435,7 @@ async function markDraftDispatchStarted(mediaIds = []) {
 async function markDraftDispatchFailed(mediaIds = [], error = '') {
     for (const id of mediaIds) {
         const rows = await supabaseQuery(`ig_message_media?select=*&id=eq.${encodeURIComponent(id)}&limit=1`);
-        if (rows[0]) await markRetry(rows[0], error || 'durable draft dispatch failed');
+        if (rows[0]?.status === 'processing') await markRetry(rows[0], error || 'durable draft dispatch failed');
     }
 }
 
@@ -445,12 +446,12 @@ async function markDraftAnalysis(mediaIds = [], mediaDecode = {}, error = '') {
     for (const id of ids) {
         const rows = await supabaseQuery(`ig_message_media?select=*&id=eq.${encodeURIComponent(id)}&limit=1`);
         const row = rows[0];
-        if (!row) continue;
+        if (row?.status !== 'processing') continue;
         const analyzed = row.media_kind === 'audio'
             ? row.transcript_verified === true && analyzedKinds.has('audio')
             : analyzedKinds.has(row.media_kind);
         if (analyzed) {
-            await supabaseQuery(`ig_message_media?id=eq.${encodeURIComponent(id)}`, {
+            await supabaseQuery(mediaLeaseFilter(row), {
                 method: 'PATCH',
                 body: {
                     status: 'verified',
