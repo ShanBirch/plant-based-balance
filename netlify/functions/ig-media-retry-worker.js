@@ -1,5 +1,5 @@
 const { supabaseQuery } = require('./_lib/client-context');
-const { reviewDueMediaRow } = require('./_lib/ig-message-media');
+const { reviewDueMediaRow, repairMissingInstagramMediaAlerts } = require('./_lib/ig-message-media');
 const SITE_URL = process.env.URL || 'https://plantbased-balance.org';
 
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
@@ -42,8 +42,9 @@ exports.handler = async () => {
             console.error('[ig-media-retry-worker] background dispatch failed:', error.message);
         }
     }
+    const repairedAlerts = await repairMissingInstagramMediaAlerts();
     return {
         statusCode: 200,
-        body: JSON.stringify({ dispatched, dispatchErrors, recoveredStale, heldExhausted }),
+        body: JSON.stringify({ dispatched, dispatchErrors, recoveredStale, heldExhausted, repairedAlerts }),
     };
 };

@@ -283,7 +283,7 @@ async function ensureManualReviewAlert(row, error) {
             media_processing_status: 'manual_review',
             media_attempt_count: Number(row.attempt_count || 0),
             media_last_error: String(error?.message || error || '').slice(0, 800),
-            media_source_preview: String(message.text || '').slice(0, 400),
+            media_source_preview: String(message.text || '').replace(MEDIA_RE, (_, kind) => `[${kind.toUpperCase()}]`).slice(0, 400),
             operator_queue: 'needs_you',
             needs_you_required: true,
             client_manager_review_required: true,
@@ -292,7 +292,7 @@ async function ensureManualReviewAlert(row, error) {
         },
     }, `ig_media_review:${row.id}`);
     if (result.alertId) {
-        await supabaseQuery(mediaLeaseFilter(row), {
+        const updated = await supabaseQuery(mediaLeaseFilter(row), {
             method: 'PATCH',
             body: {
                 analysis: {
@@ -302,7 +302,27 @@ async function ensureManualReviewAlert(row, error) {
                 },
             },
         });
+        return updated.length > 0;
     }
+    return false;
+}
+
+async function repairMissingInstagramMediaAlerts() {
+    const rows = await supabaseQuery(
+        'ig_message_media?select=*,ig_threads!inner(channel)&ig_threads.channel=eq.instagram'
+        + '&status=eq.manual_review&analysis->>manual_review_alert_id=is.null'
+        + '&last_error=in.(media-processing%20lease%20expired%20at%20retry%20limit,media%20retry%20limit%20reached,media%20retry%20limit%20reached%20before%20another%20claim)'
+        + '&order=updated_at.asc,id.asc&limit=4'
+    );
+    let repaired = 0;
+    for (const row of rows) {
+        try {
+            if (await ensureManualReviewAlert(row, row.last_error)) repaired++;
+        } catch (error) {
+            console.warn('[ig-message-media] manual alert still requires repair', error.sqlstate || 'unknown');
+        }
+    }
+    return repaired;
 }
 
 async function processClaimedMedia(row) {
@@ -479,6 +499,7 @@ module.exports = {
     registerInboundMedia,
     claimMediaRow,
     reviewDueMediaRow,
+    repairMissingInstagramMediaAlerts,
     processClaimedMedia,
     loadMediaForMessage,
     buildDurableDraftPayload,

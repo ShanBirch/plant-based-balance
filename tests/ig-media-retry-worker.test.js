@@ -21,6 +21,10 @@ function harness(rows) {
                 const row = mediaRows.find(item => path.startsWith(`ig_message_media?id=eq.${item.id}&`));
                 return row && !row.claim_changed ? [{ ...row, ...options.body }] : [];
             }
+            if (path.includes('ig_threads.channel=eq.instagram')) {
+                return mediaRows.filter(row => row.status === 'manual_review' && row.repair);
+            }
+            if (path.includes('or=(and')) return mediaRows.filter(row => row.status !== 'manual_review');
             if (path.startsWith('ig_message_media?')) return mediaRows;
             return [];
         },
@@ -53,7 +57,7 @@ test('the scheduled retry recovers the exact stale lease and dispatches each mes
         { id: 'c', ig_message_id: 'two', status: 'retry_wait' },
         { id: 'd', ig_message_id: 'raced', status: 'processing', claim_changed: true },
     ]);
-    assert.deepEqual(await run(), { dispatched: 1, dispatchErrors: 1, recoveredStale: 1, heldExhausted: 0 });
+    assert.deepEqual(await run(), { dispatched: 1, dispatchErrors: 1, recoveredStale: 1, heldExhausted: 0, repairedAlerts: 0 });
     assert.deepEqual(calls.dispatches, ['one', 'two']);
     assert.match(calls.writes[0].path, /status=eq[.]processing&updated_at=eq[.]/);
     assert.equal(calls.writes[0].body.status, 'retry_wait');
@@ -67,7 +71,7 @@ test('an exhausted stale lease and an exhausted background claim go to manual re
         { id: 'b', ig_message_id: 'ready', status: 'retry_wait', attempt_count: 6 },
         { id: 'c', ig_message_id: 'raced', status: 'processing', attempt_count: 5, claim_changed: true },
     ]);
-    assert.deepEqual(await run(), { dispatched: 0, dispatchErrors: 0, recoveredStale: 0, heldExhausted: 2 });
+    assert.deepEqual(await run(), { dispatched: 0, dispatchErrors: 0, recoveredStale: 0, heldExhausted: 2, repairedAlerts: 0 });
     assert.deepEqual(calls.dispatches, []);
     assert.deepEqual(calls.alerts.map(alert => alert.key), ['ig_media_review:a', 'ig_media_review:b']);
     assert.equal(await media.claimMediaRow(rows[1]), null);
@@ -86,4 +90,14 @@ test('a late draft callback cannot revive a manual media hold', async () => {
     await media.markDraftAnalysis(['a'], { analyzed_kinds: ['photo'] });
     await media.markDraftDispatchFailed(['a'], 'late error');
     assert.deepEqual(calls.writes, []);
+});
+
+
+test('an existing hold can regain its operator alert without redispatching the draft', async () => {
+    const { run, calls } = harness([{ id: 'held', ig_message_id: 'old', status: 'manual_review', attempt_count: 5, repair: true }]);
+    // The primary scheduled scan only returns processing or retryable rows.
+    const report = await run();
+    assert.equal(report.repairedAlerts, 1);
+    assert.deepEqual(calls.alerts.map(alert => alert.key), ['ig_media_review:held']);
+    assert.deepEqual(calls.dispatches, []);
 });
