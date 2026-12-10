@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { shannonInstagramOperatorOwnsDm } = require('./codex-dm-operator');
 const {
     SUPABASE_URL,
     SUPABASE_SERVICE_KEY,
@@ -325,7 +326,38 @@ async function repairMissingInstagramMediaAlerts() {
     return repaired;
 }
 
-async function processClaimedMedia(row) {
+async function instagramMediaOperatorThread(media) {
+    if (!media.length || !media.every(row => row.graph_message_id && row.ig_thread_id === media[0].ig_thread_id)) return null;
+    const [thread] = await supabaseQuery(
+        `ig_threads?select=id,coach_id,channel,ig_username,linked_user_id,custom_data&id=eq.${encodeURIComponent(media[0].ig_thread_id)}&limit=1`
+    );
+    return shannonInstagramOperatorOwnsDm(thread) ? thread : null;
+}
+
+async function windowsVoiceOwnsReview(igMessageId, media, thread) {
+    if (process.env.INSTAGRAM_WINDOWS_VOICE_REVIEW !== 'true' || !thread || media.length !== 1) return false;
+    const [row] = media;
+    if (row.ordinal !== 1 || row.media_kind !== 'audio') return false;
+    const [source] = await supabaseQuery(
+        `ig_messages?select=id,direction,manychat_message_id&thread_id=eq.${encodeURIComponent(thread.id)}&order=created_at.desc,id.desc&limit=1`
+    );
+    const flags = thread.custom_data || {};
+    const paidMeta = flags.acquisition_mode === 'paid_meta'
+        || [flags.meta_ad_attribution?.source, flags.latest_paid_acquisition, flags.acquisition_source]
+            .some(value => String(value || '').toLowerCase() === 'meta_ads');
+    if (!thread.ig_username || thread.id === '77929dab-2ae2-4bd5-898d-cf0cae566023'
+        || thread.linked_user_id || paidMeta || flags.internal_test_auto_reply_enabled
+        || ['personal_outreach','manual_review_only','no_ai_send','no_ai_schedule','codex_ai_opt_out',
+            'permanent_needs_you_draft_only','operator_lock'].some(key => flags[key])
+        || source?.id !== igMessageId || source.direction !== 'in'
+        || source.manychat_message_id !== `ig_graph:${row.graph_message_id}`) return false;
+    const contacts = await supabaseQuery(
+        `ig_personal_contacts?select=ig_username&ig_username=ilike.${encodeURIComponent(thread.ig_username)}&limit=1`
+    );
+    return contacts.length === 0;
+}
+
+async function processClaimedMedia(row, { windowsVoiceReview = false } = {}) {
     try {
         let bytes;
         let mimeType = row.source_mime_type || '';
@@ -355,7 +387,9 @@ async function processClaimedMedia(row) {
             },
         };
 
-        if (row.media_kind === 'audio') {
+        if (row.media_kind === 'audio' && windowsVoiceReview) {
+            patch.analysis.private_voice_review_provider = 'windows';
+        } else if (row.media_kind === 'audio') {
             const transcript = await transcribeAudioInlineData({
                 mimeType: patch.source_mime_type,
                 data: bytes.toString('base64'),
@@ -432,19 +466,26 @@ async function buildDurableDraftPayload(igMessageId) {
     };
 }
 
-async function markDraftDispatchStarted(mediaIds = []) {
+async function markDraftDispatchStarted(mediaIds = [], { operatorHandoff = false } = {}) {
     const token = crypto.randomUUID();
     for (const id of mediaIds) {
-        const rows = await supabaseQuery(`ig_message_media?select=analysis&id=eq.${encodeURIComponent(id)}&limit=1`);
-        await supabaseQuery(`ig_message_media?id=eq.${encodeURIComponent(id)}&status=in.(preserved,verified)`, {
+        const fields = operatorHandoff ? 'id,status,updated_at,analysis' : 'analysis';
+        const [row] = await supabaseQuery(
+            `ig_message_media?select=${fields}&id=eq.${encodeURIComponent(id)}&limit=1`
+        );
+        if (operatorHandoff && row?.status !== 'preserved' && row?.status !== 'verified') continue;
+        const target = operatorHandoff ? mediaLeaseFilter(row)
+            : `ig_message_media?id=eq.${encodeURIComponent(id)}&status=in.(preserved,verified)`;
+        await supabaseQuery(target, {
             method: 'PATCH',
             body: {
                 status: 'processing',
                 processing_token: token,
                 processing_started_at: new Date().toISOString(),
                 analysis: {
-                    ...(rows[0]?.analysis || {}),
+                    ...(row?.analysis || {}),
                     draft_dispatch_started_at: new Date().toISOString(),
+                    ...(operatorHandoff ? { draft_dispatch_previous_status: row.status } : {}),
                 },
             },
         });
@@ -452,10 +493,40 @@ async function markDraftDispatchStarted(mediaIds = []) {
     return token;
 }
 
-async function markDraftDispatchFailed(mediaIds = [], error = '') {
+async function completeInstagramOperatorMediaHandoff(thread, messageId, transportId, ids, dispatchToken) {
+    const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    if (!shannonInstagramOperatorOwnsDm(thread) || !uuid.test(messageId || '') || !uuid.test(dispatchToken || '')
+        || !Array.isArray(ids) || !ids.length || ids.length > 25 || ids.some(id => !uuid.test(id))) return 0;
+    const [source] = await supabaseQuery(
+        `ig_messages?select=id,direction,manychat_message_id&thread_id=eq.${encodeURIComponent(thread.id)}&id=eq.${messageId}&limit=1`
+    );
+    if (source?.direction !== 'in' || !transportId || source.manychat_message_id !== transportId) return 0;
+    const rows = await loadMediaForMessage(messageId);
+    let released = 0;
+    for (const row of rows) {
+        const previous = row.analysis?.draft_dispatch_previous_status;
+        if (!ids.includes(row.id) || row.ig_thread_id !== thread.id || row.status !== 'processing'
+            || row.processing_token !== dispatchToken || !['verified', 'preserved'].includes(previous)) continue;
+        const updated = await supabaseQuery(mediaLeaseFilter(row), {
+            method: 'PATCH',
+            body: {
+                status: previous,
+                processing_token: null,
+                processing_started_at: null,
+                analysis: { ...row.analysis, operator_handoff_processed_at: new Date().toISOString() },
+            },
+        });
+        released += updated.length;
+    }
+    return released;
+}
+
+async function markDraftDispatchFailed(mediaIds = [], error = '', dispatchToken = null) {
     for (const id of mediaIds) {
         const rows = await supabaseQuery(`ig_message_media?select=*&id=eq.${encodeURIComponent(id)}&limit=1`);
-        if (rows[0]?.status === 'processing') await markRetry(rows[0], error || 'durable draft dispatch failed');
+        if (rows[0]?.status === 'processing' && (!dispatchToken || rows[0].processing_token === dispatchToken)) {
+            await markRetry(rows[0], error || 'durable draft dispatch failed');
+        }
     }
 }
 
@@ -501,6 +572,9 @@ module.exports = {
     reviewDueMediaRow,
     repairMissingInstagramMediaAlerts,
     processClaimedMedia,
+    windowsVoiceOwnsReview,
+    instagramMediaOperatorThread,
+    completeInstagramOperatorMediaHandoff,
     loadMediaForMessage,
     buildDurableDraftPayload,
     markDraftDispatchStarted,

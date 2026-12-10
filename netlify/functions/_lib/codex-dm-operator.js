@@ -13,6 +13,11 @@ function operatorOwnsDm(record = {}) {
     return record.coach_id === COACH_ID && CHANNELS.has(normalizedChannel)
         && (!bot || bot === 'shan_n_sunny');
 }
+function shannonInstagramOperatorOwnsDm(thread) {
+    const data = thread?.custom_data || {};
+    return thread?.channel === 'instagram' && operatorOwnsDm(thread)
+        && (data.bot_account || data.instagram_graph?.bot_account) === 'shan_n_sunny';
+}
 function humanSource(source = '') {
     return String(source).startsWith('admin_dashboard') || HUMAN_SOURCES.has(source);
 }
@@ -79,4 +84,4 @@ async function verifyOperatorSend(alert, body, query) {
         + alert.data.ig_thread_id + '&order=created_at.desc,id.desc&limit=1');
     return validateOperatorClaim({ alert, thread, action, latest, proof, replyText: body.reviewedText });
 }
-module.exports = { COACH_ID, operatorOwnsDm, humanSource, legacySendBlocked, validateOperatorClaim, delegateInbound, verifyOperatorSend };
+module.exports = { COACH_ID, operatorOwnsDm, shannonInstagramOperatorOwnsDm, humanSource, legacySendBlocked, validateOperatorClaim, delegateInbound, verifyOperatorSend };

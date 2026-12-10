@@ -157,7 +157,7 @@ const {
     progressionMilestones,
 } = require('./_lib/lead-health-progression');
 const { hasBusinessCallRequest } = require('./_lib/personal-dm-boundary');
-const { markDraftAnalysis } = require('./_lib/ig-message-media');
+const { markDraftAnalysis, completeInstagramOperatorMediaHandoff } = require('./_lib/ig-message-media');
 const { buildRelationshipMemoryBlock } = require('./extract-ig-thread-memory');
 const { sendInstagramGraphTypingAction } = require('./send-ig-reply');
 
@@ -8251,6 +8251,8 @@ exports.handler = async (event) => {
     if (operatorOwnsDm(thread)) {
         try {
             const delegated = await delegateInbound(thread, supabaseQuery);
+            await completeInstagramOperatorMediaHandoff(thread, payload.durableMediaMessageId,
+                manychatMessageId, durableMediaIds, payload.durableMediaDispatchToken);
             return { statusCode: 200, body: JSON.stringify({ ok: true, reply_owner: 'codex_conversation_operator', ...delegated }) };
         } catch (error) {
             console.error('[ig-draft] operator intake failed:', error.message);

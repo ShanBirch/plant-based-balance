@@ -1,6 +1,8 @@
 const {
     claimMediaRow,
     processClaimedMedia,
+    windowsVoiceOwnsReview,
+    instagramMediaOperatorThread,
     loadMediaForMessage,
     buildDurableDraftPayload,
     markDraftDispatchStarted,
@@ -22,23 +24,27 @@ async function processMessageMedia(igMessageId) {
     const rows = await loadMediaForMessage(igMessageId);
     if (!rows.length) return { processed: 0, dispatched: false, reason: 'no_media_rows' };
 
+    const operatorThread = await instagramMediaOperatorThread(rows);
+    const windowsVoiceReview = await windowsVoiceOwnsReview(igMessageId, rows, operatorThread);
     let processed = 0;
     for (const row of rows) {
         if (!['received', 'retry_wait'].includes(row.status)) continue;
         if (row.next_attempt_at && Date.parse(row.next_attempt_at) > Date.now()) continue;
         const claimed = await claimMediaRow(row);
         if (!claimed) continue;
-        await processClaimedMedia(claimed);
+        await processClaimedMedia(claimed, { windowsVoiceReview });
         processed++;
     }
 
     const payload = await buildDurableDraftPayload(igMessageId);
     if (!payload) return { processed, dispatched: false, reason: 'media_not_ready' };
-    await markDraftDispatchStarted(payload.durableMediaIds);
+    const token = await markDraftDispatchStarted(payload.durableMediaIds, { operatorHandoff: Boolean(operatorThread) });
     try {
-        await dispatchDraft(payload);
+        await dispatchDraft(operatorThread
+            ? { ...payload, durableMediaMessageId: igMessageId, durableMediaDispatchToken: token }
+            : payload);
     } catch (error) {
-        await markDraftDispatchFailed(payload.durableMediaIds, error.message);
+        await markDraftDispatchFailed(payload.durableMediaIds, error.message, operatorThread ? token : null);
         throw error;
     }
     return { processed, dispatched: true };
