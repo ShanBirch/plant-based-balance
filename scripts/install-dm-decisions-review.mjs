@@ -53,12 +53,25 @@ export async function installReview({ runtimeDir, envFile, liveVerified = false 
             from history where direction='in' and event_key like 'ig:%' order by created_at desc,id desc limit 1),
 ${anchor}`);
     }
+    const hostedEnv = '            try { process.loadEnvFile(config.envFile); } catch { /* Ordinary review remains available. */ }';
+    if (!updated.includes("if (config.provider !== 'gemma_local')")) updated = updated.replace(hostedEnv, "            if (config.provider !== 'gemma_local') {\n"
+        + hostedEnv + "\n            }");
+    const configPath = path.join(runtimeDir, 'decisions-review-config.json');
+    let localOptions = {};
+    try {
+        const existing = JSON.parse(await fs.readFile(configPath, 'utf8'));
+        if (existing.provider === 'gemma_local') {
+            localOptions = { provider: existing.provider, localRuntimeDir: existing.localRuntimeDir };
+        }
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+    }
     const code = await fs.readFile(modulePath);
     const codeHash = createHash('sha256').update(code).digest('hex');
     await fs.copyFile(modulePath, path.join(runtimeDir, 'review-dm-decisions.mjs'));
-    await fs.writeFile(path.join(runtimeDir, 'decisions-review-config.json'), JSON.stringify({
+    await fs.writeFile(configPath, JSON.stringify({
         enabled: true, mode: 'advisory', version: 'dm_decisions_review_natural_20261101_v1',
-        policyHash: codeHash, envFile: path.resolve(envFile), liveSyntheticVerified: true
+        policyHash: codeHash, envFile: path.resolve(envFile), liveSyntheticVerified: true, ...localOptions
     }, null, 2) + '\n');
     if (updated !== original) {
         const temporary = helperPath + '.decisions.tmp';

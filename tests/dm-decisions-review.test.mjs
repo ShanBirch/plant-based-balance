@@ -148,3 +148,68 @@ test('natural transition review records exact trigger without restoring retired 
     assert.match(CRITERIA.grounded, /no invented/);
     assert.match(CRITERIA.avoids_repetition, /discovery ladder/);
 });
+
+
+test('installed Instagram Gemma checks exact binding and never uses an API fallback', async () => {
+    const { reviewCandidate: runtimeReview, REVIEW_VERSION } =
+        await import('../scripts/instagram-dm/review-dm-decisions.mjs');
+    const options = {
+        resolveProvider: async () => ({ provider: 'gemma_local', runtimeDir: 'fixture' }),
+        fetchImpl: async () => assert.fail('a local provider must never call the hosted review'),
+        apiKey: 'offline-key',
+    };
+    const returned = (packet, changes = {}) => ({
+        reviewVersion: REVIEW_VERSION, model: 'Gemma-4-12B-local', sendAuthorized: false,
+        sourceMessageId: packet.evidence.current_source_id,
+        inputHash: packet.inputHash, candidateHash: packet.candidateHash,
+        verdicts: Object.fromEntries(Object.keys(packet.criteria).map(key => [key, 'pass'])),
+        ...changes,
+    });
+    const valid = await runtimeReview(fixture(), {
+        ...options,
+        localReview: async packet => {
+            assert.equal(packet.evidence.experiment_enforcement, false);
+            assert.equal(packet.evidence.current_source_id, fixture().sourceMessageId);
+            return returned(packet);
+        },
+    });
+    assert.equal(valid.status, 'passed');
+    assert.equal(valid.reviewProvider, 'gemma_local');
+    assert.equal(valid.sendAuthorized, false);
+    assert.equal(valid.probabilities, undefined);
+
+    const flagged = await runtimeReview(fixture(), {
+        ...options, localReview: async packet => {
+            const result = returned(packet);
+            result.verdicts.grounded = 'fail';
+            return result;
+        },
+    });
+    assert.deepEqual(flagged.issues, ['grounded']);
+    assert.equal(flagged.status, 'revise');
+    for (const localReview of [
+        async packet => returned(packet, { candidateHash: 'stale' }),
+        async packet => returned(packet, { verdicts: { grounded: 'pass' } }),
+        async () => { throw new Error('private fixture'); },
+    ]) {
+        const result = await runtimeReview(fixture(), { ...options, localReview });
+        assert.equal(result.status, 'unavailable');
+        assert.equal(result.sendAuthorized, false);
+        assert.doesNotMatch(JSON.stringify(result), /private fixture|offline-key/);
+    }
+});
+
+
+test('an attachment in the same inbound turn retains the media hold without inference', async () => {
+    const { reviewCandidate: runtimeReview } = await import('../scripts/instagram-dm/review-dm-decisions.mjs');
+    const input = fixture();
+    input.messages.unshift({ id: 'preceding-photo', direction: 'in', text: '[PHOTO:https://example.invalid/photo]' });
+    const report = await runtimeReview(input, {
+        resolveProvider: async () => ({ provider: 'gemma_local', runtimeDir: 'fixture' }),
+        localReview: async () => assert.fail('unresolved inbound media must stay on hold'),
+        fetchImpl: async () => assert.fail('unresolved inbound media must not use a hosted fallback'),
+    });
+    assert.equal(report.status, 'uncertain');
+    assert.equal(report.reason, 'current_inbound_attachment_requires_review');
+    assert.equal(report.sendAuthorized, false);
+});

@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -7,7 +8,7 @@ export const REVIEW_VERSION = 'dm_decisions_review_rapport_first_20261105_v1';
 export const CRITERIA_REVISION = 'messenger_rapport_first_20261105_v1';
 export const MODEL = 'gpt-6-luna';
 export const reviewPolicy = Object.freeze({ version: REVIEW_VERSION, mode: 'advisory',
-    instruction: 'The claim CLI automatically reviews eligible organic candidates with Decisions. Include decisionsContext containing the complete context SELECT result. Current policy and learned rules are supplied by the helper. A high-confidence revise result stops SQL generation for at most one rewrite; an evidenced deep-review override may resolve an incorrect flag. API unavailability uses the existing full review and records the fallback. Preserve natural timing, closure, consent, holds, source freshness and sole sender. No model score authorises a send.' });
+    instruction: 'The claim CLI automatically reviews eligible organic candidates with Decisions. Include decisionsContext containing the complete context SELECT result. Current policy and learned rules are supplied by the helper. A revise result stops SQL generation for at most one rewrite; an evidenced deep-review override may resolve an incorrect flag. Advisory review unavailability uses the existing full review and records the fallback. Preserve natural timing, closure, consent, holds, source freshness and sole sender. No model score authorises a send.' });
 const hash = value => createHash('sha256').update(value).digest('hex');
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
@@ -47,6 +48,8 @@ export function buildReviewRequest(input) {
         current_source_id: input.sourceMessageId,
         candidate: input.candidateText,
         conversation_review: input.conversationReview,
+        organic_policy_revision: CRITERIA_REVISION,
+        experiment_enforcement: false,
         verified_offer_evidence: input.verifiedOfferEvidence || null,
         verified_self_disclosure: input.verifiedSelfDisclosure || null,
         learning_revision: input.learningRevision || 'unversioned'
@@ -85,8 +88,76 @@ export function interpretAnswers(payload) {
     return { status: issues.length ? 'revise' : uncertain ? 'uncertain' : 'passed', issues, probabilities };
 }
 
+async function configuredReviewProvider() {
+    let config;
+    try {
+        config = JSON.parse(await fs.readFile(new URL('./decisions-review-config.json', import.meta.url), 'utf8'));
+    } catch (error) {
+        if (error.code === 'ENOENT') return { provider: 'openai' };
+        throw error;
+    }
+    if (config.provider == null || config.provider === 'openai') return { provider: 'openai' };
+    if (config.provider !== 'gemma_local' || typeof config.localRuntimeDir !== 'string' || !path.isAbsolute(config.localRuntimeDir)) {
+        throw new Error('Invalid installed review provider');
+    }
+    return { provider: config.provider, runtimeDir: config.localRuntimeDir };
+}
+
+function runGemmaReview(packet, runtimeDir) {
+    const executable = path.join(runtimeDir, 'venv', 'Scripts', 'python.exe');
+    return new Promise((resolve, reject) => {
+        const child = execFile(executable, [path.join(runtimeDir, 'review_inbox_reply.py'), '--prepared-stdin'], {
+            cwd: runtimeDir, windowsHide: true, timeout: 65_000, maxBuffer: 16_384,
+        }, (error, stdout) => {
+            if (error) return reject(error);
+            try { resolve(JSON.parse(stdout)); } catch (parseError) { reject(parseError); }
+        });
+        child.stdin.on('error', reject);
+        child.stdin.end(JSON.stringify(packet));
+    });
+}
+
+async function reviewLocally(prepared, base, runtimeDir, localReview) {
+    const started = Date.now();
+    const evidence = prepared.request.input[1].content[0].data;
+    const criteria = Object.fromEntries(prepared.request.questions.map(q => [q.name, q.instructions]));
+    const local = { ...base, model: 'Gemma-4-12B-local', reviewProvider: 'gemma_local' };
+    const sourceIndex = evidence.messages.findIndex(message => message.id === base.sourceMessageId);
+    const throughSource = evidence.messages.slice(0, sourceIndex + 1);
+    const lastOutbound = throughSource.findLastIndex(message => message.direction === 'out');
+    const inboundAttachment = throughSource.slice(lastOutbound + 1).some(message =>
+        message.direction === 'in' && /\[(?:PHOTO|AUDIO|VIDEO):\s*https?:\/\//i.test(message.text || ''));
+    if (inboundAttachment) {
+        return { ...local, status: 'uncertain', issues: [], reason: 'current_inbound_attachment_requires_review',
+            verdicts: Object.fromEntries(Object.keys(criteria).map(key => [key, 'uncertain'])) };
+    }
+    try {
+        const result = await localReview({
+            evidence, criteria, candidateHash: prepared.candidateHash, inputHash: prepared.inputHash,
+            reviewVersion: REVIEW_VERSION,
+        }, runtimeDir);
+        if (result?.sendAuthorized !== false || result.candidateHash !== base.candidateHash
+            || result.inputHash !== base.inputHash || result.sourceMessageId !== base.sourceMessageId
+            || result.reviewVersion !== REVIEW_VERSION || result.model !== local.model) {
+            return { ...local, status: 'unavailable', reason: 'local_review_binding_unverified' };
+        }
+        const keys = Object.keys(criteria);
+        const verdicts = result.verdicts;
+        if (!verdicts || Object.keys(verdicts).length !== keys.length
+            || keys.some(key => !Object.hasOwn(verdicts, key) || !['pass', 'fail', 'uncertain'].includes(verdicts[key]))) {
+            return { ...local, status: 'unavailable', reason: 'local_review_incomplete', latencyMs: Date.now() - started };
+        }
+        const issues = keys.filter(key => verdicts[key] === 'fail');
+        const status = issues.length ? 'revise' : keys.some(key => verdicts[key] === 'uncertain') ? 'uncertain' : 'passed';
+        return { ...local, status, issues, verdicts, latencyMs: Date.now() - started };
+    } catch {
+        return { ...local, status: 'unavailable', reason: 'local_review_unavailable', latencyMs: Date.now() - started };
+    }
+}
+
 export async function reviewCandidate(input, { apiKey = process.env.OPENAI_API_KEY,
-    fetchImpl = globalThis.fetch, timeoutMs = 3500 } = {}) {
+    fetchImpl = globalThis.fetch, timeoutMs = 3500, localReview = runGemmaReview,
+    resolveProvider = configuredReviewProvider } = {}) {
     const prepared = buildReviewRequest(input);
     const transition = input.conversationReview.transition;
     const kinds = ['none','topic_wind_down_gym','day_question_training_bridge','person_led_fitness'];
@@ -102,6 +173,13 @@ export async function reviewCandidate(input, { apiKey = process.env.OPENAI_API_K
             selfDisclosureVerified: transition?.selfDisclosureVerified === true,
             policyRevision: CRITERIA_REVISION },
         sendAuthorized: false, thresholdsCalibrated: false };
+    let configuration;
+    try { configuration = await resolveProvider(); } catch {
+        return { ...base, status: 'unavailable', reason: 'invalid_review_provider_configuration' };
+    }
+    if (configuration.provider === 'gemma_local') {
+        return reviewLocally(prepared, base, configuration.runtimeDir, localReview);
+    }
     if (!nonempty(apiKey)) return { ...base, status: 'unavailable', reason: 'missing_api_key' };
     const started = Date.now();
     try {
