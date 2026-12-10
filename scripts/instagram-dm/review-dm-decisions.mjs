@@ -126,7 +126,7 @@ async function reviewLocally(prepared, base, runtimeDir, localReview) {
     const throughSource = evidence.messages.slice(0, sourceIndex + 1);
     const lastOutbound = throughSource.findLastIndex(message => message.direction === 'out');
     const inboundAttachment = throughSource.slice(lastOutbound + 1).some(message =>
-        message.direction === 'in' && /\[(?:PHOTO|AUDIO|VIDEO):\s*https?:\/\//i.test(message.text || ''));
+        message.direction === 'in' && /\[(?:PHOTO|AUDIO|VIDEO|ATTACHMENT):\s*https?:\/\//i.test(message.text || ''));
     if (inboundAttachment) {
         return { ...local, status: 'uncertain', issues: [], reason: 'current_inbound_attachment_requires_review',
             verdicts: Object.fromEntries(Object.keys(criteria).map(key => [key, 'uncertain'])) };

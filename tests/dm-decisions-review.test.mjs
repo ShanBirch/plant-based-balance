@@ -202,14 +202,16 @@ test('installed Instagram Gemma checks exact binding and never uses an API fallb
 
 test('an attachment in the same inbound turn retains the media hold without inference', async () => {
     const { reviewCandidate: runtimeReview } = await import('../scripts/instagram-dm/review-dm-decisions.mjs');
-    const input = fixture();
-    input.messages.unshift({ id: 'preceding-photo', direction: 'in', text: '[PHOTO:https://example.invalid/photo]' });
-    const report = await runtimeReview(input, {
-        resolveProvider: async () => ({ provider: 'gemma_local', runtimeDir: 'fixture' }),
-        localReview: async () => assert.fail('unresolved inbound media must stay on hold'),
-        fetchImpl: async () => assert.fail('unresolved inbound media must not use a hosted fallback'),
-    });
-    assert.equal(report.status, 'uncertain');
-    assert.equal(report.reason, 'current_inbound_attachment_requires_review');
-    assert.equal(report.sendAuthorized, false);
+    for (const marker of ['PHOTO', 'attachment']) {
+        const input = fixture();
+        input.messages.unshift({ id: 'preceding-attachment', direction: 'in', text: `[${marker}:https://example.invalid/image]` });
+        const report = await runtimeReview(input, {
+            resolveProvider: async () => ({ provider: 'gemma_local', runtimeDir: 'fixture' }),
+            localReview: async () => assert.fail('unresolved inbound media must stay on hold'),
+            fetchImpl: async () => assert.fail('unresolved inbound media must not use a hosted fallback'),
+        });
+        assert.equal(report.status, 'uncertain');
+        assert.equal(report.reason, 'current_inbound_attachment_requires_review');
+        assert.equal(report.sendAuthorized, false);
+    }
 });
