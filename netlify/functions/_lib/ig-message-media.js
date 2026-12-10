@@ -170,10 +170,61 @@ function transcriptLooksUsable(text = '') {
     return !repeated;
 }
 
+function mediaLeaseFilter(row) {
+    return `ig_message_media?id=eq.${encodeURIComponent(row.id)}&status=eq.${encodeURIComponent(row.status)}`
+        + `&updated_at=eq.${encodeURIComponent(row.updated_at)}`;
+}
+
+async function holdExhaustedMedia(row, reason) {
+    const held = await supabaseQuery(mediaLeaseFilter(row), {
+        method: 'PATCH',
+        body: {
+            status: 'manual_review',
+            processing_token: null,
+            processing_started_at: null,
+            last_error: reason,
+        },
+        prefer: 'return=representation',
+    });
+    if (!held.length) return false;
+    await ensureManualReviewAlert(held[0], reason);
+    return true;
+}
+
+async function reviewDueMediaRow(row, { now, stale }) {
+    const processing = row.status === 'processing';
+    const cutoff = processing ? stale : now;
+    const dueAt = processing ? row.processing_started_at : row.next_attempt_at;
+    if (!row.updated_at || !dueAt || !(Date.parse(dueAt) <= Date.parse(cutoff))) {
+        return 'unchanged';
+    }
+    if (Number(row.attempt_count || 0) >= MAX_ATTEMPTS) {
+        const reason = processing ? 'media-processing lease expired at retry limit' : 'media retry limit reached';
+        return await holdExhaustedMedia(row, reason) ? 'held' : 'unchanged';
+    }
+    if (!processing) return 'ready';
+    const recovered = await supabaseQuery(mediaLeaseFilter(row), {
+        method: 'PATCH',
+        body: {
+            status: 'retry_wait',
+            next_attempt_at: now,
+            processing_token: null,
+            processing_started_at: null,
+            last_error: 'stale media-processing lease recovered',
+        },
+        prefer: 'return=representation',
+    });
+    return recovered.length ? 'recovered' : 'unchanged';
+}
+
 async function claimMediaRow(row) {
+    if (Number(row.attempt_count || 0) >= MAX_ATTEMPTS) {
+        await holdExhaustedMedia(row, 'media retry limit reached before another claim');
+        return null;
+    }
     const token = crypto.randomUUID();
     const claimed = await supabaseQuery(
-        `ig_message_media?id=eq.${encodeURIComponent(row.id)}&status=eq.${encodeURIComponent(row.status)}`,
+        mediaLeaseFilter(row),
         {
             method: 'PATCH',
             body: {
@@ -426,6 +477,7 @@ module.exports = {
     transcriptLooksUsable,
     registerInboundMedia,
     claimMediaRow,
+    reviewDueMediaRow,
     processClaimedMedia,
     loadMediaForMessage,
     buildDurableDraftPayload,

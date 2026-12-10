@@ -1,4 +1,5 @@
 const { supabaseQuery } = require('./_lib/client-context');
+const { reviewDueMediaRow } = require('./_lib/ig-message-media');
 const SITE_URL = process.env.URL || 'https://plantbased-balance.org';
 
 const STALE_PROCESSING_MS = 10 * 60 * 1000;
@@ -7,21 +8,17 @@ exports.handler = async () => {
     const now = new Date().toISOString();
     const stale = new Date(Date.now() - STALE_PROCESSING_MS).toISOString();
     const rows = await supabaseQuery(
-        `ig_message_media?select=id,ig_message_id,status,next_attempt_at,processing_started_at&or=(and(status.in.(received,retry_wait),next_attempt_at.lte.${encodeURIComponent(now)}),and(status.eq.processing,processing_started_at.lte.${encodeURIComponent(stale)}))&order=created_at.asc&limit=12`
+        `ig_message_media?select=id,ig_message_id,ig_thread_id,status,attempt_count,next_attempt_at,processing_started_at,updated_at&or=(and(status.in.(received,retry_wait),next_attempt_at.lte.${encodeURIComponent(now)}),and(status.eq.processing,processing_started_at.lte.${encodeURIComponent(stale)}))&order=created_at.asc&limit=12`
     );
-    const messageIds = [...new Set(rows.map(row => row.ig_message_id).filter(Boolean))];
+    const messageIds = new Set();
     let recoveredStale = 0;
-    for (const row of rows.filter(item => item.status === 'processing')) {
-        await supabaseQuery(`ig_message_media?id=eq.${encodeURIComponent(row.id)}&status=eq.processing`, {
-            method: 'PATCH',
-            body: {
-                status: 'retry_wait',
-                next_attempt_at: now,
-                processing_token: null,
-                last_error: 'stale media-processing lease recovered',
-            },
-        });
-        recoveredStale++;
+    let heldExhausted = 0;
+    for (const row of rows) {
+        if (!row.ig_message_id) continue;
+        const outcome = await reviewDueMediaRow(row, { now, stale });
+        if (outcome === 'recovered') recoveredStale++;
+        if (outcome === 'ready' || outcome === 'recovered') messageIds.add(row.ig_message_id);
+        if (outcome === 'held') heldExhausted++;
     }
 
     let dispatched = 0;
@@ -47,6 +44,6 @@ exports.handler = async () => {
     }
     return {
         statusCode: 200,
-        body: JSON.stringify({ dispatched, dispatchErrors, recoveredStale }),
+        body: JSON.stringify({ dispatched, dispatchErrors, recoveredStale, heldExhausted }),
     };
 };
