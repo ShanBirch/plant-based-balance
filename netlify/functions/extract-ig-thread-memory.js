@@ -58,7 +58,10 @@ async function supabaseQuery(path, options = {}) {
     });
     if (!response.ok) {
         const text = await response.text();
-        throw new Error(`Supabase ${options.method || 'GET'} ${path} failed: ${response.status} ${text}`);
+        const error = new Error(`Supabase ${options.method || 'GET'} ${path} failed: ${response.status} ${text}`);
+        error.status = response.status;
+        try { error.code = JSON.parse(text).code; } catch { /* status remains available */ }
+        throw error;
     }
     const text = await response.text();
     if (!text || !text.trim()) return [];
@@ -90,7 +93,25 @@ function needsMemoryExtraction(thread) {
         && (!Number.isFinite(extractedAt) || inboundAt > extractedAt);
 }
 
+function scopedInstagramThread(thread) {
+    return thread.channel === 'instagram' && thread.custom_data?.bot_account === 'shan_n_sunny';
+}
+
+function missingWriterMigration(error) {
+    return error.status === 404 && error.code === 'PGRST202'
+        && !envFlagEnabled(process.env.INSTAGRAM_MEMORY_WRITER_GUARD_REQUIRED);
+}
+
 async function loadCandidateThreads(cutoff = null) {
+    let windowsOwnsScope = false;
+    try {
+        const owner = await supabaseQuery('rpc/ig_memory_writer_owner', {
+            method: 'POST', body: { p_channel: 'instagram', p_account: 'shan_n_sunny' },
+        });
+        windowsOwnsScope = owner?.writer === 'windows' && typeof owner.writer_version === 'string';
+    } catch (error) {
+        if (!missingWriterMigration(error)) console.warn('[ig-memory] account writer will be rechecked per thread.');
+    }
     const candidates = [];
     const select = 'id,channel,profile_name,ig_username,lead_stage,goals,communication_style,running_notes,injuries_limits,personal_context,last_memory_extracted_at,last_inbound_at,linked_user_id,coach_id,custom_data';
     const cutoffFilter = cutoff ? `&last_inbound_at=gte.${encodeURIComponent(cutoff)}` : '';
@@ -98,7 +119,8 @@ async function loadCandidateThreads(cutoff = null) {
         const page = await supabaseQuery(
             `ig_threads?select=${select}&last_inbound_at=not.is.null${cutoffFilter}&order=last_inbound_at.desc,id.asc&limit=${THREAD_SCAN_PAGE_SIZE}&offset=${offset}`
         );
-        candidates.push(...page.filter(needsMemoryExtraction));
+        candidates.push(...page.filter(thread =>
+            needsMemoryExtraction(thread) && !(windowsOwnsScope && scopedInstagramThread(thread))));
         if (page.length < THREAD_SCAN_PAGE_SIZE) break;
     }
     return candidates.slice(0, MAX_THREADS_PER_RUN);
@@ -405,7 +427,7 @@ async function extractConversationBatches({
 // IG-side extractor sees the full cross-channel conversation. Returns a list
 // shaped like ig_messages (direction, text, created_at) so it can be merged
 // into a single timeline. Empty array on missing args or any failure.
-async function loadInAppDms(clientId, coachId, since = null) {
+async function loadInAppDms(clientId, coachId, since = null, strict = false) {
     if (!clientId || !coachId) return [];
     try {
         const sinceFilter = since ? `&created_at=gte.${encodeURIComponent(since)}` : '';
@@ -420,6 +442,7 @@ async function loadInAppDms(clientId, coachId, since = null) {
             source: 'app',
         }));
     } catch (e) {
+        if (strict) throw e;
         console.warn('[ig-memory] loadInAppDms failed:', e.message);
         return [];
     }
@@ -453,7 +476,47 @@ async function loadClientMemoryRow(coachId, clientId) {
     return empty;
 }
 
+async function hostedMemorySnapshot(thread) {
+    if (!scopedInstagramThread(thread)) return null;
+    try {
+        const snapshot = await supabaseQuery('rpc/ig_memory_job_snapshot', {
+            method: 'POST',
+            body: { p_thread: thread.id },
+        });
+        if (!snapshot || snapshot.thread?.id !== thread.id || typeof snapshot.writer_version !== 'string'
+            || typeof snapshot.thread_row_version !== 'string' || !['hosted', 'windows'].includes(snapshot.writer)) {
+            throw new Error('The Instagram memory writer could not be verified.');
+        }
+        return snapshot;
+    } catch (error) {
+        // Preserve the hosted route until the dormant database migration is installed.
+        if (missingWriterMigration(error)) return null;
+        throw error;
+    }
+}
+
+async function commitHostedMemory(ownership, memory, compaction) {
+    return supabaseQuery('rpc/apply_local_instagram_memory', {
+        method: 'POST',
+        body: { p_job: {
+            writer: 'hosted',
+            writer_version: ownership.writer_version,
+            thread_id: ownership.thread.id,
+            thread_row_version: ownership.thread_row_version,
+            client_memory_row_version: ownership.client_memory_row_version,
+            memory,
+            compaction,
+        } },
+    });
+}
+
 async function processThread(thread) {
+    const ownership = await hostedMemorySnapshot(thread);
+    if (ownership) {
+        if (ownership.writer !== 'hosted') return { skipped: 'windows_owns_account_memory' };
+        thread = ownership.thread;
+        if (!needsMemoryExtraction(thread)) return { skipped: 'already_extracted' };
+    }
     const isLinked = !!thread.linked_user_id;
     const speakerName = thread.profile_name && !/\{\{[^}]+\}\}/.test(thread.profile_name)
         ? thread.profile_name
@@ -465,7 +528,7 @@ async function processThread(thread) {
     const since = hasCurrentCompaction ? priorCompaction.last_compacted_at || null : null;
     const [igMessages, appMessages] = await Promise.all([
         loadIgDms(thread.id, since),
-        isLinked ? loadInAppDms(thread.linked_user_id, thread.coach_id, since) : Promise.resolve([]),
+        isLinked ? loadInAppDms(thread.linked_user_id, thread.coach_id, since, Boolean(ownership)) : Promise.resolve([]),
     ]);
     let combined = igMessages.concat(appMessages).sort((a, b) => {
         const timeCompare = String(a.created_at || '').localeCompare(String(b.created_at || ''));
@@ -488,6 +551,10 @@ async function processThread(thread) {
         // No messages to extract from. Still bump last_memory_extracted_at so
         // the cron filter doesn't keep re-checking this thread.
         try {
+            if (ownership) {
+                const response = await commitHostedMemory(ownership, null, null);
+                return { skipped: response?.status === 'committed' ? 'no_messages' : response?.status || 'writer_unverified' };
+            }
             await supabaseQuery(`ig_threads?id=eq.${thread.id}`, {
                 method: 'PATCH',
                 body: { last_memory_extracted_at: new Date().toISOString() },
@@ -501,7 +568,7 @@ async function processThread(thread) {
     // that's the single source of truth from this point on. For cold leads,
     // keep using the ig_threads memory columns.
     const existing = isLinked
-        ? await loadClientMemoryRow(thread.coach_id, thread.linked_user_id)
+        ? ownership?.client_memory || await loadClientMemoryRow(thread.coach_id, thread.linked_user_id)
         : thread;
 
     let compacted;
@@ -542,6 +609,12 @@ async function processThread(thread) {
         updated_at: new Date().toISOString(),
         source: isLinked ? 'full_ig_and_app_history' : 'full_ig_history',
     };
+    if (ownership) {
+        const response = await commitHostedMemory(ownership, next, compaction);
+        if (response?.status !== 'committed') return { skipped: response?.status || 'writer_unverified' };
+        return { changed, fields: compacted.fields, target: isLinked ? 'client_memory' : 'ig_threads',
+            relationshipMemory: compaction };
+    }
     let latestCustomData = customData;
     try {
         const latestRows = await supabaseQuery(
@@ -635,10 +708,15 @@ exports.handler = async (event) => {
     console.log(`[ig-memory] processing ${threads.length} threads`);
     let processed = 0, changed = 0, errors = 0;
     for (const thread of threads) {
-        const result = await processThread(thread);
         processed++;
-        if (result.error) errors++;
-        if (result.changed) changed++;
+        try {
+            const result = await processThread(thread);
+            if (result.error) errors++;
+            if (result.changed) changed++;
+        } catch (error) {
+            errors++;
+            console.error('[ig-memory] thread processing failed:', error.message);
+        }
     }
 
     return {
