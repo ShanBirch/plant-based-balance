@@ -15945,6 +15945,51 @@ async function openWorkoutBuilderSafe() {
 }
 window.openWorkoutBuilderSafe = openWorkoutBuilderSafe;
 
+async function loadMovementSavedWorkouts(todayCard, userId) {
+    try {
+        if (typeof dbHelpers === 'undefined' || !dbHelpers.workouts?.getCustomWorkouts) return;
+        const savedWorkouts = await dbHelpers.workouts.getCustomWorkouts(userId);
+        if (!todayCard.isConnected || window.currentUser?.id !== userId) return;
+
+        window.savedWorkoutsCache = savedWorkouts;
+        const pinnedWorkout = savedWorkouts.find(workout =>
+            workout.user_id === userId &&
+            workout.template_data?.show_on_movement === true &&
+            Array.isArray(workout.template_data.exercises) &&
+            workout.template_data.exercises.length > 0
+        );
+        if (!pinnedWorkout) return;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.id = 'movement-saved-workout-card';
+        card.innerHTML = `
+            <span class="movement-saved-workout-copy">
+                <strong class="movement-saved-workout-title"></strong>
+                <span class="movement-saved-workout-meta"></span>
+            </span>
+            <span class="movement-saved-workout-start">Start →</span>
+        `;
+        const exerciseCount = pinnedWorkout.template_data.exercises.length;
+        card.querySelector('.movement-saved-workout-title').textContent = pinnedWorkout.template_name || 'Saved Workout';
+        card.querySelector('.movement-saved-workout-meta').textContent =
+            exerciseCount + (exerciseCount === 1 ? ' exercise' : ' exercises');
+        card.addEventListener('click', () => {
+            if (window.currentUser?.id !== userId) return;
+            if (typeof startSavedWorkout === 'function') {
+                void startSavedWorkout(pinnedWorkout.id);
+            } else {
+                showToast('Workout is still loading. Try again in a moment.');
+            }
+        });
+
+        todayCard.style.gridColumn = '1 / -1';
+        todayCard.after(card);
+    } catch (error) {
+        console.error('Failed to load saved Movement workouts:', error);
+    }
+}
+
 async function renderMovementView() {
     const user = window.currentUser;
     if (!user) return;
@@ -16801,20 +16846,6 @@ async function renderMovementView() {
         }
     }
 
-    // Hero card removed - Today's Workout will be added to the grid instead
-    
-    // Preload saved workouts cache for the Your Workouts view without blocking
-    // the visible Movement cards.
-    try {
-        if (typeof dbHelpers !== 'undefined' && dbHelpers.workouts && typeof dbHelpers.workouts.getCustomWorkouts === 'function') {
-            dbHelpers.workouts.getCustomWorkouts(user.id)
-                .then(savedWorkouts => { window.savedWorkoutsCache = savedWorkouts; })
-                .catch(err => { console.error('Failed to preload saved workouts:', err); });
-        }
-    } catch(err) {
-        console.error('Failed to start saved workouts preload:', err);
-    }
-
     const gridContainer = document.getElementById('movement-grid-container');
     gridContainer.innerHTML = '';
 
@@ -16894,6 +16925,7 @@ async function renderMovementView() {
         <div style="position: absolute; top: 15px; right: 15px; color: white; opacity: 0.4; font-size: 3rem;">🏋️</div>
     `;
     gridContainer.appendChild(todayDiv);
+    void loadMovementSavedWorkouts(todayDiv, user.id);
 
     if (flexibleInlineWorkout) {
         window._pbbFlexibleInlineWorkout = flexibleInlineWorkout;

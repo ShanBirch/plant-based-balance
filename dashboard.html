@@ -7422,6 +7422,43 @@ if (window._pbbIsIOSSafari) {
 
 
 <script>if(window._crumb)window._crumb('body_s_movement');</script>
+<style>
+    #movement-saved-workout-card {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 0;
+        min-height: 76px;
+        padding: 14px 16px;
+        border: 1px solid color-mix(in srgb, var(--text-main) 22%, var(--surface));
+        border-radius: 20px;
+        background: var(--surface);
+        color: var(--text-main);
+        -webkit-text-fill-color: var(--text-main);
+        text-align: left;
+        font: inherit;
+        cursor: pointer;
+    }
+    #movement-saved-workout-card:focus-visible {
+        outline: 2px solid var(--text-main);
+        outline-offset: 3px;
+    }
+    #movement-saved-workout-card .movement-saved-workout-copy {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+    #movement-saved-workout-card .movement-saved-workout-title { font-size: 1.05rem; }
+    #movement-saved-workout-card .movement-saved-workout-meta { font-size: .85rem; }
+    #movement-saved-workout-card .movement-saved-workout-start {
+        flex: none;
+        font-size: .85rem;
+        font-weight: 700;
+    }
+</style>
 <!-- MOVEMENT VIEW (Shared Main Tab) -->
 <div id="movement-tab" class="app-view" style="display:none;">
     <div class="app-header">
@@ -12940,7 +12977,7 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261204-exercise-switch&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261212-movement-saved-workout&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -12982,7 +13019,7 @@ if (window._pbbIsIOSSafari) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261204-exercise-switch&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261212-movement-saved-workout&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13001,7 +13038,7 @@ if (window._pbbIsIOSSafari) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261204-exercise-switch"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261212-movement-saved-workout"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
