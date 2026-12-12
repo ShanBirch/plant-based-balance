@@ -2,6 +2,8 @@
 
 from contextlib import contextmanager
 import json
+from pathlib import Path
+import shutil
 import subprocess
 from uuid import uuid4
 
@@ -14,10 +16,17 @@ class LegacyCampaignBusy(RuntimeError):
 def legacy_campaign_claim(roles, role):
     owner = f"BalanceFara community {role}"
     identifier = uuid4().hex
+    configured = Path(__file__).resolve().parent / "runtime/facebook-pwsh-path.txt"
+    if configured.is_file():
+        shell = configured.read_text(encoding="utf-8-sig").strip()
+    else:
+        shell = shutil.which("pwsh.exe")
+    if not shell or not Path(shell).is_file():
+        raise RuntimeError("The installed PowerShell 7 path for the campaign guard is unavailable.")
 
     def command(action):
         return subprocess.run(
-            ["pwsh.exe", "-NoProfile", "-File", str(roles / "facebook-ownership-guard.ps1"),
+            [shell, "-NoProfile", "-File", str(roles / "facebook-ownership-guard.ps1"),
              "-Action", action, "-Owner", owner, "-ClaimId", identifier, "-LeaseMinutes", "9"],
             timeout=12, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=False,
         )
