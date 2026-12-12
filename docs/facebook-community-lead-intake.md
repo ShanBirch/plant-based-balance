@@ -58,6 +58,9 @@ each role independently. It reads back the Joined or Cancel request
 button and writes the resulting membership to the original inventory. A
 question requiring a more specific fact stays in review. An uncertain
 request is checked once and kept on a no-retry record if unresolved.
+Each discovery run also checks at most one due pending membership, oldest
+check first. It only reads the native state. A verified Joined result
+updates the same inventory the publisher reads and links back to the request.
 Membership and commercial posting have separate eligibility checks.
 
 The local publisher runs every five minutes during the original Brisbane

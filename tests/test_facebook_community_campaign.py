@@ -11,7 +11,8 @@ from unittest.mock import AsyncMock, Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from facebook_community_join import discovery_rotation, membership_region, scoped_membership_controls, truthful_answer, update_membership
+from facebook_community_join import (discovery_rotation, membership_region, pending_approval_queue,
+                                     recheck_approval, scoped_membership_controls, truthful_answer, update_membership)
 from facebook_community_support import ROTATION, next_group, support_group_held, supported_source
 from facebook_group_publisher import LOCAL_OWNER_RULE, group_offer_route
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
@@ -127,6 +128,59 @@ class MembershipHeaderTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await result["Joined"].count(), 1)
         self.assertEqual(await result["Join group"].count(), 0)
         related_groups.get_by_role.assert_not_called()
+
+    async def test_pending_request_promotes_same_csv_only_after_native_joined_readback(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            ledger = root / "facebook-group-memberships.csv"
+            ledger.write_text("Group,Region,Facebook URL,Membership status,Batch,Posting notes,Last checked (Brisbane date)\n",
+                              encoding="utf-8")
+            with closing(sqlite3.connect(root / "community-role-claims.sqlite3")) as db, db:
+                db.execute("CREATE TABLE claims(scope TEXT PRIMARY KEY, role TEXT, token TEXT, deadline REAL)")
+                db.executemany("INSERT INTO claims VALUES(?,?,?,?)", [
+                    ("discovery", "discovery", "test-owner", time.time() + 120),
+                    ("group:55777", "discovery", "test-owner", time.time() + 120),
+                ])
+
+            def shared_inventory():
+                with ledger.open(encoding="utf-8-sig", newline="") as stream:
+                    return list(csv.DictReader(stream))
+
+            def publisher_inventory():
+                rows = [{"group_id": row["Facebook URL"].rstrip("/").rsplit("/", 1)[1]}
+                        for row in shared_inventory() if row["Membership status"] == "Joined"]
+                return publisher_candidate_order({"all_inventory_review_groups": rows}, {})
+
+            identity = {"title": "Gold Coast Test Community", "region": "Gold Coast"}
+            self.assertTrue(update_membership(root, "55777", "test-owner", identity, "request_pending", "request"))
+            self.assertEqual(publisher_inventory(), [])
+            now = datetime.now(timezone.utc)
+            request = {"group_id": "55777", "action_kind": "group_membership", "status": "request_pending",
+                       "action_id": "request", "reconciles_action_id": "original",
+                       "verified_at": (now - timedelta(hours=3)).isoformat()}
+            backlog = pending_approval_queue([request], shared_inventory(), now)
+            self.assertEqual(len(backlog), 1)
+            self.assertEqual(pending_approval_queue([{**request, "verified_at": now.isoformat()}],
+                                                    shared_inventory(), now), [])
+            guard = Mock()
+            guard.command.return_value = {"owned": True}
+            guard.append.return_value = {"saved": True}
+            controls = {"Joined": Mock(count=AsyncMock(return_value=0)),
+                        "Cancel request": Mock(count=AsyncMock(return_value=1))}
+            with patch("facebook_community_join.native_join_controls", AsyncMock(return_value=controls)):
+                result = await recheck_approval(None, guard, "test-owner", root, backlog[0], [request])
+            self.assertEqual(result["status"], "native_request_still_pending")
+            self.assertEqual(publisher_inventory(), [])
+            controls["Joined"].count.return_value = 1
+            controls["Cancel request"].count.return_value = 0
+            with patch("facebook_community_join.native_join_controls", AsyncMock(return_value=controls)):
+                result = await recheck_approval(None, guard, "test-owner", root, backlog[0], [request])
+            self.assertEqual(result["status"], "pending_approval_promoted_to_joined")
+            self.assertEqual(publisher_inventory(), [{"group_id": "55777"}])
+            self.assertEqual(pending_approval_queue([request], shared_inventory(), now), [])
+            self.assertEqual(guard.append.call_args.args[-1]["request_receipt_id"], "request")
 
 
 class PublisherCoverageTest(unittest.TestCase):

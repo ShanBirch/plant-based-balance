@@ -41,6 +41,8 @@ WHY = re.compile(r"^(?:why (?:do|would) you (?:want|like) to join(?: (?:this|our
                  r"why are you (?:joining|interested in joining)(?: (?:this|our|the) group)?)\s*\??$", re.I)
 RULES = re.compile(r"^(?:I agree to (?:the )?group rules|Do you agree to (?:the )?group rules)\s*[?.]?$", re.I)
 BASED = re.compile(r"^(?:where are you based|what city are you based in|what city do you live in)\s*\??$", re.I)
+PENDING_STATUS = re.compile(r"^(?:membership request pending|pending request)\b", re.I)
+APPROVAL_RECHECK = timedelta(minutes=30)
 
 
 def membership_region(title, rules):
@@ -104,9 +106,12 @@ def update_membership(roles, group, token, candidate, outcome, receipt):
         }
         lookup = next((row for row in rows if urlsplit(row["Facebook URL"]).path.rstrip("/") == f"/groups/{group}"), None)
         if lookup is not None:
-            if not (lookup["Membership status"] == "Membership request pending" and outcome == "joined"):
+            if not (PENDING_STATUS.match(lookup["Membership status"]) and outcome == "joined"):
                 return False
-            lookup.update(entry)
+            lookup["Membership status"] = "Joined"
+            lookup["Last checked (Brisbane date)"] = entry["Last checked (Brisbane date)"]
+            prior = lookup.get("Posting notes", "").strip()
+            lookup["Posting notes"] = " ".join(filter(None, (prior, entry["Posting notes"])))
         else:
             rows.append(entry)
         staged = ledger.with_suffix(".discovery-staged")
@@ -287,6 +292,84 @@ async def reconcile_membership(page, guard, token, roles, intent):
             "current_membership_fit_verified": current_fit is not None}
 
 
+def pending_approval_queue(actions, inventory, now):
+    last_checked, receipts, approved = {}, {}, set()
+    for action in actions:
+        group = action.get("group_id")
+        if action.get("action_kind") == "group_membership" and action.get("status") == "joined":
+            approved.add(group)
+        if action.get("action_kind") == "membership_approval_recheck" or (
+                action.get("action_kind") == "group_membership" and action.get("status") == "request_pending"):
+            try:
+                when = datetime.fromisoformat(action["verified_at"])
+                if when.utcoffset() is not None and (group not in last_checked or when > last_checked[group]):
+                    last_checked[group] = when
+            except (KeyError, ValueError, TypeError):
+                pass
+        if action.get("action_kind") == "group_membership" and action.get("status") == "request_pending":
+            receipts[group] = action
+    pending = []
+    for row in inventory:
+        uri = urlsplit(row["Facebook URL"])
+        match = re.fullmatch(r"/groups/(\d{5,30})/?", uri.path)
+        if not PENDING_STATUS.match(row["Membership status"]) or uri.scheme != "https" or uri.netloc not in {
+            "facebook.com", "www.facebook.com",
+        } or not match:
+            continue
+        group = match[1]
+        checked = last_checked.get(group)
+        if checked and now - checked < APPROVAL_RECHECK and group not in approved:
+            continue
+        pending.append({"group_id": group, "title": row["Group"], "region": row["Region"],
+                        "request_receipt": receipts.get(group), "last_approval_check": checked})
+    # One group per run. The oldest exact check is always selected first.
+    ordered = sorted(pending, key=lambda row: (
+        row["last_approval_check"] or datetime.min.replace(tzinfo=timezone.utc), row["group_id"]))
+    unique = {}
+    for row in ordered:
+        unique.setdefault(row["group_id"], row)
+    return list(unique.values())
+
+
+async def recheck_approval(page, guard, token, roles, candidate, actions):
+    from playwright.async_api import Error as BrowserError
+
+    group = candidate["group_id"]
+    if not (await asyncio.to_thread(guard.command, "claim", token, group)).get("owned"):
+        return {"status": "pending_approval_group_claim_busy", "group_id": group}
+    try:
+        async with asyncio.timeout(24):
+            controls = await native_join_controls(page, {**candidate, "native_group_key": group})
+    except (BrowserError, TimeoutError):
+        controls = None
+    if controls and await controls["Joined"].count() == 1:
+        request = candidate["request_receipt"]
+        receipt_id = f"discovery-local-{group}-membership-joined"
+        receipt = next((row for row in actions if row.get("action_id") == receipt_id), None)
+        if receipt is None:
+            receipt = {"group_id": group, "title": candidate["title"], "region": candidate["region"],
+                       "action_id": receipt_id, "action_kind": "group_membership", "status": "joined",
+                       "reconciles_action_id": request.get("reconciles_action_id") if request else None,
+                       "request_receipt_id": request.get("action_id") if request else None,
+                       "prior_inventory_status": "request_pending",
+                       "current_membership_fit_verified": True,
+                       "native_evidence": "Joined on exact group header during read-only approval recheck",
+                       "verified_at": datetime.now(timezone.utc).isoformat()}
+            if not (await asyncio.to_thread(guard.append, token, "in_progress_actions", receipt)).get("saved"):
+                return {"status": "pending_approval_receipt_requires_recheck", "group_id": group}
+        updated = await asyncio.to_thread(update_membership, roles, group, token, candidate, "joined", receipt_id)
+        status = "pending_approval_promoted_to_joined" if updated else "native_joined_inventory_unchanged"
+        return {"status": status, "group_id": group, "action_id": receipt_id}
+    status = ("native_request_still_pending" if controls and await controls["Cancel request"].count() == 1
+              else "native_approval_not_verified")
+    when = datetime.now(timezone.utc)
+    event = {"group_id": group, "action_id": f"discovery-local-{group}-approval-recheck-{when.isoformat()}",
+             "action_kind": "membership_approval_recheck", "status": status, "verified_at": when.isoformat()}
+    if not (await asyncio.to_thread(guard.append, token, "in_progress_actions", event)).get("saved"):
+        return {"status": "pending_approval_receipt_requires_recheck", "group_id": group}
+    return {"status": status, "group_id": group}
+
+
 async def apply_discovery(candidate_report):
     from facebook_native_publisher import FacebookCommunityGuard
     from local_inference_lock import InferenceBusy, inference_lock
@@ -307,7 +390,9 @@ async def apply_discovery(candidate_report):
     settled = {row.get("reconciles_action_id") for row in actions}
     pending = [row for row in actions if str(row.get("action_id", "")).startswith("discovery-local-")
                and row.get("status") == "intent" and row["action_id"] not in settled]
-    if not candidates and not pending:
+    with (ROLES / "facebook-group-memberships.csv").open(encoding="utf-8-sig", newline="") as stream:
+        approvals = pending_approval_queue(actions, list(csv.DictReader(stream)), datetime.now(timezone.utc))
+    if not candidates and not pending and not approvals:
         return {"status": "no_exact_join_eligible_candidate", "actions": []}
     guard = FacebookCommunityGuard(role="discovery")
     owner_claim = await asyncio.to_thread(guard.command, "begin")
@@ -335,6 +420,13 @@ async def apply_discovery(candidate_report):
                                     "status": "membership_retry_held", "reconciles_action_id": intent["action_id"],
                                     "verified_at": datetime.now(timezone.utc).isoformat(),
                                 })
+                    for approval in approvals[:1]:
+                        try:
+                            async with asyncio.timeout(27):
+                                outcomes.append(await recheck_approval(page, guard, token, ROLES, approval, actions))
+                        except (BrowserError, OSError, RuntimeError, ValueError, TimeoutError) as error:
+                            outcomes.append({"status": "native_approval_requires_recheck", "group_id": approval["group_id"],
+                                             "failure_type": type(error).__name__})
                     cursor = await asyncio.to_thread(existing_tool, "community-role-context.py", "discovery")
                     last = None
                     for candidate in discovery_rotation(candidates, cursor.get("cursor"))[:3]:
