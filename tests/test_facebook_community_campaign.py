@@ -246,6 +246,19 @@ class PublisherCoverageTest(unittest.TestCase):
                                            "native group evidence", now)
         self.assertEqual(checkpoint["retry_at"], future.isoformat())
 
+    def test_publisher_refreshes_legacy_rotation_check_without_releasing_hold(self):
+        prior = {"group_id": "123456", "step": "Review pending", "evidence_ref": "prior-native-proof",
+                 "next_step": "Verify exact moderation status", "reason": "Participation review open.",
+                 "retry_at": "2026-12-14T10:00:00+10:00"}
+        finding = {"group_id": "123456", "native_rule_coverage": "native_guidance_incomplete_or_restricted"}
+        checked = checkpoint_for_review(finding, "first-review", prior=prior)
+        checked = checkpoint_for_review(finding, "latest-review", prior=checked)
+        self.assertEqual({key: checked[key] for key in prior if key != "reason"},
+                         {key: prior[key] for key in prior if key != "reason"})
+        self.assertIn(prior["reason"], checked["reason"])
+        self.assertIn("latest-review", checked["reason"])
+        self.assertNotIn("first-review", checked["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

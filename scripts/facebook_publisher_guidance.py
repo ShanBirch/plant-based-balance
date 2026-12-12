@@ -99,7 +99,7 @@ def calendar_next_window(rows, now):
     return min(future, default=None)
 
 
-def checkpoint_for_review(finding, evidence_ref, now=None):
+def checkpoint_for_review(finding, evidence_ref, now=None, prior=None):
     now = now or datetime.now(timezone.utc)
     status = (finding.get("native_rule_coverage") or finding.get("rules_status")
               or finding.get("native_group_status") or "native_recheck_required")
@@ -111,6 +111,11 @@ def checkpoint_for_review(finding, evidence_ref, now=None):
     known = finding.get("last_verified_post_at")
     if known:
         reason += " Last verified publication evidence is dated " + known + "."
+    if prior and prior.get("step") != "publisher_native_review":
+        # Refresh rotation age without changing the prior step, evidence or hold.
+        marker = "\nLatest scheduled publisher review: "
+        return {**prior, "reason": prior["reason"].split(marker, 1)[0] + marker + reason
+                + " Evidence: " + str(evidence_ref)}
     return {"group_id": finding["group_id"], "step": "publisher_native_review", "next_step": "native_recheck",
             "evidence_ref": str(evidence_ref), "reason": reason,
             # No invented rule window: an elapsed timestamp leaves the group in the due rotation.
@@ -142,14 +147,13 @@ async def save_native_publisher_checkpoints(report, runs):
                     continue
                 current = await asyncio.to_thread(existing_tool, "community-role-context.py", "publisher", group)
                 old = current.get("checkpoint") or {}
-                if (current.get("followup_hold") or current.get("preflight_holds")
-                        or (old and old.get("step") != "publisher_native_review")):
+                if current.get("followup_hold") or current.get("preflight_holds"):
                     continue
                 evidence = evidence_dir / f"{group}.json"
                 stage = evidence.with_suffix(".tmp")
                 stage.write_text(json.dumps(finding, ensure_ascii=False, indent=2), encoding="utf-8")
                 stage.replace(evidence)
-                checkpoint = checkpoint_for_review(finding, evidence)
+                checkpoint = checkpoint_for_review(finding, evidence, prior=old)
                 file = Path(temporary) / f"{group}.json"
                 file.write_text(json.dumps(checkpoint), encoding="utf-8")
                 saved += int((await asyncio.to_thread(guard.command, "checkpoint", token, str(file))).get("saved") is True)
