@@ -81,7 +81,8 @@ def profile_key(link):
     if re.fullmatch(r"/[a-z0-9.]+", path, re.I) and path.casefold() not in {
         "/groups", "/messages", "/notifications", "/shazbirch", "/me",
     }:
-        return "handle:" + path[1:].casefold()
+        profile = path[1:].casefold()
+        return ("id:" if ID.fullmatch(profile) else "handle:") + profile
     return None
 
 
@@ -96,6 +97,10 @@ def open_queue(path):
         );
         CREATE TABLE IF NOT EXISTS verified_thread (
             route TEXT PRIMARY KEY, person TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS lead_worker (
+            source TEXT PRIMARY KEY, status TEXT NOT NULL, updated_at TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0
         );
     """)
     return db
@@ -134,7 +139,8 @@ def queue_comment(path, row, author, *, receipts=None):
         return False
     return save_source(path, f"comment:{inbound}", "comment", identity,
                        {"profile": author, "permalink": row["source_link_to_reverify"],
-                        "comment_id": inbound, "post_id": row["post_id"]})
+                        "comment_id": inbound, "post_id": row["post_id"],
+                        "group_id": row.get("group_id"), "parent_comment_id": row.get("parent_comment_id")})
 
 
 def queue_messenger(path, row, folder):
@@ -142,8 +148,12 @@ def queue_messenger(path, row, folder):
     digest = row["native_preview_sha256"]
     if not ID.fullmatch(route) or not re.fullmatch(r"[a-f0-9]{64}", digest):
         return False
+    uri = urlsplit(row.get("native_thread_url", ""))
+    match = MESSENGER_THREAD.fullmatch(uri.path)
+    thread = FACEBOOK + uri.path.rstrip("/") if (uri.scheme == "https" and uri.netloc in HOSTS
+                                                   and match and match[1] == route) else None
     return save_source(path, f"preview:{route}:{digest}", "messenger", route,
-                       {"route_id": route, "folder": folder, "preview_sha256": digest})
+                       {"route_id": route, "folder": folder, "preview_sha256": digest, "thread": thread})
 
 
 def bind_verified_thread(path, thread, author):
@@ -157,6 +167,10 @@ def bind_verified_thread(path, thread, author):
     with closing(open_queue(path)) as db, db:
         db.execute("INSERT OR IGNORE INTO verified_thread VALUES (?, ?)", (route, person))
         previous = db.execute("SELECT person FROM verified_thread WHERE route = ?", (route,)).fetchone()[0]
+        if person.startswith("id:") and previous == "handle:" + person[3:]:
+            db.execute("UPDATE verified_thread SET person = ? WHERE route = ?", (person, route))
+            db.execute("UPDATE intake SET identity = ? WHERE kind = 'comment' AND identity = ?", (person, previous))
+            previous = person
         if previous != person:
             raise ValueError("Conflicting verified Messenger identity.")
 
@@ -165,15 +179,15 @@ def pending_leads(path):
     """Prefer the active Messenger thread; keep every contributing source for reconciliation."""
     with closing(open_queue(path)) as db:
         rows = db.execute("""
-            SELECT i.source, i.kind, i.identity, v.person, i.evidence
+            SELECT i.source, i.kind, i.identity, v.person, i.observed_at, i.evidence
             FROM intake i LEFT JOIN verified_thread v ON i.kind = 'messenger' AND i.identity = v.route
             WHERE i.disposition IS NULL ORDER BY i.kind DESC, i.observed_at, i.source
         """).fetchall()
     leads = {}
-    for source, kind, identity, person, evidence in rows:
+    for source, kind, identity, person, observed_at, evidence in rows:
         key = person or (identity if kind == "comment" else f"thread:{identity}")
         lead = leads.setdefault(key, {"lead_key": key, "sources": [], "action_authorized": False})
-        lead["sources"].append({"source": source, "kind": kind, **json.loads(evidence)})
+        lead["sources"].append({"source": source, "kind": kind, "observed_at": observed_at, **json.loads(evidence)})
     return list(leads.values())
 
 
@@ -183,6 +197,22 @@ def settle_source(path, source, disposition):
     with closing(open_queue(path)) as db, db:
         return db.execute("UPDATE intake SET disposition = ? WHERE source = ? AND disposition IS NULL",
                           (disposition, source)).rowcount == 1
+
+
+def record_worker(path, source, status):
+    with closing(open_queue(path)) as db, db:
+        db.execute("""
+            INSERT INTO lead_worker VALUES (?, ?, ?, 1)
+            ON CONFLICT(source) DO UPDATE SET status=excluded.status, updated_at=excluded.updated_at,
+                attempts=lead_worker.attempts+1
+        """, (source, status, datetime.now(timezone.utc).isoformat()))
+
+
+def worker_statuses(path):
+    with closing(open_queue(path)) as db:
+        return {source: (status, datetime.fromisoformat(updated), attempts)
+                for source, status, updated, attempts in db.execute(
+                    "SELECT source, status, updated_at, attempts FROM lead_worker")}
 
 
 if __name__ == "__main__":

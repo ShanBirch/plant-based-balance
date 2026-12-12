@@ -1,7 +1,9 @@
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -72,6 +74,19 @@ class FacebookLeadIntakeTests(unittest.TestCase):
             self.assertFalse(queue_comment(root / "queue.sqlite3", comment, author, receipts=root))
             self.assertTrue(queue_comment(root / "queue.sqlite3", comment,
                                           "https://www.facebook.com/profile.php?id=456", receipts=root))
+
+    def test_migrates_existing_numeric_profile_alias_without_losing_queued_source(self):
+        with tempfile.TemporaryDirectory() as temp:
+            queue = Path(temp) / "queue.sqlite3"
+            thread = "https://www.facebook.com/messages/e2ee/t/456"
+            bind_verified_thread(queue, thread, "https://www.facebook.com/profile.php?id=123")
+            row = personal_post_comment("https://www.facebook.com/shazbirch/posts/101?comment_id=22")
+            queue_comment(queue, row, "https://www.facebook.com/123")
+            with closing(sqlite3.connect(queue)) as db, db:
+                db.execute("UPDATE verified_thread SET person = 'handle:123'")
+                db.execute("UPDATE intake SET identity = 'handle:123'")
+            bind_verified_thread(queue, thread, "https://www.facebook.com/123")
+            self.assertEqual(pending_leads(queue)[0]["lead_key"], "id:123")
 
 
 if __name__ == "__main__":
