@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,21 +13,40 @@ class LegacyCampaignBusy(RuntimeError):
     pass
 
 
+def campaign_powershell():
+    configured = Path(__file__).resolve().parent / "runtime/facebook-pwsh-path.txt"
+    pinned = configured.read_text(encoding="utf-8-sig").strip() if configured.is_file() else None
+    for path in (pinned, shutil.which("pwsh.exe")):
+        if path and Path(path).is_file():
+            return path
+
+    # Windows Task Scheduler may have no pwsh on PATH, and Codex upgrades replace the pinned package.
+    windows = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+    built_in = windows / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    if built_in.is_file():
+        result = subprocess.run(
+            [str(built_in), "-NoProfile", "-NonInteractive", "-Command",
+             "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
+             "Get-AppxPackage -Name 'OpenAI.CodexPrimaryRuntime.*' | Sort-Object Version -Descending | "
+             "Select-Object -First 1 | ForEach-Object { "
+             "Join-Path $_.InstallLocation 'dependencies/native/powershell/pwsh.exe' }"],
+            timeout=8, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=False,
+        )
+        candidate = result.stdout.decode("utf-8-sig").strip()
+        if result.returncode == 0 and candidate and Path(candidate).is_file():
+            return candidate
+    raise RuntimeError("PowerShell 7 for the Facebook campaign guard is unavailable.")
+
+
 @contextmanager
 def legacy_campaign_claim(roles, role):
     owner = f"BalanceFara community {role}"
     identifier = uuid4().hex
-    configured = Path(__file__).resolve().parent / "runtime/facebook-pwsh-path.txt"
-    if configured.is_file():
-        shell = configured.read_text(encoding="utf-8-sig").strip()
-    else:
-        shell = shutil.which("pwsh.exe")
-    if not shell or not Path(shell).is_file():
-        raise RuntimeError("The installed PowerShell 7 path for the campaign guard is unavailable.")
+    shell = campaign_powershell()
 
     def command(action):
         return subprocess.run(
-            [shell, "-NoProfile", "-File", str(roles / "facebook-ownership-guard.ps1"),
+            [shell, "-NoProfile", "-NonInteractive", "-File", str(roles / "facebook-ownership-guard.ps1"),
              "-Action", action, "-Owner", owner, "-ClaimId", identifier, "-LeaseMinutes", "9"],
             timeout=12, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW, check=False,
         )

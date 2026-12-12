@@ -114,6 +114,12 @@ Full message coverage requires its own verified readback. If discovery
 cannot acquire the profile, its membership report records that outcome
 and the profile owner's advisory identity.
 
+The shared ownership helper can resolve PowerShell 7 from the current Codex
+Windows package when its cached path is stale and Task Scheduler has no
+`pwsh.exe` on PATH. The installed campaign guard reads lease timestamps
+as strings on PowerShell versions with automatic JSON date conversion
+so the original UTC offset reaches the expiry check.
+
 For queue health, run the installed facebook_lead_intake.py against
 BalanceFara/runs/facebook-lead-intake.sqlite3 with --count. A successful
 Windows task result records a completed check. Live delivery requires the
