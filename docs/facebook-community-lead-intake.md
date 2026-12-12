@@ -63,6 +63,11 @@ Membership and commercial posting have separate eligibility checks.
 The local publisher runs every five minutes during the original Brisbane
 posting window. It checks the joined rotation, current commercial rules,
 verified group history, pacing and moderation under the existing group claim.
+It reads the full joined-group inventory, favours the least recently checked
+eligible groups, and saves each native review in the existing publisher
+checkpoints. A group can qualify when the native About, rules and Featured
+checks complete and reveal no commercial rule. An incomplete surface or a
+followed Facebook Page without a group discussion composer cannot qualify.
 The approved Christmas offer runs through 24 December. It uses approved
 rabbit-free media and one CHRISTMAS Messenger invitation where the rules
 permit. An unmatched native publication or a group condition the runner

@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 from facebook_campaign_ownership import LegacyCampaignBusy, legacy_campaign_claim
+from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window, guidance_hash,
+                                         read_publisher_guidance, verified_silent_guidance)
 BRISBANE = timezone(timedelta(hours=10), "Australia/Brisbane")
 POST_CONDITIONS = re.compile(
     r"\b(?:megathread|promotional thread|thread only|approval first|preapproval|approval before|"
@@ -26,10 +28,12 @@ EXPLICIT_INTERVAL = re.compile(r"\b(?:once|one post) (?:every|in every) (\d{1,2}
 CADENCE_WORDS = re.compile(r"\b(?:once (?:per|a)|one post per|every \d+|per week|per day|per month)\b", re.I)
 
 
-def group_offer_route(title, rules, quote, now=None):
+def group_offer_route(title, rules, quote, now=None, *, silent_guidance=None):
     """Only evaluate exact affirmative rules with conditions the local publisher understands."""
     specific_local = quote == LOCAL_OWNER_RULE
     guidance = " ".join(rules)
+    if not quote and verified_silent_guidance(silent_guidance):
+        return {"messenger_cta": not CTA_RESTRICTION.search(guidance), "period": timedelta(0)}
     if (not quote or not BUSINESS_PERMISSION.search(quote) or not any(quote in line for line in rules)
             or POST_CONDITIONS.search(guidance)):
         return None
@@ -81,6 +85,7 @@ class GroupPublisherBrowser:
         now = datetime.now(timezone.utc)
         current = await asyncio.to_thread(group_context, "publisher", group)
         if (not current.get("recorded_group_title") or not current.get("existing_membership_review")
+                or calendar_next_window(current.get("_publisher_calendar", []), now) is not None
                 or any(current.get(key) for key in ("existing_review_hold_present", "existing_pending_group_action",
                                                      "existing_moderation_pending"))):
             return {}
@@ -88,13 +93,28 @@ class GroupPublisherBrowser:
         native = await inspect_group(self.review_page,
                                      {"url": f"https://www.facebook.com/groups/{group}/", "title": group_title})
         lines = native.get("rule_lines") or []
+        silent = proposal.get("guidance_mode") == "verified_silent"
+        if silent:
+            if calendar_has_explicit_constraints(current.get("_publisher_calendar", [])):
+                return {}
+            observed = await read_publisher_guidance(self.review_page, group, group_title, native)
+            if not verified_silent_guidance(observed) or guidance_hash(observed) != proposal.get("guidance_sha256"):
+                return {}
+            lines = observed["formal_lines"] + observed["about_lines"] + observed["featured_lines"]
+        else:
+            observed = None
         digest = sha256(json.dumps(lines, ensure_ascii=False).encode("utf-8")).hexdigest()
-        route = group_offer_route(group_title, lines, proposal["rule_quote"])
+        route = group_offer_route(group_title, lines, proposal["rule_quote"], silent_guidance=observed)
         if (native.get("native_group_key") != group or native.get("membership_control") != "Joined"
-                or native.get("rules_status") != "rules_text_for_review" or digest != proposal["rules_sha256"]
+                or (not silent and native.get("rules_status") != "rules_text_for_review")
+                or digest != proposal["rules_sha256"]
                 or route is None or (("Message me “CHRISTMAS”" in proposal["caption"]) != route["messenger_cta"])):
             return {}
         if active_publisher_offer(now) != proposal["campaign_file_sha256"]:
+            return {}
+        normalize = lambda caption: " ".join(caption.casefold().split())
+        if any(normalize(caption) == normalize(proposal["caption"])
+               for caption in current.get("_publisher_previous_captions", [])):
             return {}
         history = await inspect_publisher_history(self.review_page, group, group_title,
             verified_posts=current["_verified_publisher_posts"], receipt_dates=current["_publisher_receipt_dates"])
@@ -216,7 +236,8 @@ async def send_current_group_proposal():
     proposal = json.loads(path.read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc)
     age = now - datetime.fromisoformat(proposal["reviewed_at"])
-    if (not timedelta(0) <= age <= timedelta(minutes=8) or not proposal.get("rule_quote")
+    if (not timedelta(0) <= age <= timedelta(minutes=8)
+            or (not proposal.get("rule_quote") and not verified_silent_guidance(proposal.get("guidance_evidence")))
             or MARKER not in proposal.get("caption", "")):
         return {"status": "no_current_exact_reviewed_group_proposal", "submissions": 0}
     if proposal.get("rule_quote") == LOCAL_OWNER_RULE:

@@ -1,0 +1,257 @@
+"""Evidence required for a Facebook group whose rules are silent on promotion."""
+
+from hashlib import sha256
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
+
+POLICY_CUES = re.compile(
+    r"\b(?:advertis\w*|promot\w*|commercial|business posts?|business registr\w*|ABN|ACNC|QBCC|"
+    r"local businesses|local owners|local providers|residents?|locally based|only local|"
+    r"keep (?:it|posts|content) local|must (?:be based|live|reside|register)|"
+    r"for sale|solicit\w*|self[- ]?promotion|selling|sell|marketplace|paid|sponsored|"
+    r"megathread|approval|permission|moderation queue|members only|once per|per day|per week|"
+    r"link(?:s)? only|register with (?:an? )?admin)\b", re.I,
+)
+FEATURED_COMPLETE = {"native_featured_not_offered", "native_featured_empty", "native_featured_cards_complete"}
+FORMAL_COMPLETE = {"rules_text_for_review", "rules_section_not_rendered"}
+
+
+def verified_silent_guidance(evidence):
+    if not isinstance(evidence, dict) or evidence.get("formal_status") not in FORMAL_COMPLETE:
+        return False
+    if (evidence.get("about_status") != "native_about_description_text_verified"
+            or evidence.get("featured_status") not in FEATURED_COMPLETE):
+        return False
+    collections = [evidence.get(name) for name in ("formal_lines", "about_lines", "featured_lines")]
+    if any(not isinstance(part, list) or any(not isinstance(line, str) for line in part) for part in collections):
+        return False
+    formal, about, featured = collections
+    if not about or bool(formal) != (evidence["formal_status"] == "rules_text_for_review"):
+        return False
+    if bool(featured) != (evidence["featured_status"] == "native_featured_cards_complete"):
+        return False
+    return not POLICY_CUES.search(" ".join(formal + about + featured))
+
+
+def guidance_hash(evidence):
+    return sha256(json.dumps(evidence, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def exact_group_route(url, group, sections):
+    address = urlsplit(url)
+    root = f"/groups/{group}"
+    return ((address.scheme, address.netloc) == ("https", "www.facebook.com")
+            and address.path.rstrip("/") in {root + section for section in sections})
+
+
+def publisher_candidate_order(rotation, checkpoints):
+    """Use the full original joined rotation, oldest eligible check first."""
+    buckets = ("all_prior_week_groups", "all_first_post_groups", "all_inventory_review_groups")
+    candidates = {}
+    for key in buckets:
+        for row in rotation.get(key, ()):
+            group = str(row.get("group_id", ""))
+            if (not re.fullmatch(r"[0-9]{5,30}", group) or row.get("hold")
+                    or (key == "all_prior_week_groups" and row.get("status") != "needs_native_preflight")):
+                continue
+            candidates.setdefault(group, row)
+    # Python's stable sort preserves the legacy local/repeat/inventory order for ties.
+    return sorted(candidates.values(), key=lambda row: checkpoints.get(str(row["group_id"]), {}).get("saved_at", ""))
+
+
+def resume_publisher_scan(candidates, deferred_after):
+    """Advance past bounded metadata-only sweeps without changing eligibility ordering."""
+    offset = next((index + 1 for index, row in enumerate(candidates)
+                   if str(row["group_id"]) == deferred_after), 0)
+    return candidates[offset:] + candidates[:offset]
+
+
+def calendar_has_explicit_constraints(rows):
+    for row in rows:
+        days = str(row.get("Posting days") or "").strip()
+        frequency = str(row.get("Frequency") or "").strip()
+        conditions = str(row.get("Required conditions / rule summary") or "")
+        if (re.search(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekday|weekend)\b", days, re.I)
+                or re.search(r"\b(?:weekly|daily|monthly|once|every)\b", frequency, re.I)
+                or re.search(r"\b(?:must (?:include|use|be located|be based|register|live|reside|obtain)|"
+                             r"residents? only|registration|ABN|ACNC|pre.approv\w*|remove old|"
+                             r"Australian mobile|website required|not (?:allowed|permit\w*)|"
+                             r"no (?:commercial posts?|self.promotion|promotions?|advertising) allowed)\b",
+                             conditions, re.I)):
+            return True
+    return False
+
+
+def calendar_next_window(rows, now):
+    future = []
+    for row in rows:
+        value = str(row.get("Next eligible Brisbane date/window") or "").strip()
+        clock = re.fullmatch(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)\s*[–-]\s*\d\d:\d\d", value)
+        try:
+            start = (datetime.fromisoformat("T".join(clock.groups())).replace(
+                tzinfo=timezone(timedelta(hours=10))) if clock else datetime.fromisoformat(value))
+        except ValueError:
+            continue
+        if start.utcoffset() is not None and start > now:
+            future.append(start)
+    return min(future, default=None)
+
+
+def checkpoint_for_review(finding, evidence_ref, now=None):
+    now = now or datetime.now(timezone.utc)
+    status = (finding.get("native_rule_coverage") or finding.get("rules_status")
+              or finding.get("native_group_status") or "native_recheck_required")
+    history = finding.get("native_moderation_readback") or {}
+    if history.get("native_published_without_matching_ledger_receipt"):
+        reason = "Native publication history contains an unmatched post. Reconcile the exact history."
+    else:
+        reason = "Native publisher review: " + status
+    known = finding.get("last_verified_post_at")
+    if known:
+        reason += " Last verified publication evidence is dated " + known + "."
+    return {"group_id": finding["group_id"], "step": "publisher_native_review", "next_step": "native_recheck",
+            "evidence_ref": str(evidence_ref), "reason": reason,
+            # No invented rule window: an elapsed timestamp leaves the group in the due rotation.
+            "retry_at": finding.get("next_eligible_at") or now.isoformat()}
+
+
+async def save_native_publisher_checkpoints(report, runs):
+    import asyncio
+    from tempfile import TemporaryDirectory
+    from facebook_native_publisher import FacebookCommunityGuard
+    from run_facebook_windows_review import existing_tool
+
+    guard = FacebookCommunityGuard()
+    owner = await asyncio.to_thread(guard.command, "begin")
+    if not owner.get("acquired"):
+        return 0
+    token = owner["token"]
+    checked = set(report.get("native_group_ids_checked", ()))
+    evidence_dir = runs / "native-group-review"
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    saved = 0
+    try:
+        with TemporaryDirectory(prefix="balance-publisher-checkpoint-") as temporary:
+            from pathlib import Path
+
+            for finding in report.get("group_findings", []):
+                group = finding.get("group_id")
+                if group not in checked or not (await asyncio.to_thread(guard.command, "claim", token, group)).get("owned"):
+                    continue
+                current = await asyncio.to_thread(existing_tool, "community-role-context.py", "publisher", group)
+                old = current.get("checkpoint") or {}
+                if (current.get("followup_hold") or current.get("preflight_holds")
+                        or (old and old.get("step") != "publisher_native_review")):
+                    continue
+                evidence = evidence_dir / f"{group}.json"
+                stage = evidence.with_suffix(".tmp")
+                stage.write_text(json.dumps(finding, ensure_ascii=False, indent=2), encoding="utf-8")
+                stage.replace(evidence)
+                checkpoint = checkpoint_for_review(finding, evidence)
+                file = Path(temporary) / f"{group}.json"
+                file.write_text(json.dumps(checkpoint), encoding="utf-8")
+                saved += int((await asyncio.to_thread(guard.command, "checkpoint", token, str(file))).get("saved") is True)
+    finally:
+        await asyncio.to_thread(guard.command, "finish", token)
+    return saved
+
+
+async def capture_featured_guidance(page, group, title):
+    """Classify only a loaded tab rail, explicit empty state or complete Featured cards."""
+    root = f"https://www.facebook.com/groups/{group}/"
+    # The currently verified About page can expose Featured as a tab instead of a link.
+    headings = page.get_by_role("heading", name=title, exact=True).filter(visible=True)
+    about = page.get_by_role("heading", name="About this group", exact=True).filter(visible=True)
+    if not exact_group_route(page.url, group, {"/about"}) or await headings.count() != 1 or await about.count() != 1:
+        return {"status": "featured_parent_about_unverified", "lines": []}
+    featured_name = re.compile(r"^(?:Featured|Announcements)$", re.I)
+
+    def featured_control():
+        return page.get_by_role("tab", name=featured_name).or_(
+            page.get_by_role("link", name=featured_name)).filter(visible=True)
+
+    controls = featured_control()
+    if not await controls.count():
+        await page.goto(root, wait_until="domcontentloaded", timeout=6500)
+        await headings.first.wait_for(timeout=4000)
+        if not exact_group_route(page.url, group, {"", "/discussion"}) or await headings.count() != 1:
+            return {"status": "featured_landing_unverified", "lines": []}
+        controls = featured_control()
+        if not await controls.count():
+            # No tab alone is insufficient: verify a loaded discussion and its full set of
+            # familiar navigation affordances, and refuse uninspected inline Featured content.
+            about_nav = page.get_by_role("tab", name="About", exact=True).or_(
+                page.get_by_role("link", name="About", exact=True)).filter(visible=True)
+            discussion_nav = page.get_by_role("tab", name="Discussion", exact=True).or_(
+                page.get_by_role("link", name="Discussion", exact=True)).filter(visible=True)
+            people_nav = page.get_by_role("tab", name=re.compile(r"^(?:People|Members)$", re.I)).or_(
+                page.get_by_role("link", name=re.compile(r"^(?:People|Members)$", re.I))).filter(visible=True)
+            activity = page.get_by_role("article").filter(visible=True).or_(page.get_by_role(
+                "button", name=re.compile(r"^Write something(?:[. …!?]|$)", re.I)).filter(visible=True))
+            cue = page.get_by_text(featured_name, exact=True).filter(visible=True)
+            await activity.first.wait_for(timeout=4500)
+            if (await about_nav.count() == await discussion_nav.count() == await people_nav.count() == 1
+                    and not await cue.count() and not await page.get_by_role("progressbar").filter(visible=True).count()):
+                return {"status": "native_featured_not_offered", "lines": []}
+            return {"status": "featured_availability_unverified", "lines": []}
+    if await controls.count() != 1:
+        return {"status": "featured_entry_ambiguous", "lines": []}
+    await controls.click(timeout=4500)
+    featured_section = page.get_by_role("heading", name=featured_name).filter(visible=True)
+    await featured_section.first.wait_for(timeout=5500)
+    if (not exact_group_route(page.url, group, {"/featured", "/announcements"})
+            or await headings.count() != 1 or await featured_section.count() != 1):
+        return {"status": "featured_exact_surface_unverified", "lines": []}
+    articles = page.get_by_role("article").filter(visible=True)
+    empty = page.get_by_text(re.compile(r"^(?:No (?:featured posts|announcements)(?: yet)?|Nothing featured yet)[.!]?$", re.I)).filter(visible=True)
+    await articles.or_(empty).first.wait_for(timeout=4800)
+    if await empty.count() == 1 and not await articles.count():
+        return {"status": "native_featured_empty", "lines": []}
+    if await empty.count() or not 1 <= await articles.count() <= 8:
+        return {"status": "featured_content_not_bounded", "lines": []}
+
+    # A visible disclosure, pagination or media-only rule post leaves the surface incomplete.
+    # We do not classify the lack of a visible rule heading as proof of a silent group.
+    more = page.get_by_role("button", name=re.compile(
+        r"^(?:See more|Show more|View more|See all|Next items|Load more|More featured posts)$", re.I)).filter(visible=True)
+    if await more.count() or await page.get_by_role("progressbar").filter(visible=True).count():
+        return {"status": "featured_content_partial", "lines": []}
+    if not await page.get_by_text(re.compile(r"^(?:End of featured posts|No more featured posts|You.re all caught up)[.!]?$", re.I)).filter(visible=True).count():
+        return {"status": "featured_end_unverified", "lines": []}
+    raw = await articles.evaluate_all(r"""rows => rows.map(row => {
+        const visible = n => n.getClientRects().length;
+        const media = [...row.querySelectorAll('video,iframe,img')].some(n =>
+            visible(n) && (n.tagName !== 'IMG' || (n.clientWidth >= 96 && n.clientHeight >= 70)));
+        return media ? null : (row.innerText || '').trim();
+    })""")
+    if any(not text or len(text) > 5000 or re.search(r"(?:\\.\\.\\.|…)\\s*$", text) for text in raw):
+        return {"status": "featured_card_content_incomplete", "lines": []}
+    return {"status": "native_featured_cards_complete", "lines": raw}
+
+
+async def read_publisher_guidance(page, group, title, native):
+    from playwright.async_api import Error as BrowserError
+    from run_facebook_windows_review import publisher_about_description
+
+    formal = native.get("rules_status")
+    lines = native.get("rule_lines") or []
+    result = {"formal_status": formal, "formal_lines": lines, "about_status": None, "about_lines": [],
+              "featured_status": None, "featured_lines": []}
+    if (native.get("native_group_key") != group or native.get("membership_control") != "Joined"
+            or formal not in FORMAL_COMPLETE):
+        return result
+    # Existing affirmative and restrictive rules still use the explicit-rule path.
+    if formal == "rules_text_for_review" and POLICY_CUES.search(" ".join(lines)):
+        return result
+    try:
+        about = await publisher_about_description(page, group, title)
+        result.update(about_status=about["status"], about_lines=about.get("lines", []))
+        if about.get("status") != "native_about_description_text_verified":
+            return result
+        featured = await capture_featured_guidance(page, group, title)
+        result.update(featured_status=featured["status"], featured_lines=featured["lines"])
+    except (BrowserError, TimeoutError, OSError, ValueError):
+        result["featured_status"] = "native_guidance_needs_recheck"
+    return result

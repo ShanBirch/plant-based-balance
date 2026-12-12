@@ -14,6 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from facebook_community_join import discovery_rotation, membership_region, scoped_membership_controls, truthful_answer, update_membership
 from facebook_community_support import ROTATION, next_group, support_group_held, supported_source
 from facebook_group_publisher import LOCAL_OWNER_RULE, group_offer_route
+from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
+                                         checkpoint_for_review, publisher_candidate_order,
+                                         resume_publisher_scan, verified_silent_guidance)
 
 
 class CommunityCampaignTest(unittest.TestCase):
@@ -124,6 +127,70 @@ class MembershipHeaderTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await result["Joined"].count(), 1)
         self.assertEqual(await result["Join group"].count(), 0)
         related_groups.get_by_role.assert_not_called()
+
+
+class PublisherCoverageTest(unittest.TestCase):
+    def test_silent_rules_require_successful_about_and_featured_checks(self):
+        evidence = {"formal_status": "rules_section_not_rendered", "formal_lines": [],
+                    "about_status": "native_about_description_text_verified",
+                    "about_lines": ["A community for sharing news and local events."],
+                    "featured_status": "native_featured_not_offered", "featured_lines": []}
+        self.assertTrue(verified_silent_guidance(evidence))
+        self.assertIsNone(group_offer_route("Community", evidence["about_lines"], ""))
+        self.assertTrue(group_offer_route(
+            "Community", evidence["about_lines"], "", silent_guidance=evidence)["messenger_cta"])
+        for update in (
+            {"formal_status": "rules_partial_expand_required"},
+            {"about_status": "about_description_not_fully_rendered"},
+            {"featured_status": "featured_end_unverified"},
+            {"featured_status": "native_featured_cards_complete", "featured_lines": ["No self-promotion."]},
+            {"about_lines": ["All businesses must register with admins before posting."]},
+            {"about_lines": ["Keep posts local."]},
+        ):
+            with self.subTest(update=update):
+                self.assertFalse(verified_silent_guidance({**evidence, **update}))
+        self.assertTrue(verified_silent_guidance({**evidence, "formal_status": "rules_text_for_review",
+                                                 "formal_lines": ["Be kind. No spam. No external links."]}))
+        self.assertFalse(calendar_has_explicit_constraints(
+            [{"Required conditions / rule summary": "No clear permission for promotion; recheck."}]))
+        self.assertTrue(calendar_has_explicit_constraints(
+            [{"Required conditions / rule summary": "Business registration and ABN."}]))
+
+    def test_full_joined_inventory_rotates_across_more_than_a_hundred_groups(self):
+        groups = [{"group_id": str(index)} for index in range(100_000, 100_139)]
+        rotation = {
+            "all_prior_week_groups": [{**groups[0], "status": "needs_native_preflight"},
+                                      {"group_id": "800000", "status": "verified_today"}],
+            "all_first_post_groups": groups[1:12],
+            "all_inventory_review_groups": groups[12:] + [{"group_id": "Facebook Page"},
+                                                          {"group_id": "900000", "hold": "Explicit policy hold"}],
+            "inventory_review": groups[12:20],
+        }
+        now = datetime(2026, 12, 13, tzinfo=timezone.utc)
+        checkpoints, seen = {}, []
+        for step in range(70):
+            due = publisher_candidate_order(rotation, checkpoints)[:2]
+            for row in due:
+                group = row["group_id"]
+                seen.append(group)
+                stamp = now + timedelta(minutes=step * 5)
+                record = checkpoint_for_review({"group_id": group, "native_rule_coverage": "verified_silent"},
+                                               "native-proof", stamp)
+                checkpoints[group] = {**record, "saved_at": stamp.isoformat()}
+        self.assertEqual(len(set(seen[:139])), 139)
+        self.assertEqual(seen[0], seen[139])
+        self.assertNotIn("900000", seen)
+        self.assertNotIn("800000", seen)
+        self.assertEqual(resume_publisher_scan(groups, groups[11]["group_id"])[0], groups[12])
+
+    def test_only_exact_future_group_windows_schedule_a_timed_recheck(self):
+        now = datetime(2026, 12, 13, tzinfo=timezone.utc)
+        future = calendar_next_window([{"Next eligible Brisbane date/window": "2026-12-14 08:00–12:00"}], now)
+        self.assertEqual(future.isoformat(), "2026-12-14T08:00:00+10:00")
+        self.assertIsNone(calendar_next_window([{"Next eligible Brisbane date/window": "Next Friday"}], now))
+        checkpoint = checkpoint_for_review({"group_id": "123456", "next_eligible_at": future.isoformat()},
+                                           "native group evidence", now)
+        self.assertEqual(checkpoint["retry_at"], future.isoformat())
 
 
 if __name__ == "__main__":
