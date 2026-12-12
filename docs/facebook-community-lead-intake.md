@@ -48,13 +48,36 @@ authenticated Google Calendar connector is available to that operator.
 The unattended CLI has no Calendar connector, so its receipt confers no
 booking authority.
 
-The existing public reply job can submit a current group reply from a Gemma
-draft once it verifies the exact comment, joined group, current rules,
-unanswered source and approved composer. The current publisher can submit
-the configured Gold Coast local-business proposal when the verified rules,
-prior posts, pacing, moderation and approved asset agree. A group with an
-unmatched native publication is deferred. Both paths keep the existing shared
-group claim and native reload receipts. Other group proposals remain in review.
+The group discovery job runs every 30 minutes and uses the original discovery
+claim and inventory. The local runner checks the exact membership button and
+can join or request free membership. It answers only recognised questions
+whose answer is already known. It reads back the Joined or Cancel request
+button and writes the resulting membership to the original inventory. A
+question requiring a more specific fact stays in review. An uncertain
+request is checked once and kept on a no-retry record if unresolved.
+Membership and commercial posting have separate eligibility checks.
+
+The local publisher runs every five minutes during the original Brisbane
+posting window. It checks the joined rotation, current commercial rules,
+verified group history, pacing and moderation under the existing group claim.
+The approved Christmas offer runs through 24 December. It uses approved
+rabbit-free media and one CHRISTMAS Messenger invitation where the rules
+permit. An unmatched native publication or a group condition the runner
+cannot verify keeps that group in review while rotation continues.
+
+The support job uses the existing 12-group rotation every ten minutes.
+Gemma can prepare a brief, specific supportive comment for up to five
+distinct eligible posts in the current group. The runner verifies the relevant
+caption and comment history, current group rules, previous touches and exact
+composer, then requires a native reload and shared receipt. The first
+supported native path covers text posts with a fully verifiable thread.
+Media-dependent or incomplete threads remain pending review.
+
+The public reply job operates under its own shared claim. It can submit a
+Gemma draft when the exact incoming comment is current, ordinary, unanswered
+and clear under native group rules. Coaching interest continues privately.
+The original Codex schedules remain paused so that these Windows jobs have
+one owner per role.
 
 For queue health, run the installed facebook_lead_intake.py against
 BalanceFara/runs/facebook-lead-intake.sqlite3 with --count. A successful

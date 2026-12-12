@@ -6,6 +6,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from facebook_lead_intake import comment_route
+from facebook_campaign_ownership import LegacyCampaignBusy, legacy_campaign_claim
 
 
 class RoutineGroupReply:
@@ -145,7 +146,7 @@ async def send_latest_gemma_reply():
     from facebook_native_public_reply import reply_owned_comment
     from facebook_native_publisher import FacebookCommunityGuard
     from local_inference_lock import InferenceBusy, inference_lock
-    from run_facebook_public_reply_review import BROWSER_LOCK, PROFILE, REPORT, async_playwright, current_schedule, profile_checked
+    from run_facebook_public_reply_review import BROWSER_LOCK, PROFILE, REPORT, ROLES, async_playwright, current_schedule, profile_checked
 
     if current_schedule("replies") != "PAUSED":
         return {"status": "another_public_reply_owner_is_enabled", "comments_submitted": 0}
@@ -160,7 +161,8 @@ async def send_latest_gemma_reply():
             continue
         try:
             async with asyncio.timeout(95):
-                with inference_lock(path=BROWSER_LOCK, wait_seconds=5, owner="facebook_native_public_reply"):
+                with (inference_lock(path=BROWSER_LOCK, wait_seconds=5, owner="facebook_native_public_reply"),
+                      legacy_campaign_claim(ROLES, "replies")):
                     async with async_playwright() as p:
                         browser = await p.chromium.launch_persistent_context(str(PROFILE), channel="chrome", headless=True)
                         try:
@@ -176,6 +178,6 @@ async def send_latest_gemma_reply():
                                                              reviewed, sole_owner, REPORT.parent)
                         finally:
                             await browser.close()
-        except InferenceBusy:
+        except (InferenceBusy, LegacyCampaignBusy):
             return {"status": "facebook_profile_busy", "comments_submitted": 0}
     return {"status": "no_fresh_exact_routine_gemma_draft", "comments_submitted": 0}

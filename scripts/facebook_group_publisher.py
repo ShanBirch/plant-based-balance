@@ -8,14 +8,54 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from zoneinfo import ZoneInfo
-
-BRISBANE = ZoneInfo("Australia/Brisbane")
+from facebook_campaign_ownership import LegacyCampaignBusy, legacy_campaign_claim
+BRISBANE = timezone(timedelta(hours=10), "Australia/Brisbane")
 POST_CONDITIONS = re.compile(
-    r"\b(?:megathread|promotional thread|thread only|admin approval|approval first|"
-    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|once per|per week|every \d+|"
-    r"paid members?|coupon|no links|no discounts?)\b", re.I,
+    r"\b(?:megathread|promotional thread|thread only|approval first|preapproval|approval before|"
+    r"paid members?|coupon|no discounts?|business registration|ABN|licen[cs]e|required link)\b", re.I,
 )
+OTHER_CONDITIONS = re.compile(r"\b(?:only|must|required|before posting|limit|per day|per month|no advertising|"
+                              r"no selling|no business|no commercial|no promotions?|residents?)\b", re.I)
+CTA_RESTRICTION = re.compile(r"\b(?:messages?|messenger|inbox|dm|contact|no solicitation)\b", re.I)
+WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+EXPLICIT_INTERVAL = re.compile(r"\b(?:once|one post) (?:every|in every) (\d{1,2}) (hours?|days?|weeks?)\b", re.I)
+CADENCE_WORDS = re.compile(r"\b(?:once (?:per|a)|one post per|every \d+|per week|per day|per month)\b", re.I)
+
+
+def group_offer_route(title, rules, quote, now=None):
+    """Only evaluate exact affirmative rules with conditions the local publisher understands."""
+    specific_local = quote == LOCAL_OWNER_RULE and re.search(r"\bgold coast\b", title, re.I)
+    national_or_unrestricted = bool(re.search(
+        r"\b(?:all|australian|australia.wide|online|members?)\b", quote, re.I))
+    guidance = " ".join(rules)
+    if not quote or not any(quote in line for line in rules) or POST_CONDITIONS.search(guidance):
+        return None
+    now = now or datetime.now(BRISBANE)
+    days = {day for day in WEEKDAYS if re.search(rf"\b{day}s?\b", guidance, re.I)}
+    day = next(iter(days), None)
+    if day and (len(days) != 1 or not re.search(rf"\b(?:on |only |on the )?{day}s?\b", quote, re.I)
+                or now.astimezone(BRISBANE).weekday() != WEEKDAYS.index(day)):
+        return None
+    intervals = EXPLICIT_INTERVAL.findall(guidance)
+    if CADENCE_WORDS.search(guidance) and len(intervals) != 1:
+        return None
+    period = timedelta(0)
+    if intervals:
+        count, unit = intervals[0]
+        period = timedelta(hours=int(count) * {"h": 1, "d": 24, "w": 168}[unit.lower()[0]])
+    if not specific_local:
+        conditions = re.sub(r"\b(?:only )?on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?(?: only)?\b",
+                            "", quote, flags=re.I)
+        conditions = EXPLICIT_INTERVAL.sub("", conditions)
+        if (not national_or_unrestricted or OTHER_CONDITIONS.search(conditions)
+                or re.search(r"\b(?:local businesses|local owners|local providers|based in|from this area)\b", quote, re.I)):
+            return None
+    for line in rules:
+        if quote in line:
+            continue
+        if re.search(r"\b(?:advertis\w*|business|commercial|promotion|post\w*)\b", line, re.I) and OTHER_CONDITIONS.search(line):
+            return None
+    return {"messenger_cta": not CTA_RESTRICTION.search(guidance), "period": period}
 
 
 class GroupPublisherBrowser:
@@ -43,11 +83,10 @@ class GroupPublisherBrowser:
                                      {"url": f"https://www.facebook.com/groups/{group}/", "title": group_title})
         lines = native.get("rule_lines") or []
         digest = sha256(json.dumps(lines, ensure_ascii=False).encode("utf-8")).hexdigest()
+        route = group_offer_route(group_title, lines, proposal["rule_quote"])
         if (native.get("native_group_key") != group or native.get("membership_control") != "Joined"
                 or native.get("rules_status") != "rules_text_for_review" or digest != proposal["rules_sha256"]
-                or POST_CONDITIONS.search(" ".join(lines))
-                or proposal["rule_quote"] != LOCAL_OWNER_RULE
-                or not any(LOCAL_OWNER_RULE in line for line in lines)):
+                or route is None or (("Message me “CHRISTMAS”" in proposal["caption"]) != route["messenger_cta"])):
             return {}
         if active_publisher_offer(now) != proposal["campaign_file_sha256"]:
             return {}
@@ -63,7 +102,9 @@ class GroupPublisherBrowser:
                 return {}
             for known in dates.values():
                 value = known.get("published_at") or known.get("verified_live_by")
-                if not value or known.get("publication_time_conflicting") or datetime.fromisoformat(value) >= start:
+                if (not value or known.get("publication_time_conflicting")
+                        or datetime.fromisoformat(value) >= start
+                        or datetime.fromisoformat(value) + route["period"] > now):
                     return {}
         due = f"{group}:{start.date().isoformat()}"
         self.reviewed = {"group_id": group, "rules_sha256": digest, "campaign_file_sha256": proposal["campaign_file_sha256"],
@@ -152,7 +193,6 @@ def _post_id(url):
 # This exact current rule has been independently read on the native group About tab.
 LOCAL_OWNER_RULE = ("You must be the owner of the advertised business or have permission from the business owner "
                     "and also be local to the Gold Coast to promote, sell or advertise in this group.")
-TARGET_GROUP = "2188104124629839"
 OPENING = ("If your training keeps slipping when December gets busy, pick two short sessions you can actually fit in.\n\n"
            "Give each a regular spot in your week and keep a shorter version handy for the days work runs late.")
 MARKER = "Balance offers live Zoom coaching and online programming."
@@ -161,7 +201,7 @@ MARKER = "Balance offers live Zoom coaching and online programming."
 async def send_current_group_proposal():
     from facebook_native_publisher import FacebookCommunityGuard, publish_owned_group
     from local_inference_lock import InferenceBusy, inference_lock
-    from run_facebook_windows_review import (AUTOMATIONS, BROWSER_LOCK, PROFILE, RUNS, async_playwright, current_schedule,
+    from run_facebook_windows_review import (AUTOMATIONS, BROWSER_LOCK, PROFILE, ROLES, RUNS, async_playwright, current_schedule,
                                              profile_checked)
 
     path = RUNS / "local-publisher-caption-review.json"
@@ -170,11 +210,11 @@ async def send_current_group_proposal():
     proposal = json.loads(path.read_text(encoding="utf-8"))
     now = datetime.now(timezone.utc)
     age = now - datetime.fromisoformat(proposal["reviewed_at"])
-    if (not timedelta(0) <= age <= timedelta(minutes=8) or proposal.get("group_id") != TARGET_GROUP
-            or proposal.get("rule_quote") != LOCAL_OWNER_RULE or MARKER not in proposal.get("caption", "")):
+    if (not timedelta(0) <= age <= timedelta(minutes=8) or not proposal.get("rule_quote")
+            or MARKER not in proposal.get("caption", "")):
         return {"status": "no_current_exact_reviewed_group_proposal", "submissions": 0}
-    # Replace the draft's generalized exercise claims with an approved fitness-first practical suggestion.
-    proposal["caption"] = OPENING + "\n\n" + MARKER + proposal["caption"].split(MARKER, 1)[1]
+    if proposal.get("rule_quote") == LOCAL_OWNER_RULE:
+        proposal["caption"] = OPENING + "\n\n" + MARKER + proposal["caption"].split(MARKER, 1)[1]
     controller = AUTOMATIONS / "outreach-efficiency-20261128/controller.py"
 
     def control(*args):
@@ -187,7 +227,8 @@ async def send_current_group_proposal():
         return {"status": "existing_publisher_controller_deferred", "submissions": 0}
 
     async def execute():
-        with inference_lock(path=BROWSER_LOCK, wait_seconds=8, owner="facebook_native_group_publisher"):
+        with (inference_lock(path=BROWSER_LOCK, wait_seconds=8, owner="facebook_native_group_publisher"),
+              legacy_campaign_claim(ROLES, "publisher")):
             async with asyncio.timeout(145), async_playwright() as p:
                 browser = await p.chromium.launch_persistent_context(str(PROFILE), channel="chrome", headless=True,
                                                                       viewport={"width": 1440, "height": 900})
@@ -206,7 +247,7 @@ async def send_current_group_proposal():
 
     try:
         outcome = await execute()
-    except InferenceBusy:
+    except (InferenceBusy, LegacyCampaignBusy):
         outcome = {"status": "facebook_profile_busy", "submissions": 0}
     except (TimeoutError, OSError, RuntimeError):
         outcome = {"status": "publisher_requires_exact_reconciliation", "submissions": None}
