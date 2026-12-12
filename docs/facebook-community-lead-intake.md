@@ -102,7 +102,7 @@ The Windows tasks share one Facebook browser profile. The publisher starts
 on five-minute boundaries. Messenger starts 65 seconds after each publisher
 slot, public replies 155 seconds after every other slot, and support 240
 seconds after that same slot. Discovery's 30-minute schedule starts at
-minutes 17 and 47, at 40 seconds past the minute. The lead worker checks
+minutes 28 and 58, at 30 seconds past the minute. The lead worker checks
 its queue once a minute and opens Facebook only for due work. Preserve the
 existing logon triggers and intervals if re-registering a task. A long
 native check can still occupy the profile, so the bounded waits and
@@ -110,7 +110,9 @@ shared owner claims remain authoritative.
 
 Messenger's optional exact-thread check uses the remaining inbox scan
 budget. A deferred thread check still preserves completed folder evidence.
-Full message coverage requires its own verified readback.
+Full message coverage requires its own verified readback. If discovery
+cannot acquire the profile, its membership report records that outcome
+and the profile owner's advisory identity.
 
 For queue health, run the installed facebook_lead_intake.py against
 BalanceFara/runs/facebook-lead-intake.sqlite3 with --count. A successful
