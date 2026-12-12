@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
+import subprocess
 from urllib.parse import parse_qs, urlsplit
 
 from facebook_lead_intake import FACEBOOK, profile_key
@@ -286,7 +287,7 @@ async def contribute(page, guard, token, group, candidate, roles, context):
 async def run_support():
     import tomllib
     from facebook_native_publisher import FacebookCommunityGuard
-    from local_inference_lock import InferenceBusy, inference_lock
+    from local_inference_lock import InferenceBusy, inference_lock, recorded_lock_owner
     from run_facebook_windows_review import (AUTOMATIONS, BROWSER_LOCK, PROFILE, ROLES, async_playwright,
                                              existing_tool, group_context, profile_checked)
     from run_windows_discovery_review import inspect_group
@@ -312,9 +313,9 @@ async def run_support():
         if not title or support_group_held(group_context_proof):
             await asyncio.to_thread(guard.command, "cursor", token, following)
             return {"status": "support_group_membership_or_hold", "group_id": group}
-        with (inference_lock(path=BROWSER_LOCK, wait_seconds=20, owner="facebook_community_support"),
+        with (inference_lock(path=BROWSER_LOCK, wait_seconds=35, owner="facebook_community_support"),
               legacy_campaign_claim(ROLES, "support")):
-            async with asyncio.timeout(430), async_playwright() as p:
+            async with asyncio.timeout(410), async_playwright() as p:
                 chrome = await p.chromium.launch_persistent_context(str(PROFILE), channel="chrome", headless=True,
                                                                     viewport={"width": 1440, "height": 900})
                 try:
@@ -343,8 +344,12 @@ async def run_support():
                             "coverage_complete": False}
                 finally:
                     await chrome.close()
-    except (InferenceBusy, LegacyCampaignBusy):
-        return {"status": "facebook_profile_busy", "verified_comments": outcomes.count("community_support_verified")}
+    except InferenceBusy:
+        return {"status": "facebook_profile_busy", "recorded_profile_owner": recorded_lock_owner(BROWSER_LOCK),
+                "verified_comments": outcomes.count("community_support_verified")}
+    except LegacyCampaignBusy:
+        return {"status": "existing_campaign_claim_busy",
+                "verified_comments": outcomes.count("community_support_verified")}
     finally:
         await asyncio.to_thread(guard.command, "finish", token)
 
@@ -359,8 +364,11 @@ if __name__ == "__main__":
     now = datetime.now(timezone.utc).isoformat()
     try:
         result = asyncio.run(run_support())
-    except (BrowserError, TimeoutError, RuntimeError, OSError, ValueError) as error:
+    except (BrowserError, TimeoutError, RuntimeError, OSError, ValueError, subprocess.SubprocessError) as error:
         result = {"status": "support_review_requires_recheck", "failure_type": type(error).__name__}
+        if isinstance(error, subprocess.CalledProcessError) and isinstance(error.cmd, list) and len(error.cmd) > 2:
+            result["failed_command"] = [Path(error.cmd[1]).name, str(error.cmd[2])]
     staged = report.with_suffix(".tmp")
-    staged.write_text(json.dumps({"started_at": now, **result}, indent=2), encoding="utf-8")
+    staged.write_text(json.dumps({"started_at": now, "finished_at": datetime.now(timezone.utc).isoformat(), **result},
+                                 indent=2), encoding="utf-8")
     staged.replace(report)
