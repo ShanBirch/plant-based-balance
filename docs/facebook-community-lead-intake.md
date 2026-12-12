@@ -63,8 +63,8 @@ check first. It only reads the native state. A verified Joined result
 updates the same inventory the publisher reads and links back to the request.
 Membership and commercial posting have separate eligibility checks.
 
-The local publisher runs every five minutes during the original Brisbane
-posting window. It checks the joined rotation, current commercial rules,
+The local publisher runs every five minutes around the clock. It checks the
+joined rotation, each group's own posting window and current commercial rules,
 verified group history, pacing and moderation under the existing group claim.
 It reads the full joined-group inventory, favours the least recently checked
 eligible groups, and saves each native review in the existing publisher
@@ -90,6 +90,13 @@ Gemma draft when the exact incoming comment is current, ordinary, unanswered
 and clear under native group rules. Coaching interest continues privately.
 The original Codex schedules remain paused so that these Windows jobs have
 one owner per role.
+
+All six Facebook Windows jobs run on indefinite schedules and use the signed-in
+interactive session. They can run overnight while Windows is awake and the
+session is available. Their tasks do not wake the host. The local publishing
+entry points opt into overnight operation through the shared guard. To restore
+that wiring after reinstalling the runtime, run
+`python scripts/install_facebook_local_publisher_hours.py <BalanceFara path> <campaign ledger directory>`.
 
 For queue health, run the installed facebook_lead_intake.py against
 BalanceFara/runs/facebook-lead-intake.sqlite3 with --count. A successful
