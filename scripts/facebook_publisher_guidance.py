@@ -7,11 +7,14 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 POLICY_CUES = re.compile(
-    r"\b(?:advertis\w*|promot\w*|commercial|business posts?|business registr\w*|ABN|ACNC|QBCC|"
-    r"local businesses|local owners|local providers|residents?|locally based|only local|"
-    r"keep (?:it|posts|content) local|must (?:be based|live|reside|register)|"
+    r"\b(?:advertis\w*|promotion\w*|promot(?:e|ing) (?:your|a business|products?|services?)|"
+    r"commercial|business posts?|business registr\w*|ABN|ACNC|QBCC|"
+    r"(?:local businesses|local owners|local providers|residents?|members) only|only local|"
+    r"keep (?:it|posts|content) local|must (?:be (?:locally )?based|live|reside|register)|"
     r"for sale|solicit\w*|self[- ]?promotion|selling|sell|marketplace|paid|sponsored|"
-    r"megathread|approval|permission|moderation queue|members only|once per|per day|per week|"
+    r"megathread|approval|permission|moderation queue|once per|per day|per week|"
+    r"only (?:on )?(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)|"
+    r"(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?) only|"
     r"link(?:s)? only|register with (?:an? )?admin)\b", re.I,
 )
 FEATURED_COMPLETE = {"native_featured_not_offered", "native_featured_empty", "native_featured_cards_complete"}

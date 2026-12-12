@@ -200,11 +200,15 @@ class PublisherCoverageTest(unittest.TestCase):
             {"featured_status": "native_featured_cards_complete", "featured_lines": ["No self-promotion."]},
             {"about_lines": ["All businesses must register with admins before posting."]},
             {"about_lines": ["Keep posts local."]},
+            {"about_lines": ["Local residents only."]},
+            {"about_lines": ["Posts on Sundays only."]},
         ):
             with self.subTest(update=update):
                 self.assertFalse(verified_silent_guidance({**evidence, **update}))
         self.assertTrue(verified_silent_guidance({**evidence, "formal_status": "rules_text_for_review",
                                                  "formal_lines": ["Be kind. No spam. No external links."]}))
+        self.assertTrue(verified_silent_guidance({**evidence,
+                                                 "about_lines": ["News for local residents and local businesses."]}))
         self.assertFalse(calendar_has_explicit_constraints(
             [{"Required conditions / rule summary": "No clear permission for promotion; recheck."}]))
         self.assertTrue(calendar_has_explicit_constraints(
