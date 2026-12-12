@@ -17,6 +17,10 @@ POST_CONDITIONS = re.compile(
 OTHER_CONDITIONS = re.compile(r"\b(?:only|must|required|before posting|limit|per day|per month|no advertising|"
                               r"no selling|no business|no commercial|no promotions?|residents?)\b", re.I)
 CTA_RESTRICTION = re.compile(r"\b(?:messages?|messenger|inbox|dm|contact|no solicitation)\b", re.I)
+BUSINESS_PERMISSION = re.compile(r"\b(?:advertis\w*|promot\w*|commercial|business posts?)\b", re.I)
+LOCAL_BUSINESS = re.compile(r"\b(?:local businesses|local owners|local providers|based in|from this area)\b", re.I)
+OUTSIDE_BUSINESS = re.compile(r"\b(?:outside.area|non.local|all australian|australia.wide|"
+                              r"across australia|nearby|surrounding|neighbou?ring)\b", re.I)
 WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 EXPLICIT_INTERVAL = re.compile(r"\b(?:once|one post) (?:every|in every) (\d{1,2}) (hours?|days?|weeks?)\b", re.I)
 CADENCE_WORDS = re.compile(r"\b(?:once (?:per|a)|one post per|every \d+|per week|per day|per month)\b", re.I)
@@ -24,11 +28,10 @@ CADENCE_WORDS = re.compile(r"\b(?:once (?:per|a)|one post per|every \d+|per week
 
 def group_offer_route(title, rules, quote, now=None):
     """Only evaluate exact affirmative rules with conditions the local publisher understands."""
-    specific_local = quote == LOCAL_OWNER_RULE and re.search(r"\bgold coast\b", title, re.I)
-    national_or_unrestricted = bool(re.search(
-        r"\b(?:all|australian|australia.wide|online|members?)\b", quote, re.I))
+    specific_local = quote == LOCAL_OWNER_RULE
     guidance = " ".join(rules)
-    if not quote or not any(quote in line for line in rules) or POST_CONDITIONS.search(guidance):
+    if (not quote or not BUSINESS_PERMISSION.search(quote) or not any(quote in line for line in rules)
+            or POST_CONDITIONS.search(guidance)):
         return None
     now = now or datetime.now(BRISBANE)
     days = {day for day in WEEKDAYS if re.search(rf"\b{day}s?\b", guidance, re.I)}
@@ -47,8 +50,11 @@ def group_offer_route(title, rules, quote, now=None):
         conditions = re.sub(r"\b(?:only )?on (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?(?: only)?\b",
                             "", quote, flags=re.I)
         conditions = EXPLICIT_INTERVAL.sub("", conditions)
-        if (not national_or_unrestricted or OTHER_CONDITIONS.search(conditions)
-                or re.search(r"\b(?:local businesses|local owners|local providers|based in|from this area)\b", quote, re.I)):
+        local_scope = LOCAL_BUSINESS.search(quote)
+        explicit_outside = OUTSIDE_BUSINESS.search(quote) and not re.search(
+            r"\bno (?:outside.area|non.local|nearby)\b", quote, re.I)
+        verified_local = bool(re.search(r"\b(?:tugun|gold coast)\b", quote, re.I))
+        if (OTHER_CONDITIONS.search(conditions) or (local_scope and not explicit_outside and not verified_local)):
             return None
     for line in rules:
         if quote in line:

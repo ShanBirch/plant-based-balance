@@ -20,15 +20,24 @@ class CommunityCampaignTest(unittest.TestCase):
         self.assertEqual(membership_region("Gold Coast Community", ["Welcome to the group"]), "Gold Coast")
         self.assertIsNone(membership_region("Gold Coast Community", ["Residents only please"]))
         self.assertIsNone(membership_region("Small business", ["Welcome"]))
-        self.assertIsNone(membership_region("Gold Coast Women in Business", ["Welcome"]))
-        self.assertIsNone(membership_region(
+        self.assertIsNone(membership_region("Gold Coast Networking Women Only", ["Welcome"]))
+        self.assertEqual(membership_region(
             "Currumbin Creek - Currumbin Waters Residents Community Group Official",
             ["Be kind and courteous", "We're all in this together to create a welcoming environment."],
+        ), "Currumbin")
+        self.assertIsNone(membership_region(
+            "Currumbin Waters Residents Community",
+            ["Only residents of Currumbin Waters may join."],
         ))
-        self.assertIsNone(membership_region("Brisbane Neighbourhood Community", ["Welcome"]))
+        self.assertEqual(membership_region(
+            "Currumbin Waters Residents Community",
+            ["Membership is limited to residents of Currumbin Waters and surrounding suburbs."],
+        ), "Currumbin")
+        self.assertEqual(membership_region("Brisbane Neighbourhood Community", ["Welcome"]), "Brisbane")
         self.assertEqual(membership_region("Brisbane Business Networking", ["Open to all Australian businesses"]),
                          "Brisbane")
         self.assertEqual(truthful_answer("What city do you live in?"), "Gold Coast, Queensland")
+        self.assertEqual(truthful_answer("What suburb do you live in?"), "Tugun, Gold Coast, Queensland")
         self.assertIsNone(truthful_answer("What is your home address?"))
         self.assertIsNone(truthful_answer("Which street in Nerang do you live on?"))
 
@@ -63,11 +72,17 @@ class CommunityCampaignTest(unittest.TestCase):
         sunday = datetime(2026, 12, 13, 10, tzinfo=timezone(timedelta(hours=10)))
         rules = [LOCAL_OWNER_RULE, "No Messenger links or inbox requests"]
         self.assertFalse(group_offer_route("Gold Coast Business", rules, LOCAL_OWNER_RULE, sunday)["messenger_cta"])
-        self.assertIsNone(group_offer_route("Brisbane", rules, LOCAL_OWNER_RULE, sunday))
+        self.assertIsNotNone(group_offer_route("Brisbane", rules, LOCAL_OWNER_RULE, sunday))
         day = "Members may promote local products on Fridays only"
         self.assertIsNone(group_offer_route("Australia", [day], day, sunday))
         allowed = "Members can promote their businesses on Sundays only"
         self.assertTrue(group_offer_route("Australia", [allowed], allowed, sunday)["messenger_cta"])
+        ordinary = "Businesses may advertise their services"
+        self.assertIsNotNone(group_offer_route("Currumbin Waters Community", [ordinary], ordinary, sunday))
+        outside = "Local businesses and nearby businesses are welcome to advertise"
+        self.assertIsNotNone(group_offer_route("Currumbin Waters Community", [outside], outside, sunday))
+        restricted = "Only local resident businesses may advertise"
+        self.assertIsNone(group_offer_route("Currumbin Waters Community", [restricted], restricted, sunday))
 
     def test_support_keeps_campaign_rotation_and_respects_moderation_and_prior_sources(self):
         self.assertEqual(next_group("archived"), ROTATION[0])

@@ -51,7 +51,10 @@ booking authority.
 The group discovery job runs every 30 minutes and uses the original discovery
 claim and inventory. The local runner checks the exact membership button and
 can join or request free membership. It answers only recognised questions
-whose answer is already known. It reads back the Joined or Cancel request
+whose answer is already known, including Tugun when asked for the suburb.
+A place name in a group title does not restrict membership or promotion.
+Actual native residency, business location and approval conditions govern
+each role independently. It reads back the Joined or Cancel request
 button and writes the resulting membership to the original inventory. A
 question requiring a more specific fact stays in review. An uncertain
 request is checked once and kept on a no-retry record if unresolved.
@@ -70,8 +73,9 @@ Gemma can prepare a brief, specific supportive comment for up to five
 distinct eligible posts in the current group. The runner verifies the relevant
 caption and comment history, current group rules, previous touches and exact
 composer, then requires a native reload and shared receipt. The first
-supported native path covers text posts with a fully verifiable thread.
-Media-dependent or incomplete threads remain pending review.
+supported native paths cover text posts and a single verifiable image with a
+fully verifiable thread. Gemma assesses the exact image locally. Video,
+multi-image or incomplete threads remain pending review.
 
 The public reply job operates under its own shared claim. It can submit a
 Gemma draft when the exact incoming comment is current, ordinary, unanswered

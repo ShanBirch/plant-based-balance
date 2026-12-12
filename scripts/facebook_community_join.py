@@ -18,16 +18,22 @@ from facebook_campaign_ownership import LegacyCampaignBusy, legacy_campaign_clai
 BRISBANE = timezone(timedelta(hours=10))
 AREA = re.compile(r"\b(?:gold coast|coolangatta|tweed(?: heads)?|tugun|currumbin|palm beach|elanora|"
                   r"burleigh|robina|mudgeeraba|reedy creek|nerang|helensvale|coomera|broadbeach|"
-                  r"mermaid|miami|surfers paradise|brisbane|sunshine coast)\b", re.I)
+                  r"mermaid|miami|surfers paradise|brisbane|sunshine coast|tweed shire|byron bay|"
+                  r"cairns|townsville|sydney|melbourne|adelaide|perth|darwin|canberra|hobart|newcastle|"
+                  r"toowoomba|geelong|queensland|new south wales|victoria|australia)\b", re.I)
 FIT = re.compile(r"\b(?:community|local(?:s)?|small business|networking|business owners|health|fitness|wellbeing)\b", re.I)
 EXCLUSIVE = re.compile(r"\b(?:paid membership|membership fee|invite only|invitation only|women only|"
-                       r"members must be verified|residents only|only residents|reside in|live within|"
-                       r"for (?:local )?residents of|must live|must reside|must be based|must have an ABN|"
+                       r"members must be verified|must have an ABN|"
                        r"licensed|registered health)\b", re.I)
-TITLE_RESTRICTIONS = re.compile(r"\b(?:women in business|women's|ladies(?: only)?|students only|"
-                                r"members only|screened professionals|licen[cs]ed practitioners)\b", re.I)
-REMOTE_FIT = re.compile(r"\b(?:across australia|australia.wide|all australian|online businesses|"
-                        r"remote businesses|non.local business|open to everyone)\b", re.I)
+TITLE_RESTRICTIONS = re.compile(r"\b(?:women only|ladies only|students only|"
+                               r"members only|screened professionals|licen[cs]ed practitioners)\b", re.I)
+RESIDENCY_REQUIREMENT = re.compile(r"\b(?:residents only|only residents|must (?:live|reside|be based)|"
+                                  r"for (?:local )?residents of|membership (?:is )?limited to residents|"
+                                  r"no (?:non.local|outside.area|non.resident) members)\b", re.I)
+RESIDENCY_EXACT = re.compile(r"\b(?:tugun|gold coast)\b", re.I)
+NEARBY = re.compile(r"\b(?:nearby|neighbou?ring|surrounding) (?:suburbs?|areas?|communities|regions?)\b", re.I)
+LOCATION_QUESTION = re.compile(r"^(?:where do you live|what suburb do you live in|what is your suburb|"
+                               r"which suburb (?:do you live in|are you in)|where are you based)\s*\??$", re.I)
 WHY = re.compile(r"^(?:why (?:do|would) you (?:want|like) to join(?: (?:this|our|the) group)?|"
                  r"why are you (?:joining|interested in joining)(?: (?:this|our|the) group)?)\s*\??$", re.I)
 RULES = re.compile(r"^(?:I agree to (?:the )?group rules|Do you agree to (?:the )?group rules)\s*[?.]?$", re.I)
@@ -38,9 +44,17 @@ def membership_region(title, rules):
     location = AREA.search(title) or next((AREA.search(line) for line in rules if AREA.search(line)), None)
     guidance = " ".join(rules)
     if (not location or not FIT.search(title + " " + guidance) or EXCLUSIVE.search(guidance)
-            or TITLE_RESTRICTIONS.search(title) or re.search(r"\bresidents?\b", title, re.I)):
+            or TITLE_RESTRICTIONS.search(title)):
         return None
-    if location[0].casefold() in {"brisbane", "sunshine coast"} and not REMOTE_FIT.search(guidance):
+    for line in rules:
+        if not RESIDENCY_REQUIREMENT.search(line):
+            continue
+        mentions = {place[0].casefold() for place in AREA.finditer(line)}
+        if RESIDENCY_EXACT.search(line) and mentions <= {"tugun", "gold coast"}:
+            continue
+        if re.search(r"\bcurrumbin waters\b", title, re.I) and NEARBY.search(line) and not re.search(
+                r"\bcurrumbin waters residents only\b|\bno (?:non.local|outside.area|non.resident)\b", line, re.I):
+            continue
         return None
     return location[0]
 
@@ -49,6 +63,8 @@ def truthful_answer(question):
     question = " ".join(question.split())
     if WHY.fullmatch(question):
         return "I run Balance, an online coaching business, and I'd like to connect with the local community."
+    if LOCATION_QUESTION.fullmatch(question):
+        return "Tugun, Gold Coast, Queensland"
     if BASED.fullmatch(question):
         return "Gold Coast, Queensland"
     return None
@@ -104,11 +120,20 @@ def update_membership(roles, group, token, candidate, outcome, receipt):
 
 
 async def current_candidate(page, candidate):
+    from run_facebook_windows_review import publisher_about_description
     from run_windows_discovery_review import inspect_group
 
     group = candidate["native_group_key"]
     observed = await inspect_group(page, {"url": f"{FACEBOOK}/groups/{group}/", "title": candidate["title"]})
     rules = observed.get("rule_lines") or []
+    if observed.get("native_group_key") == group and rules:
+        try:
+            async with asyncio.timeout(7):
+                about = await publisher_about_description(page, group, candidate["title"])
+        except TimeoutError:
+            about = {}
+        if about.get("status") == "native_about_description_text_verified":
+            rules = [*rules, *about.get("lines", [])]
     region = membership_region(candidate["title"], rules)
     if (observed.get("native_group_key") != group or observed.get("native_group_status") != "title_and_route_confirmed"
             or observed.get("rules_status") != "rules_text_for_review" or not rules or not region):
