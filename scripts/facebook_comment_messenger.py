@@ -194,8 +194,11 @@ class CommentMessengerBrowser:
         page = self.thread_page
         log = page.get_by_role("log").filter(visible=True)
         exact_thread = {"thread": native.action["thread"], "recipient": native.action["recipient"]}
-        if await log.count() != 1 or await log.locator('[role=article],[data-message-id]').count():
-            return {"status": "existing_messenger_history_requires_operator", **exact_thread}
+        if await log.count() != 1:
+            return {"status": "messenger_history_surface_unverified", **exact_thread}
+        if await log.locator('[role=article],[data-message-id]').count():
+            return {"status": "existing_messenger_history_requires_operator", **exact_thread,
+                    "verified_coaching_comment": True, "current_comment_text": evidence["text"]}
         if (await log.get_by_text(EMPTY_NOTICE).filter(visible=True).count() != 1
                 or await page.get_by_role("progressbar").filter(visible=True).count()):
             return {"status": "messenger_empty_history_unverified", **exact_thread}

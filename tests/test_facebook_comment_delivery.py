@@ -87,6 +87,9 @@ class LeadWakeTest(unittest.TestCase):
         first = build_facebook_inbound([inbound], {**action, "allow_first_coaching_inbound": True}, True, now.isoformat())
         self.assertEqual(first["source_id"], "in")
         self.assertIsNone(first["preceding_outbound"])
+        paired = {**action, "allow_first_coaching_inbound": True, "verified_coaching_comment": True}
+        self.assertIsNotNone(build_facebook_inbound([{**inbound, "text": "Hey"}], paired, True, now.isoformat()))
+        self.assertIsNone(build_facebook_inbound([{**inbound, "text": "No thanks"}], paired, True, now.isoformat()))
         outbound = {"id": "out", "direction": "out", "text": "When would you like to get started?"}
         continuation = {**inbound, "text": "Next month"}
         next_turn = build_facebook_inbound([outbound, continuation],

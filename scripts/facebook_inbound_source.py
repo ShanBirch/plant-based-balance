@@ -16,7 +16,9 @@ def build_facebook_inbound(history, action, recipient_verified, reviewed_at):
             return None
         outbound, inbound, earlier = None, history, []
         latest_text = " ".join(row["text"] for row in inbound)
-        if comment_route(latest_text, owned_post=True) != "messenger" and latest_text.strip().lower() != "christmas":
+        route = comment_route(latest_text, owned_post=True)
+        if route == "hold" or (route != "messenger" and latest_text.strip().lower() != "christmas"
+                               and action.get("verified_coaching_comment") is not True):
             return None
     else:
         outbound, inbound, earlier = history[boundary], history[boundary + 1:], history[:boundary]

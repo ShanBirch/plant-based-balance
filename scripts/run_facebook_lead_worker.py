@@ -119,7 +119,7 @@ def run_codex(packet, receipt_folder=RUNS, executable=None):
         return response
 
 
-async def try_comment(source):
+async def try_comment(source, *, allow_opener=True):
     from playwright.async_api import Error as BrowserError
     from local_inference_lock import InferenceBusy, inference_lock
     from messenger_local_delivery import MessengerDeliveryGuard
@@ -138,7 +138,12 @@ async def try_comment(source):
                     if len(account) != 1:
                         return {"status": "facebook_account_unverified", "messages_sent": 0}
                     native = CommentMessengerBrowser(chrome.pages[0], await chrome.new_page(), account[0])
-                    return await deliver_comment(MessengerDeliveryGuard(), native, source)
+                    if allow_opener:
+                        return await deliver_comment(MessengerDeliveryGuard(), native, source)
+                    result = await native.review(source)
+                    return result if result.get("verified_coaching_comment") is True else {
+                        "status": "paired_comment_has_no_exact_current_messenger_turn",
+                    }
                 finally:
                     await chrome.close()
     except InferenceBusy:
@@ -174,7 +179,9 @@ async def collect_history(source, native_result):
                                    if known == route), None)
                     if not action and native_result.get("recipient"):
                         action = {"recipient": native_result["recipient"], "thread": thread,
-                                  "final_text": "", "outbound_id": "", "folder": "Chats"}
+                                  "final_text": "", "outbound_id": "", "folder": source.get("folder", "Chats"),
+                                  "allow_first_coaching_inbound": native_result.get("verified_coaching_comment") is True,
+                                  "verified_coaching_comment": native_result.get("verified_coaching_comment") is True}
                     if not action and source.get("kind") == "messenger" and source.get("folder") != "Spam":
                         links = await page.locator('[role="heading"] a[href], h1 a[href], h2 a[href], h3 a[href]').filter(
                             visible=True).evaluate_all(
@@ -247,6 +254,7 @@ async def send_qualification(context, action, response):
 
 async def run():
     from local_inference_lock import InferenceBusy, inference_lock
+    from messenger_native_threads import ledger_thread_key
 
     if not QUEUE.exists():
         return
@@ -282,6 +290,13 @@ async def run():
                     if handoff.get("status") in {"messenger_owner_busy", "local_facebook_profile_busy"}:
                         record_worker(QUEUE, source["source"], "retry")
                         continue
+                else:
+                    comment = next((entry for entry in lead["sources"] if entry["kind"] == "comment"), None)
+                    if comment:
+                        paired = await try_comment(comment, allow_opener=False)
+                        route = ledger_thread_key(paired.get("thread"))
+                        if route and route == ledger_thread_key(source.get("thread")) and paired.get("verified_coaching_comment") is True:
+                            handoff = paired
                 observed = await collect_history(source, handoff)
                 context, action = observed if observed else (None, None)
                 review_context = None
