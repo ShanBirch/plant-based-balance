@@ -145,6 +145,19 @@ async def current_candidate(page, candidate):
     return {**candidate, "region": region, "rules": rules, "native": observed}
 
 
+async def scoped_membership_controls(heading):
+    """Use the nearest group-header ancestor, excluding other group's recommendations."""
+    scope = heading
+    for _ in range(7):
+        scope = scope.locator("..")
+        controls = {name: scope.get_by_role("button", name=re.compile("^" + name + "$", re.I)).filter(visible=True)
+                    for name in ("Join group", "Joined", "Cancel request")}
+        count = sum([await control.count() for control in controls.values()])
+        if count:
+            return controls if count == 1 else None
+    return None
+
+
 async def native_join_controls(page, candidate):
     from run_windows_discovery_review import group_key
 
@@ -159,11 +172,12 @@ async def native_join_controls(page, candidate):
     linked = {key for url in canonical if (key := group_key(url)) is not None}
     if not observed or (observed != group and linked != {group}) or linked - {observed, group}:
         return None
-    states = ("Join group", "Joined", "Cancel request")
-    status = page.get_by_role("button", name=re.compile(r"^(?:Join group|Joined|Cancel request)$", re.I)).filter(visible=True)
-    await status.first.wait_for(timeout=6500)
-    return {name: page.get_by_role("button", name=re.compile("^" + name + "$", re.I)).filter(visible=True)
-            for name in states}
+    for attempt in range(4):
+        if controls := await scoped_membership_controls(heading):
+            return controls
+        if attempt != 3:
+            await page.wait_for_timeout(400)
+    return None
 
 
 async def submit_known_questions(page, guard, token, candidate):
@@ -239,6 +253,8 @@ async def join_one(page, guard, token, candidate, roles):
         return {"status": "membership_intent_requires_reconciliation"}
     await controls["Join group"].click(timeout=4500)
     await page.wait_for_timeout(1100)
+    if await controls["Joined"].count() == 1:
+        return await reconcile_membership(page, guard, token, roles, intent)
     dialog = page.get_by_role("dialog").filter(visible=True)
     if await dialog.count():
         if not await submit_known_questions(page, guard, token, exact):

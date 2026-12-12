@@ -7,10 +7,11 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import AsyncMock, Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from facebook_community_join import discovery_rotation, membership_region, truthful_answer, update_membership
+from facebook_community_join import discovery_rotation, membership_region, scoped_membership_controls, truthful_answer, update_membership
 from facebook_community_support import ROTATION, next_group, support_group_held, supported_source
 from facebook_group_publisher import LOCAL_OWNER_RULE, group_offer_route
 
@@ -100,6 +101,29 @@ class CommunityCampaignTest(unittest.TestCase):
             {"author_id": "20", "status": "activation_intent", "action_id": "uncertain"},
         ]}, {}, current))
         self.assertTrue(supported_source({}, {}, current))
+
+
+class MembershipHeaderTest(unittest.IsolatedAsyncioTestCase):
+    async def test_joined_header_ignores_join_buttons_from_related_groups(self):
+        heading = Mock()
+        title_region = Mock()
+        group_header = Mock()
+        related_groups = Mock()
+        heading.locator.return_value = title_region
+        title_region.locator.return_value = group_header
+        group_header.locator.return_value = related_groups
+
+        def button(role, *, name, present):
+            locator = Mock(count=AsyncMock(return_value=int(name.pattern == present)))
+            locator.filter.return_value = locator
+            return locator
+
+        title_region.get_by_role.side_effect = lambda role, **kw: button(role, **kw, present=None)
+        group_header.get_by_role.side_effect = lambda role, **kw: button(role, **kw, present="^Joined$")
+        result = await scoped_membership_controls(heading)
+        self.assertEqual(await result["Joined"].count(), 1)
+        self.assertEqual(await result["Join group"].count(), 0)
+        related_groups.get_by_role.assert_not_called()
 
 
 if __name__ == "__main__":
