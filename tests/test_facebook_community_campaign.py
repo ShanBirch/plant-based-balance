@@ -34,6 +34,10 @@ class CommunityCampaignTest(unittest.TestCase):
             ["Membership is limited to residents of Currumbin Waters and surrounding suburbs."],
         ), "Currumbin")
         self.assertEqual(membership_region("Brisbane Neighbourhood Community", ["Welcome"]), "Brisbane")
+        self.assertEqual(membership_region("Paradise Point and Gold Coast Community",
+            ["To post as a business you must have an ABN registered with admins."]), "Gold Coast")
+        self.assertIsNone(membership_region("Gold Coast Community",
+            ["To join this group you must have an ABN."]))
         self.assertEqual(membership_region("Brisbane Business Networking", ["Open to all Australian businesses"]),
                          "Brisbane")
         self.assertEqual(truthful_answer("What city do you live in?"), "Gold Coast, Queensland")

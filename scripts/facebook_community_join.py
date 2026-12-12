@@ -32,6 +32,9 @@ RESIDENCY_REQUIREMENT = re.compile(r"\b(?:residents only|only residents|must (?:
                                   r"no (?:non.local|outside.area|non.resident) members)\b", re.I)
 RESIDENCY_EXACT = re.compile(r"\b(?:tugun|gold coast)\b", re.I)
 NEARBY = re.compile(r"\b(?:nearby|neighbou?ring|surrounding) (?:suburbs?|areas?|communities|regions?)\b", re.I)
+POSTING_ONLY = re.compile(r"\b(?:before (?:you )?post(?:ing)?|to (?:post|advertise|promote)|"
+                          r"(?:business|promotional|advertising) posts?)\b", re.I)
+JOINING = re.compile(r"\b(?:to join|before joining|membership|new members?|join requests?)\b", re.I)
 LOCATION_QUESTION = re.compile(r"^(?:where do you live|what suburb do you live in|what is your suburb|"
                                r"which suburb (?:do you live in|are you in)|where are you based)\s*\??$", re.I)
 WHY = re.compile(r"^(?:why (?:do|would) you (?:want|like) to join(?: (?:this|our|the) group)?|"
@@ -43,10 +46,11 @@ BASED = re.compile(r"^(?:where are you based|what city are you based in|what cit
 def membership_region(title, rules):
     location = AREA.search(title) or next((AREA.search(line) for line in rules if AREA.search(line)), None)
     guidance = " ".join(rules)
-    if (not location or not FIT.search(title + " " + guidance) or EXCLUSIVE.search(guidance)
+    joining_rules = [line for line in rules if not POSTING_ONLY.search(line) or JOINING.search(line)]
+    if (not location or not FIT.search(title + " " + guidance) or EXCLUSIVE.search(" ".join(joining_rules))
             or TITLE_RESTRICTIONS.search(title)):
         return None
-    for line in rules:
+    for line in joining_rules:
         if not RESIDENCY_REQUIREMENT.search(line):
             continue
         mentions = {place[0].casefold() for place in AREA.finditer(line)}
@@ -296,7 +300,7 @@ async def apply_discovery(candidate_report):
     token = owner_claim["token"]
     outcomes = []
     try:
-        with (inference_lock(path=BROWSER_LOCK, wait_seconds=25, owner="facebook_group_discovery_live"),
+        with (inference_lock(path=BROWSER_LOCK, wait_seconds=55, owner="facebook_group_discovery_live"),
               legacy_campaign_claim(ROLES, "discovery")):
             async with asyncio.timeout(160), async_playwright() as p:
                 browser = await p.chromium.launch_persistent_context(str(PROFILE), channel="chrome", headless=True)
