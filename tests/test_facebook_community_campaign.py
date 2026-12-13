@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from facebook_community_join import (discovery_rotation, membership_region, pending_approval_queue,
                                      recheck_approval, scoped_membership_controls, truthful_answer, update_membership)
-from facebook_community_support import ROTATION, next_group, support_group_held, support_rules_verified, supported_source
+from facebook_community_support import (ROTATION, equivalent_support_title, next_group, support_group_held,
+                                       support_rules_verified, supported_source)
 from facebook_group_publisher import (LOCAL_OWNER_RULE, due_publisher_reconciliation, group_offer_route,
                                       retryable_group_proposal)
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
@@ -23,6 +24,12 @@ from facebook_publisher_guidance import (calendar_has_explicit_constraints, cale
 
 
 class CommunityCampaignTest(unittest.TestCase):
+    def test_support_title_spacing_preserves_all_name_components(self):
+        saved = "Currumbin-Tugun-Palm Beach-Elanora Non Conformist Community Page"
+        self.assertTrue(equivalent_support_title(saved, "Currumbin-Tugun-Palm Beach -Elanora Non Conformist Community Page"))
+        self.assertFalse(equivalent_support_title(saved, "Currumbin-Tugun-Palm Beach-Elanora Residents Only"))
+        self.assertFalse(equivalent_support_title(saved, "Currumbin-Tugun-Elanora Non Conformist Community Page"))
+
     def test_support_requires_complete_native_checks_when_the_rules_section_is_absent(self):
         native = {"rules_status": "rules_section_not_rendered"}
         guidance = {"formal_status": "rules_section_not_rendered", "formal_lines": [],

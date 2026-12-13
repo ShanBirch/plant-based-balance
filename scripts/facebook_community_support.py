@@ -155,6 +155,35 @@ def support_rules_verified(native, guidance=None):
             and not POST_RESTRICTION.search(" ".join(guidance["about_lines"] + guidance["featured_lines"])))
 
 
+def equivalent_support_title(saved, current):
+    def normalize(title):
+        return re.sub(r"\s*-\s*", "-", " ".join(title.casefold().split()))
+
+    return bool(saved and current and normalize(saved) == normalize(current))
+
+
+async def current_support_title(page, group, saved):
+    """Recover heading spacing only from the exact numeric group and its native navigation."""
+    address = urlsplit(page.url)
+    root = f"/groups/{group}"
+    if ((address.scheme, address.netloc, address.path.rstrip("/")) != ("https", "www.facebook.com", root)
+            or address.query or address.fragment):
+        return None
+    heading = page.get_by_role("heading", level=1).filter(visible=True)
+    if await heading.count() != 1:
+        return None
+    title = " ".join((await heading.inner_text()).split())
+    if not equivalent_support_title(saved, title):
+        return None
+    tabs = await page.locator('a[role="tab"][href]').filter(visible=True).evaluate_all(
+        "nodes => nodes.map(n => [n.innerText.trim(), n.href])")
+    for label, suffix in (("About", "/about"), ("Discussion", "")):
+        expected = f"https://www.facebook.com{root}{suffix}"
+        if sum(link.rstrip("/") == expected for name, link in tabs if name == label) != 1:
+            return None
+    return title
+
+
 def supported_source(state, context, candidate):
     post, person = candidate["post_id"], candidate["author_id"]
     settled = {row.get("original_action_id") or row.get("reconciles_action_id")
@@ -441,6 +470,13 @@ async def run_support():
                         return {"status": "facebook_account_unverified"}
                     candidate_group = {"url": f"{FACEBOOK}/groups/{group}/", "title": title}
                     native = await inspect_group(page, candidate_group)
+                    title_spacing_recovered = False
+                    if native.get("native_group_status") == "exact_group_title_unverified":
+                        observed_title = await current_support_title(page, group, title)
+                        if observed_title and observed_title != title:
+                            title = observed_title
+                            native = await inspect_group(page, {**candidate_group, "title": title})
+                            title_spacing_recovered = native.get("native_group_key") == group
                     exact_member = native.get("native_group_key") == group and native.get("membership_control") == "Joined"
                     guidance = {}
                     if exact_member and native.get("rules_status") == "rules_section_not_rendered":
@@ -449,6 +485,7 @@ async def run_support():
                         await asyncio.to_thread(guard.command, "cursor", token, following)
                         return {"status": "support_group_rules_or_membership_unverified", "group_id": group,
                                 "native_group_status": native.get("native_group_status"),
+                                "title_spacing_recovered": title_spacing_recovered,
                                 "membership_control": native.get("membership_control"),
                                 "rules_status": native.get("rules_status"),
                                 "about_status": guidance.get("about_status"),
@@ -477,6 +514,7 @@ async def run_support():
                             break
                     await asyncio.to_thread(guard.command, "cursor", token, following)
                     return {"status": "bounded_support_scan", "group_id": group, "observed_post_links": len(candidates),
+                            "title_spacing_recovered": title_spacing_recovered,
                             "reviewed": candidates_reviewed,
                             "outcomes": outcomes, "verified_comments": outcomes.count("community_support_verified"),
                             "coverage_complete": False}

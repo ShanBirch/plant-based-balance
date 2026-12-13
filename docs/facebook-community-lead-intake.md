@@ -100,6 +100,8 @@ permit. An unmatched native publication or a group condition the runner
 cannot verify keeps that group in review while rotation continues.
 
 The support job uses the existing 12-group rotation every ten minutes.
+It can recover heading spacing changes when the exact numeric group and
+its native About and Discussion links match the saved membership.
 If Facebook omits its rules section, support requires a complete native
 About and Featured check before treating the group's guidance as verified.
 Gemma can prepare a brief, specific supportive comment for up to five
