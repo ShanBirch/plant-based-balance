@@ -361,6 +361,121 @@ def retryable_group_proposal(proposal, last_delivery, recorded_at, now):
         return False
 
 
+def publisher_outcomes(state):
+    return [row for key in ("automated_action_receipts", "moderation_reconciliation_receipts")
+            for row in state.get(key, ()) if isinstance(row, dict)]
+
+
+def due_publisher_reconciliation(state, runs, now):
+    settled = {row.get("reconciles_action_id") for row in publisher_outcomes(state)}
+    due = []
+    for intent in state.get("in_progress_actions", ()):
+        if not isinstance(intent, dict) or intent.get("status") != "activation_intent" or intent.get("action_kind") != "group_post":
+            continue
+        action = intent.get("action_id", "")
+        match = re.fullmatch(r"local-publisher-([a-f0-9]{64})", action) if isinstance(action, str) else None
+        group, caption, photo = (intent.get(key) for key in ("group_id", "caption", "photo_sha256"))
+        if (not match or action in settled or not isinstance(group, str) or not re.fullmatch(r"[0-9]{5,30}", group)
+                or not isinstance(caption, str) or not caption.strip()
+                or not isinstance(photo, str) or not re.fullmatch(r"[a-f0-9]{64}", photo)):
+            continue
+        attempt = runs / (match[1] + ".publisher-attempt.json")
+        checked = attempt.with_suffix(".reconcile.json")
+        try:
+            if checked.is_file() and now.timestamp() - checked.stat().st_mtime < 900:
+                continue
+            if json.loads(attempt.read_text(encoding="utf-8")) != intent:
+                continue
+            created = datetime.fromisoformat(intent["created_at"])
+            if not timedelta(minutes=2) <= now - created:
+                continue
+        except (OSError, KeyError, ValueError, TypeError):
+            continue
+        due.append((created, intent, checked))
+    return min(due, key=lambda row: row[0], default=(None, None, None))[1:]
+
+
+def saved_publisher_proof_matches(intent, proof, outcomes):
+    from facebook_reply_sources import exact_parent
+
+    if not isinstance(proof, dict) or proof.get("status") not in {"published_verified", "admin_pending_verified"}:
+        return False
+    group, post, permalink = proof.get("group_id"), proof.get("post_id"), proof.get("permalink")
+    if (group != intent["group_id"] or proof.get("account") != "shazbirch"
+            or not isinstance(post, str) or not re.fullmatch(r"[0-9]{5,30}", post)
+            or proof.get("caption") != intent["caption"] or proof.get("photo_sha256") != intent["photo_sha256"]
+            or proof.get("native_reload_verified") is not True
+            or not isinstance(proof.get("evidence_ref"), str) or not proof["evidence_ref"].strip()
+            or not exact_parent({"permalink": permalink, "group_id": group, "post_id": post}, kind="post")):
+        return False
+    if proof["status"] == "admin_pending_verified" and urlsplit(permalink).path.rstrip("/") != f"/groups/{group}":
+        return False
+    return not any(row.get("group_id") == group and str(row.get("post_id")) == post for row in outcomes)
+
+
+async def reconcile_saved_group_post():
+    from facebook_native_publisher import FacebookCommunityGuard
+    from local_inference_lock import InferenceBusy, inference_lock
+    from playwright.async_api import Error as BrowserError
+    from run_facebook_windows_review import BROWSER_LOCK, PROFILE, ROLES, RUNS, async_playwright, current_schedule, profile_checked
+
+    if current_schedule("publisher") != "PAUSED":
+        return None
+    ledger = ROLES / "run-progress.json"
+    state = json.loads(ledger.read_text(encoding="utf-8-sig"))
+    intent, checked = due_publisher_reconciliation(state, RUNS, datetime.now(timezone.utc))
+    if not intent:
+        return None
+    group, action = intent["group_id"], intent["action_id"]
+    outcome = {"group_id": group, "action_id": action, "submissions": 0, "status": "saved_publisher_intent_needs_readback"}
+    try:
+        with (inference_lock(path=BROWSER_LOCK, wait_seconds=30, owner="facebook_publisher_reconciliation"),
+              legacy_campaign_claim(ROLES, "publisher")):
+            guard = FacebookCommunityGuard()
+            lease = await asyncio.to_thread(guard.command, "begin")
+            token = lease.get("token") if lease.get("acquired") else None
+            if not token:
+                return {**outcome, "status": "publisher_reconciliation_role_busy"}
+            try:
+                claim = await asyncio.to_thread(guard.command, "claim", token, group)
+                if not claim.get("owned"):
+                    return {**outcome, "status": "publisher_reconciliation_group_busy"}
+                latest = json.loads(ledger.read_text(encoding="utf-8-sig"))
+                prior = publisher_outcomes(latest)
+                if (intent not in latest.get("in_progress_actions", ())
+                        or any(row.get("reconciles_action_id") == action for row in prior)):
+                    return {**outcome, "status": "publisher_reconciliation_already_settled"}
+                proposal = {"group_id": group, "caption": intent["caption"], "photo": {"sha256": intent["photo_sha256"]}}
+                async with asyncio.timeout(65), async_playwright() as playwright:
+                    browser = await playwright.chromium.launch_persistent_context(
+                        str(PROFILE), channel="chrome", headless=True, viewport={"width": 1440, "height": 900})
+                    try:
+                        page = browser.pages[0]
+                        if await profile_checked(browser, page):
+                            proof = await GroupPublisherBrowser(page, page, proposal).reload_and_reconcile(proposal)
+                            if saved_publisher_proof_matches(intent, proof, prior):
+                                status = proof["status"]
+                                receipt = {**intent, **{key: proof[key] for key in ("status", "post_id", "permalink", "evidence_ref")},
+                                           "verified_at": datetime.now(timezone.utc).isoformat(), "reconciles_action_id": action,
+                                           "action_id": action + "-" + status}
+                                collection = ("automated_action_receipts" if status == "published_verified"
+                                              else "moderation_reconciliation_receipts")
+                                if (await asyncio.to_thread(guard.append, token, collection, receipt)).get("saved"):
+                                    outcome.update(status=status, post_id=receipt["post_id"], permalink=receipt["permalink"])
+                    finally:
+                        await browser.close()
+            finally:
+                await asyncio.to_thread(guard.command, "finish", token)
+    except (InferenceBusy, LegacyCampaignBusy):
+        return {**outcome, "status": "publisher_reconciliation_profile_busy"}
+    except (BrowserError, OSError, ValueError, RuntimeError, TimeoutError, subprocess.SubprocessError) as error:
+        outcome["failure_type"] = type(error).__name__
+    staged = checked.with_suffix(".tmp")
+    staged.write_text(json.dumps(outcome, indent=2), encoding="utf-8")
+    staged.replace(checked)
+    return outcome
+
+
 async def send_current_group_proposal():
     from facebook_native_publisher import FacebookCommunityGuard, publish_owned_group
     from local_inference_lock import InferenceBusy, inference_lock

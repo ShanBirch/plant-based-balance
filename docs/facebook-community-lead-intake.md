@@ -84,6 +84,10 @@ bytes from the rendered attachment before submitting.
 When Facebook shows the result as a Published list item, the publisher
 follows the exact View in Group link and verifies the caption, author and
 photo on the canonical post before recording delivery.
+The scheduled publisher checks one due unsettled local intent using
+its matching on-disk attempt and the shared ledger. It reads Published
+and Pending under the original ownership guard and records exact proof
+against the original action. This path never opens a composer or posts.
 The approved Christmas offer runs through 24 December. It uses approved
 rabbit-free media and one CHRISTMAS Messenger invitation where the rules
 permit. An unmatched native publication or a group condition the runner

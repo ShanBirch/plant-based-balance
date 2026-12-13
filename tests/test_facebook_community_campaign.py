@@ -1,6 +1,7 @@
 import csv
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -14,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from facebook_community_join import (discovery_rotation, membership_region, pending_approval_queue,
                                      recheck_approval, scoped_membership_controls, truthful_answer, update_membership)
 from facebook_community_support import ROTATION, next_group, support_group_held, supported_source
-from facebook_group_publisher import LOCAL_OWNER_RULE, group_offer_route, retryable_group_proposal
+from facebook_group_publisher import (LOCAL_OWNER_RULE, due_publisher_reconciliation, group_offer_route,
+                                      retryable_group_proposal)
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
                                          checkpoint_for_review, native_about_route_key, publisher_candidate_order,
                                          resume_publisher_scan, verified_silent_guidance)
@@ -184,6 +186,28 @@ class MembershipHeaderTest(unittest.IsolatedAsyncioTestCase):
 
 
 class PublisherCoverageTest(unittest.TestCase):
+    def test_publisher_reconciles_only_an_unsettled_exact_local_intent(self):
+        now = datetime.now(timezone.utc)
+        identifier = "a" * 64
+        intent = {"action_id": "local-publisher-" + identifier, "action_kind": "group_post",
+                  "group_id": "123456", "status": "activation_intent", "caption": "Exact saved caption",
+                  "photo_sha256": "b" * 64, "created_at": (now - timedelta(minutes=5)).isoformat()}
+        state = {"in_progress_actions": [None, intent], "automated_action_receipts": [None]}
+        with tempfile.TemporaryDirectory() as directory:
+            runs = Path(directory)
+            self.assertEqual(due_publisher_reconciliation(state, runs, now), (None, None))
+            attempt = runs / (identifier + ".publisher-attempt.json")
+            attempt.write_text(json.dumps({**intent, "caption": "Changed"}), encoding="utf-8")
+            self.assertEqual(due_publisher_reconciliation(state, runs, now), (None, None))
+            attempt.write_text(json.dumps(intent), encoding="utf-8")
+            selected, checkpoint = due_publisher_reconciliation(state, runs, now)
+            self.assertEqual(selected, intent)
+            checkpoint.touch()
+            self.assertEqual(due_publisher_reconciliation(state, runs, now), (None, None))
+            self.assertEqual(due_publisher_reconciliation(state, runs, now + timedelta(minutes=16))[0], intent)
+            state["moderation_reconciliation_receipts"] = [{"reconciles_action_id": intent["action_id"]}]
+            self.assertEqual(due_publisher_reconciliation(state, runs, now + timedelta(minutes=16)), (None, None))
+
     def test_publisher_resumes_only_a_fresh_proposal_held_before_activation(self):
         start = datetime(2026, 12, 13, tzinfo=timezone.utc)
         proposal = {"group_id": "123456", "reviewed_at": start.isoformat()}
