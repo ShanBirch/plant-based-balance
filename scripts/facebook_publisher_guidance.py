@@ -12,26 +12,29 @@ POLICY_CUES = re.compile(
     r"(?:local businesses|local owners|local providers|residents?|members) only|only local|"
     r"keep (?:it|posts|content) local|must (?:be (?:locally )?based|live|reside|register)|"
     r"for sale|solicit\w*|self[- ]?promotion|selling|sell|marketplace|paid|sponsored|"
-    r"megathread|approval|permission|moderation queue|once per|per day|per week|"
+    r"megathread|approval|permission|moderation queue|once per|per day|per week|per month|"
+    r"once (?:a day|a week|a month|daily|weekly|monthly)|"
     r"only (?:on )?(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)|"
     r"(?:mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?) only|"
     r"link(?:s)? only|register with (?:an? )?admin)\b", re.I,
 )
 FEATURED_COMPLETE = {"native_featured_not_offered", "native_featured_empty", "native_featured_cards_complete"}
 FORMAL_COMPLETE = {"rules_text_for_review", "rules_section_not_rendered"}
+ABOUT_COMPLETE = {"native_about_description_text_verified", "native_about_description_absent_verified"}
 
 
 def verified_silent_guidance(evidence):
     if not isinstance(evidence, dict) or evidence.get("formal_status") not in FORMAL_COMPLETE:
         return False
-    if (evidence.get("about_status") != "native_about_description_text_verified"
+    if (evidence.get("about_status") not in ABOUT_COMPLETE
             or evidence.get("featured_status") not in FEATURED_COMPLETE):
         return False
     collections = [evidence.get(name) for name in ("formal_lines", "about_lines", "featured_lines")]
     if any(not isinstance(part, list) or any(not isinstance(line, str) for line in part) for part in collections):
         return False
     formal, about, featured = collections
-    if not about or bool(formal) != (evidence["formal_status"] == "rules_text_for_review"):
+    if (bool(about) != (evidence["about_status"] == "native_about_description_text_verified")
+            or bool(formal) != (evidence["formal_status"] == "rules_text_for_review")):
         return False
     if bool(featured) != (evidence["featured_status"] == "native_featured_cards_complete"):
         return False
@@ -47,6 +50,18 @@ def exact_group_route(url, group, sections):
     root = f"/groups/{group}"
     return ((address.scheme, address.netloc) == ("https", "www.facebook.com")
             and address.path.rstrip("/") in {root + section for section in sections})
+
+
+def native_about_route_key(native, group):
+    if native.get("native_group_key") != group:
+        return None
+    address = urlsplit(native.get("about_url") or "")
+    path = re.fullmatch(r"/groups/([a-zA-Z0-9][a-zA-Z0-9_.-]*)/about/?", address.path)
+    if ((address.scheme, address.netloc) != ("https", "www.facebook.com")
+            or address.query or address.fragment or not path):
+        return None
+    key = path[1]
+    return key if key == group or not key.isdigit() else None
 
 
 def publisher_candidate_order(rotation, checkpoints):
@@ -189,18 +204,33 @@ async def capture_featured_guidance(page, group, title):
         if not await controls.count():
             # No tab alone is insufficient: verify a loaded discussion and its full set of
             # familiar navigation affordances, and refuse uninspected inline Featured content.
-            about_nav = page.get_by_role("tab", name="About", exact=True).or_(
-                page.get_by_role("link", name="About", exact=True)).filter(visible=True)
-            discussion_nav = page.get_by_role("tab", name="Discussion", exact=True).or_(
-                page.get_by_role("link", name="Discussion", exact=True)).filter(visible=True)
-            people_nav = page.get_by_role("tab", name=re.compile(r"^(?:People|Members)$", re.I)).or_(
-                page.get_by_role("link", name=re.compile(r"^(?:People|Members)$", re.I))).filter(visible=True)
             activity = page.get_by_role("article").filter(visible=True).or_(page.get_by_role(
                 "button", name=re.compile(r"^Write something(?:[. …!?]|$)", re.I)).filter(visible=True))
-            cue = page.get_by_text(featured_name, exact=True).filter(visible=True)
             await activity.first.wait_for(timeout=4500)
-            if (await about_nav.count() == await discussion_nav.count() == await people_nav.count() == 1
-                    and not await cue.count() and not await page.get_by_role("progressbar").filter(visible=True).count()):
+            nav_complete = await page.evaluate(r"""group => {
+                const visible = node => node.getClientRects().length && !node.closest('[aria-hidden=true],[inert]');
+                const prefix = '/groups/' + group;
+                const links = [...document.querySelectorAll('a[role=tab][href]')].filter(visible);
+                const exact = (label, routes) => links.filter(link => {
+                    const url = new URL(link.href);
+                    return label.test(link.innerText.trim()) && url.origin === location.origin &&
+                        routes.some(route => url.pathname.replace(/\/$/, '') === prefix + route);
+                });
+                const tabs = [exact(/^About$/i, ['/about']), exact(/^Discussion$/i, ['', '/discussion']),
+                    exact(/^(?:People|Members)$/i, ['/people', '/members'])];
+                if (tabs.some(group => group.length !== 1)) return false;
+                let rail = tabs[0][0].parentElement;
+                while (rail && !tabs.every(row => rail.contains(row[0]))) rail = rail.parentElement;
+                if (!rail || rail === document.body ||
+                    [...rail.querySelectorAll('button,[role=tab],[role=button],[role=progressbar],[aria-busy=true]')]
+                        .some(node => visible(node) && (node.matches('[role=progressbar],[aria-busy=true]') ||
+                            /^(?:More(?: tabs)?|Featured|Announcements)$/i.test(
+                                (node.getAttribute('aria-label') || node.innerText).trim())))) return false;
+                return ![...document.querySelectorAll('main :is(h1,h2,h3,h4,[role=heading],[role=button]),'
+                    + '[role=main] :is(h1,h2,h3,h4,[role=heading],[role=button])')]
+                    .some(node => visible(node) && /^(?:Featured|Announcements)$/i.test(node.innerText.trim()));
+            }""", group)
+            if nav_complete:
                 return {"status": "native_featured_not_offered", "lines": []}
             return {"status": "featured_availability_unverified", "lines": []}
     if await controls.count() != 1:
@@ -253,11 +283,14 @@ async def read_publisher_guidance(page, group, title, native):
     if formal == "rules_text_for_review" and POLICY_CUES.search(" ".join(lines)):
         return result
     try:
-        about = await publisher_about_description(page, group, title)
-        result.update(about_status=about["status"], about_lines=about.get("lines", []))
-        if about.get("status") != "native_about_description_text_verified":
+        route_key = native_about_route_key(native, group)
+        if route_key is None:
             return result
-        featured = await capture_featured_guidance(page, group, title)
+        about = await publisher_about_description(page, route_key, title)
+        result.update(about_status=about["status"], about_lines=about.get("lines", []))
+        if about.get("status") not in ABOUT_COMPLETE:
+            return result
+        featured = await capture_featured_guidance(page, route_key, title)
         result.update(featured_status=featured["status"], featured_lines=featured["lines"])
     except (BrowserError, TimeoutError, OSError, ValueError):
         result["featured_status"] = "native_guidance_needs_recheck"

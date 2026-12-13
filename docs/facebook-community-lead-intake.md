@@ -71,6 +71,11 @@ eligible groups, and saves each native review in the existing publisher
 checkpoints. A group can qualify when the native About, rules and Featured
 checks complete and reveal no commercial rule. An incomplete surface or a
 followed Facebook Page without a group discussion composer cannot qualify.
+The native review can recognise a loaded About page with membership
+metadata and no description, and a loaded discussion tab rail that does
+not expose Featured. A real posting frequency still applies when visible.
+The local runner can review up to three native candidates per pass while
+keeping a bounded browser budget and a single-publish ceiling.
 The approved Christmas offer runs through 24 December. It uses approved
 rabbit-free media and one CHRISTMAS Messenger invitation where the rules
 permit. An unmatched native publication or a group condition the runner
@@ -84,6 +89,10 @@ composer, then requires a native reload and shared receipt. The first
 supported native paths cover text posts and a single verifiable image with a
 fully verifiable thread. Gemma assesses the exact image locally. Video,
 multi-image or incomplete threads remain pending review.
+Visible comment links can locate the exact parent post. The worker reopens
+the parent and binds its own timestamp, author, caption, complete comment
+history and Shannon's composer, including when Facebook uses nested
+dialogs. A comment permalink alone never qualifies a post.
 
 The public reply job operates under its own shared claim. It can submit a
 Gemma draft when the exact incoming comment is current, ordinary, unanswered

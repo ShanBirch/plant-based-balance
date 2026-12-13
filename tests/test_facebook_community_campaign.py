@@ -16,7 +16,7 @@ from facebook_community_join import (discovery_rotation, membership_region, pend
 from facebook_community_support import ROTATION, next_group, support_group_held, supported_source
 from facebook_group_publisher import LOCAL_OWNER_RULE, group_offer_route
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
-                                         checkpoint_for_review, publisher_candidate_order,
+                                         checkpoint_for_review, native_about_route_key, publisher_candidate_order,
                                          resume_publisher_scan, verified_silent_guidance)
 
 
@@ -184,12 +184,22 @@ class MembershipHeaderTest(unittest.IsolatedAsyncioTestCase):
 
 
 class PublisherCoverageTest(unittest.TestCase):
+    def test_publisher_binds_the_visible_about_alias_to_the_verified_group(self):
+        native = {"native_group_key": "123456", "about_url": "https://www.facebook.com/groups/community.hub/about/"}
+        self.assertEqual(native_about_route_key(native, "123456"), "community.hub")
+        self.assertIsNone(native_about_route_key(native, "543210"))
+        self.assertIsNone(native_about_route_key({**native,
+                                                   "about_url": "https://www.facebook.com/groups/654321/about/"}, "123456"))
+
     def test_silent_rules_require_successful_about_and_featured_checks(self):
         evidence = {"formal_status": "rules_section_not_rendered", "formal_lines": [],
                     "about_status": "native_about_description_text_verified",
                     "about_lines": ["A community for sharing news and local events."],
                     "featured_status": "native_featured_not_offered", "featured_lines": []}
         self.assertTrue(verified_silent_guidance(evidence))
+        self.assertTrue(verified_silent_guidance({**evidence, "about_status": "native_about_description_absent_verified",
+                                                 "about_lines": []}))
+        self.assertFalse(verified_silent_guidance({**evidence, "about_lines": []}))
         self.assertIsNone(group_offer_route("Community", evidence["about_lines"], ""))
         self.assertTrue(group_offer_route(
             "Community", evidence["about_lines"], "", silent_guidance=evidence)["messenger_cta"])
@@ -202,6 +212,7 @@ class PublisherCoverageTest(unittest.TestCase):
             {"about_lines": ["Keep posts local."]},
             {"about_lines": ["Local residents only."]},
             {"about_lines": ["Posts on Sundays only."]},
+            {"formal_status": "rules_text_for_review", "formal_lines": ["Post once a week only."]},
         ):
             with self.subTest(update=update):
                 self.assertFalse(verified_silent_guidance({**evidence, **update}))

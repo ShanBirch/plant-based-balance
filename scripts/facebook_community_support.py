@@ -68,6 +68,64 @@ SCAN = r"""group => {
     return [...results.values()].slice(0, 12);
 }"""
 
+POST_HINTS = r"""group => {
+    const pattern = new RegExp('^/groups/' + group + '/(?:posts|permalink)/([0-9]+)/?$');
+    const posts = [...document.querySelectorAll('main a[href],[role=main] a[href]')].flatMap(link => {
+        if (!link.getClientRects().length || link.closest('[aria-hidden=true],[inert]')) return [];
+        const url = new URL(link.href);
+        const match = pattern.exec(url.pathname);
+        return url.origin === location.origin && match ? [match[1]] : [];
+    });
+    return [...new Set(posts)].slice(0, 12);
+}"""
+
+POST_DIALOG = r"""({group, post}) => {
+    const visible = n => n.getClientRects().length && !n.closest('[aria-hidden=true],[inert]');
+    const selector = '[data-ad-preview="message"],[data-ad-comet-preview="message"]';
+    const scopes = new Map();
+    for (const message of document.querySelectorAll('[role=dialog] ' + selector.replaceAll(',', ',[role=dialog] '))) {
+        if (!visible(message) || message.closest('[aria-label^="Comment by"],[aria-label^="Reply by"]')) continue;
+        const dialog = message.closest('[role=dialog]');
+        const same = n => visible(n) && n.closest('[role=dialog]') === dialog &&
+            !n.closest('[aria-label^="Comment by"],[aria-label^="Reply by"]');
+        const links = [...dialog.querySelectorAll('a[href]')].filter(same);
+        const timestamp = links.filter(a => {
+            const u = new URL(a.href);
+            return u.origin === location.origin && !u.searchParams.has('comment_id') &&
+                !u.searchParams.has('reply_comment_id') &&
+                ['/posts/', '/permalink/'].some(route => u.pathname.replace(/\/$/, '') === '/groups/' + group + route + post);
+        });
+        const authors = new Map(links.flatMap(a => {
+            const u = new URL(a.href);
+            const match = new RegExp('^/groups/' + group + '/user/([0-9]+)/?$').exec(u.pathname);
+            const name = a.innerText.trim();
+            return u.origin === location.origin && name && match ? [[match[1], name]] : [];
+        }));
+        if (!timestamp.length) continue;
+        if (timestamp.length !== 1 || authors.size !== 1 || scopes.has(dialog)) return null;
+        const [author_id, author] = [...authors][0];
+        const ageTexts = [timestamp[0].getAttribute('aria-label'), timestamp[0].getAttribute('title'),
+            timestamp[0].innerText, timestamp[0].textContent].filter(Boolean);
+        const ages = ageTexts.map(text => text.trim().match(/^(\d{1,2})\s*(m|min|h|hr|hours?|d|days?)(?:\s+ago)?$/i));
+        const age = ages.find(Boolean);
+        const time = timestamp[0].querySelector('time[datetime]')?.getAttribute('datetime');
+        const ageHours = time && Number.isFinite(Date.parse(time)) ? (Date.now() - Date.parse(time)) / 3600000 :
+            age ? (Number(age[1]) + 1) * (age[2].startsWith('d') ? 24 : age[2].startsWith('h') ? 1 : 1/60) :
+            ageTexts.some(text => /^(?:just now|now)$/i.test(text.trim())) ? 1/60 : null;
+        timestamp[0].setAttribute('data-balance-support-time-link', post);
+        const images = [...dialog.querySelectorAll('img')].filter(n => same(n) && n.clientWidth >= 120 && n.clientHeight >= 100);
+        if (images.length > 1 || [...dialog.querySelectorAll('video,iframe,a[download]')].some(same) ||
+            /^(?:Shannon Birch|Anonymous member|[A-Za-z]+[0-9]{3,})$/i.test(author)) return null;
+        const truncated = [...message.querySelectorAll('button,[role=button]')].filter(same)
+            .some(n => /^(?:see|show) more$/i.test((n.getAttribute('aria-label') || n.innerText).trim()));
+        dialog.setAttribute('data-balance-support-post', post);
+        if (images.length === 1) images[0].setAttribute('data-balance-support-image', post);
+        scopes.set(dialog, {post_id:post, author_id, author, text:message.innerText.trim(), truncated,
+            image:images.length === 1 ? images[0].currentSrc : null, age_hours:ageHours});
+    }
+    return scopes.size === 1 ? [...scopes.values()][0] : null;
+}"""
+
 
 def next_group(cursor):
     if not isinstance(cursor, str):
@@ -132,6 +190,8 @@ def draft_support(candidate, image_png=None):
             "natural encouraging observation is enough. Quote a meaningful exact source detail separately. "
             "No experience claims, endorsements, advice, questions, offers, promotion, links, names or invitation. "
             "Return empty fields for personal distress, sales offers, sensitive or unclear content.", context, schema, 92)
+        if not isinstance(result, dict):
+            return None
         text, detail = result.get("draft", "").strip(), result.get("detail", "").strip()
         if (not 8 <= len(text) <= 160 or not 8 <= len(detail) <= 140 or detail.casefold() not in candidate["text"].casefold()
                 or re.search(r"https?://|www\.|[?$@#0-9]|\b(?:my clients?|I use|I love your|I went|DM|coaching|"
@@ -146,14 +206,50 @@ def draft_support(candidate, image_png=None):
 
 
 async def read_exact_post(page, group, candidate):
-    from run_facebook_public_reply_review import show_all_exact_post_comments
+    from playwright.async_api import TimeoutError as BrowserTimeout
+    from run_facebook_public_reply_review import show_all_exact_post_comments, stays_on_exact_post
 
     post = candidate["post_id"]
-    await page.goto(f"{FACEBOOK}/groups/{group}/posts/{post}/", wait_until="domcontentloaded", timeout=12000)
-    await page.get_by_role("article").filter(visible=True).first.wait_for(timeout=5000)
-    found = await page.evaluate(SCAN, group)
+    group_path = "/groups/" + group
+    target = {"groupPath": group_path, "postsPath": group_path + "/posts/" + post,
+              "permalinkPath": group_path + "/permalink/" + post, "postId": post}
+    await page.goto(FACEBOOK + target["postsPath"] + "/", wait_until="domcontentloaded", timeout=12000)
+    try:
+        await page.locator(
+            ':is([role=dialog],[role=article],article) :is([data-ad-preview=message],[data-ad-comet-preview=message])'
+            ':not(:is([aria-hidden=true],[inert]) *)').filter(visible=True).first.wait_for(timeout=6500)
+    except BrowserTimeout:
+        return None
+    if not stays_on_exact_post(page.url, target):
+        return None
+    dialog_post = await page.evaluate(POST_DIALOG, {"group": group, "post": post})
+    if dialog_post is not None:
+        age = dialog_post.pop("age_hours")
+        if age is None:
+            timestamp = page.locator(f'[data-balance-support-time-link="{post}"]').filter(visible=True)
+            if await timestamp.count() != 1:
+                return None
+            try:
+                await timestamp.hover(timeout=2200)
+                await page.wait_for_timeout(350)
+            except BrowserTimeout:
+                return None
+            absolute = await timestamp.evaluate(r"""link => {
+                const nodes = (link.getAttribute('aria-describedby') || '').split(/\s+/)
+                    .map(id => document.getElementById(id)).filter(node => node?.matches('[role=tooltip]') && node.getClientRects().length);
+                if (nodes.length !== 1 || !/\b20\d\d\b/.test(nodes[0].innerText)) return null;
+                const day = Date.parse(nodes[0].innerText);
+                return Number.isFinite(day) ? (Date.now() - day) / 3600000 : null;
+            }""")
+            age = absolute
+        if age is None or not 0 <= age <= 72:
+            return None
+        found = [dialog_post]
+    else:
+        found = await page.evaluate(SCAN, group)
     card = page.locator(f'[data-balance-support-post="{post}"]').filter(visible=True)
-    matches = [item for item in found if item["post_id"] == post and item["author_id"] == candidate["author_id"]]
+    matches = [item for item in found if item["post_id"] == post
+               and ("author_id" not in candidate or item["author_id"] == candidate["author_id"])]
     if await card.count() != 1 or len(matches) != 1:
         return None
     current = matches[0]
@@ -162,17 +258,21 @@ async def read_exact_post(page, group, candidate):
         if await expand.count() != 1:
             return None
         await expand.click(timeout=3500)
-        expanded = await page.evaluate(SCAN, group)
+        if dialog_post is not None:
+            updated = await page.evaluate(POST_DIALOG, {"group": group, "post": post})
+            if not updated:
+                return None
+            updated.pop("age_hours")
+            expanded = [updated]
+        else:
+            expanded = await page.evaluate(SCAN, group)
         complete = [item for item in expanded if item["post_id"] == post
-                    and item["author_id"] == candidate["author_id"] and not item["truncated"]]
+                    and item["author_id"] == current["author_id"] and not item["truncated"]]
         if len(complete) != 1:
             return None
         current = complete[0]
-    if not candidate["truncated"] and current != candidate:
+    if candidate.get("truncated") is False and current != candidate:
         return None
-    group_path = "/groups/" + group
-    target = {"groupPath": group_path, "postsPath": group_path + "/posts/" + post,
-              "permalinkPath": group_path + "/permalink/" + post, "postId": post}
     if await show_all_exact_post_comments(page, target):
         await page.wait_for_timeout(600)
     if not await card.evaluate(r"""node => {
@@ -182,13 +282,14 @@ async def read_exact_post(page, group, candidate):
             .filter(visible);
         const labels = [...scope.querySelectorAll('a,span,button,[role=button]')].filter(visible)
             .map(e => ((e.getAttribute('aria-label') || e.innerText || '').trim()));
+        const counts = [...new Set(labels.map(label => label.match(/(?:^|, )(\d+) comments?$/i)?.[1]).filter(Boolean))];
+        const hasMore = labels.some(label => /\b(?:view|show|see|load)\b[^?.]{0,35}\b(?:more|previous|replies)\b/i.test(label));
         if (!comments.length) {
-            return labels.some(label => /^(?:0 comments|No comments yet|Be the first to comment)[.!]?$/i.test(label));
+            return !hasMore && (counts.length === 1 && counts[0] === '0' ||
+                !counts.length && labels.some(label => /^(?:No comments yet|Be the first to comment)[.!]?$/i.test(label)));
         }
-        const counts = [...new Set(labels.map(label => label.match(/^(\d+) comments?$/i)?.[1]).filter(Boolean))];
-        return comments.length <= 5 && counts.length === 1 && Number(counts[0]) === comments.length &&
-            labels.includes('All comments') &&
-            !labels.some(label => /\b(?:view|show|see|load)\b[^?.]{0,35}\b(?:more|previous|replies)\b/i.test(label)) &&
+        return comments.length <= 20 && counts.length === 1 && Number(counts[0]) === comments.length &&
+            labels.includes('All comments') && !hasMore &&
             !comments.some(comment => /\bShannon Birch\b/i.test(comment.getAttribute('aria-label')));
     }"""):
         return None
@@ -198,14 +299,17 @@ async def read_exact_post(page, group, candidate):
 async def native_proof(page, group, post, text):
     await page.reload(wait_until="domcontentloaded", timeout=11000)
     await page.get_by_role("article").filter(visible=True).first.wait_for(timeout=6500)
-    rows = await page.locator('[role=article][aria-label="Comment by Shannon Birch"]').filter(visible=True).evaluate_all(
-        r"""(articles, expected) => articles.flatMap(row => {
-            const own = [...row.querySelectorAll('a[href]')].some(a => new URL(a.href).origin === location.origin &&
-                new URL(a.href).pathname.replace(/\/$/, '').toLowerCase() === '/shazbirch');
+    rows = await page.get_by_role("article", name=re.compile(r"^Comment by Shannon Birch(?:\s|$)")).filter(visible=True).evaluate_all(
+        r"""(articles, {expected, group}) => articles.flatMap(row => {
+            const own = [...row.querySelectorAll('a[href]')].some(a => {
+                const u = new URL(a.href);
+                const path = u.pathname.replace(/\/$/, '').toLowerCase();
+                return u.origin === location.origin && (path === '/shazbirch' || path === '/groups/' + group + '/user/731101562');
+            });
             return own && [...row.querySelectorAll('div[dir=auto]')].some(n => n.innerText.trim() === expected)
                 ? [...row.querySelectorAll('a[href*="comment_id="]')].filter(a => a.closest('[role=article]') === row)
                     .map(a => a.href) : [];
-        })""", text)
+        })""", {"expected": text, "group": group})
     exact = {}
     for value in rows:
         uri = urlsplit(value)
@@ -222,15 +326,13 @@ async def native_proof(page, group, post, text):
 
 
 async def contribute(page, guard, token, group, candidate, roles, context):
-    state = json.loads((roles / "run-progress.json").read_text(encoding="utf-8-sig"))
-    if (not supported_source(state, context, candidate) or protected_messenger_recipient(roles, candidate["author_id"])
-            or SENSITIVE.search(candidate["text"])):
-        return "source_held"
     observed = await read_exact_post(page, group, candidate)
     if not observed:
         return "exact_public_history_incomplete"
     card, verified = observed
-    if SENSITIVE.search(verified["text"]):
+    state = json.loads((roles / "run-progress.json").read_text(encoding="utf-8-sig"))
+    if (not supported_source(state, context, verified) or protected_messenger_recipient(roles, verified["author_id"])
+            or SENSITIVE.search(verified["text"])):
         return "source_held"
     image = None
     if verified["image"]:
@@ -247,7 +349,7 @@ async def contribute(page, guard, token, group, candidate, roles, context):
     card, _ = current
     # Bind the one visible composer to this card or its single post dialog.
     dialog = page.get_by_role("dialog").filter(visible=True, has=card)
-    area = dialog if await dialog.count() == 1 else card
+    area = card if await card.get_attribute("role") == "dialog" or await dialog.count() != 1 else dialog
     box = area.locator('[contenteditable=true][role=textbox]').filter(visible=True)
     if not await box.count():
         open_control = card.get_by_role("button", name="Comment", exact=True).filter(visible=True)
@@ -259,13 +361,16 @@ async def contribute(page, guard, token, group, candidate, roles, context):
         box = area.locator('[contenteditable=true][role=textbox]').filter(visible=True)
     if await box.count() != 1 or (await box.inner_text()).strip():
         return "exact_empty_comment_composer_unavailable"
-    submit = area.get_by_role("button", name=re.compile(r"^(?:Comment|Post comment|Send comment)$", re.I)).filter(visible=True)
+    identity = (await box.get_attribute("aria-label") or await box.get_attribute("aria-placeholder") or "").strip()
+    if not re.fullmatch(r"(?:Comment|Answer|Write a comment) as Shannon(?: Birch)?", identity, re.I):
+        return "exact_comment_identity_unverified"
+    submit = area.get_by_role("button", name=re.compile(r"^(?:Comment|Post(?: comment)?|Send comment)$", re.I)).filter(visible=True)
     await box.fill(draft, timeout=4000)
     if await submit.count() != 1 or not await submit.is_enabled() or await box.inner_text() != draft:
         return "scoped_public_submit_unverified"
     action = f"local-community-support-{candidate['post_id']}"
     intent = {"action_id": action, "group_id": group, "post_id": candidate["post_id"],
-              "author_id": candidate["author_id"], "action_kind": "community_support", "status": "activation_intent",
+              "author_id": verified["author_id"], "action_kind": "community_support", "status": "activation_intent",
               "text": draft, "source": page.url, "created_at": datetime.now(timezone.utc).isoformat()}
     if not (await asyncio.to_thread(guard.append, token, "in_progress_actions", intent)).get("saved"):
         return "support_intent_unverified"
@@ -331,15 +436,26 @@ async def run_support():
                         return {"status": "support_group_rules_or_membership_unverified", "group_id": group}
                     await page.goto(candidate_group["url"], wait_until="domcontentloaded", timeout=12000)
                     await page.get_by_role("article").filter(visible=True).first.wait_for(timeout=6000)
-                    candidates = await page.evaluate(SCAN, group)
-                    for source in candidates[:5]:
+                    candidates = {}
+                    for step in range(3):
+                        if step:
+                            await page.mouse.wheel(0, 780)
+                            await page.wait_for_timeout(650)
+                        for source in await page.evaluate(SCAN, group):
+                            candidates[source["post_id"]] = source
+                        for post in await page.evaluate(POST_HINTS, group):
+                            candidates.setdefault(post, {"post_id": post})
+                        if len(candidates) >= 8:
+                            break
+                    for source in sorted(candidates.values(), key=lambda row: "author_id" not in row)[:5]:
                         candidates_reviewed += 1
                         outcome = await contribute(page, guard, token, group, source, ROLES, group_context_proof)
                         outcomes.append(outcome)
                         if outcome == "support_intent_requires_reconciliation":
                             break
                     await asyncio.to_thread(guard.command, "cursor", token, following)
-                    return {"status": "bounded_support_scan", "group_id": group, "reviewed": candidates_reviewed,
+                    return {"status": "bounded_support_scan", "group_id": group, "observed_post_links": len(candidates),
+                            "reviewed": candidates_reviewed,
                             "outcomes": outcomes, "verified_comments": outcomes.count("community_support_verified"),
                             "coverage_complete": False}
                 finally:

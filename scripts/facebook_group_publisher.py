@@ -254,9 +254,9 @@ async def send_current_group_proposal():
         return {"status": "existing_publisher_controller_deferred", "submissions": 0}
 
     async def execute():
-        with (inference_lock(path=BROWSER_LOCK, wait_seconds=8, owner="facebook_native_group_publisher"),
+        with (inference_lock(path=BROWSER_LOCK, wait_seconds=24, owner="facebook_native_group_publisher"),
               legacy_campaign_claim(ROLES, "publisher")):
-            async with asyncio.timeout(145), async_playwright() as p:
+            async with asyncio.timeout(125), async_playwright() as p:
                 browser = await p.chromium.launch_persistent_context(str(PROFILE), channel="chrome", headless=True,
                                                                       viewport={"width": 1440, "height": 900})
                 try:
