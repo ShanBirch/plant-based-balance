@@ -224,6 +224,17 @@ OPENING = ("If your training keeps slipping when December gets busy, pick two sh
 MARKER = "Balance offers live Zoom coaching and online programming."
 
 
+def retryable_group_proposal(proposal, last_delivery, recorded_at, now):
+    if last_delivery.get("status") != "facebook_profile_busy" or last_delivery.get("submissions") != 0:
+        return False
+    try:
+        reviewed = datetime.fromisoformat(proposal["reviewed_at"])
+        return (last_delivery.get("group_id", proposal["group_id"]) == proposal["group_id"]
+                and reviewed <= recorded_at <= now and now - reviewed <= timedelta(minutes=8))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 async def send_current_group_proposal():
     from facebook_native_publisher import FacebookCommunityGuard, publish_owned_group
     from local_inference_lock import InferenceBusy, inference_lock
@@ -275,7 +286,7 @@ async def send_current_group_proposal():
     try:
         outcome = await execute()
     except (InferenceBusy, LegacyCampaignBusy):
-        outcome = {"status": "facebook_profile_busy", "submissions": 0}
+        outcome = {"status": "facebook_profile_busy", "submissions": 0, "group_id": proposal["group_id"]}
     except (TimeoutError, OSError, RuntimeError):
         outcome = {"status": "publisher_requires_exact_reconciliation", "submissions": None}
     report_path = RUNS / "local-native-publisher-outcome.json"

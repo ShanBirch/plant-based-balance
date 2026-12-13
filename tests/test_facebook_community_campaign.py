@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from facebook_community_join import (discovery_rotation, membership_region, pending_approval_queue,
                                      recheck_approval, scoped_membership_controls, truthful_answer, update_membership)
 from facebook_community_support import ROTATION, next_group, support_group_held, supported_source
-from facebook_group_publisher import LOCAL_OWNER_RULE, group_offer_route
+from facebook_group_publisher import LOCAL_OWNER_RULE, group_offer_route, retryable_group_proposal
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
                                          checkpoint_for_review, native_about_route_key, publisher_candidate_order,
                                          resume_publisher_scan, verified_silent_guidance)
@@ -184,6 +184,17 @@ class MembershipHeaderTest(unittest.IsolatedAsyncioTestCase):
 
 
 class PublisherCoverageTest(unittest.TestCase):
+    def test_publisher_resumes_only_a_fresh_proposal_held_before_activation(self):
+        start = datetime(2026, 12, 13, tzinfo=timezone.utc)
+        proposal = {"group_id": "123456", "reviewed_at": start.isoformat()}
+        busy = {"status": "facebook_profile_busy", "submissions": 0, "group_id": "123456"}
+        observed = start + timedelta(seconds=20)
+        now = start + timedelta(minutes=5)
+        self.assertTrue(retryable_group_proposal(proposal, busy, observed, now))
+        self.assertFalse(retryable_group_proposal(proposal, {**busy, "group_id": "654321"}, observed, now))
+        self.assertFalse(retryable_group_proposal(proposal, {**busy, "submissions": None}, observed, now))
+        self.assertFalse(retryable_group_proposal(proposal, busy, observed, now + timedelta(minutes=4)))
+
     def test_publisher_binds_the_visible_about_alias_to_the_verified_group(self):
         native = {"native_group_key": "123456", "about_url": "https://www.facebook.com/groups/community.hub/about/"}
         self.assertEqual(native_about_route_key(native, "123456"), "community.hub")
