@@ -433,7 +433,12 @@ async def run_support():
                             or native.get("rules_status") != "rules_text_for_review" or not native.get("rule_lines")
                             or POST_RESTRICTION.search(" ".join(native["rule_lines"]))):
                         await asyncio.to_thread(guard.command, "cursor", token, following)
-                        return {"status": "support_group_rules_or_membership_unverified", "group_id": group}
+                        return {"status": "support_group_rules_or_membership_unverified", "group_id": group,
+                                "native_group_status": native.get("native_group_status"),
+                                "membership_control": native.get("membership_control"),
+                                "rules_status": native.get("rules_status"),
+                                "comment_restriction_visible": bool(POST_RESTRICTION.search(
+                                    " ".join(native.get("rule_lines") or [])))}
                     await page.goto(candidate_group["url"], wait_until="domcontentloaded", timeout=12000)
                     await page.get_by_role("article").filter(visible=True).first.wait_for(timeout=6000)
                     candidates = {}

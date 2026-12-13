@@ -76,9 +76,11 @@ metadata and no description, and a loaded discussion tab rail that does
 not expose Featured. A real posting frequency still applies when visible.
 The local runner can review up to three native candidates per pass while
 keeping a bounded browser budget and a single-publish ceiling.
-A fresh exact proposal deferred while the profile was busy can be
-rechecked by the next scheduled publisher run. It goes through the same
-native ownership, group and delivery checks.
+A fresh exact proposal held before activation by profile contention or
+incomplete composer readback can be rechecked by the next scheduled run.
+The publisher waits for the ordinary group composer to load, binds the
+dialog containing the post editor and reads the exact approved image
+bytes from the rendered attachment before submitting.
 The approved Christmas offer runs through 24 December. It uses approved
 rabbit-free media and one CHRISTMAS Messenger invitation where the rules
 permit. An unmatched native publication or a group condition the runner

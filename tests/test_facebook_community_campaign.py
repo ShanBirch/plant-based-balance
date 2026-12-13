@@ -191,6 +191,9 @@ class PublisherCoverageTest(unittest.TestCase):
         observed = start + timedelta(seconds=20)
         now = start + timedelta(minutes=5)
         self.assertTrue(retryable_group_proposal(proposal, busy, observed, now))
+        composer = {**busy, "status": "native_composer_readback_required", "activation_attempted": False}
+        self.assertTrue(retryable_group_proposal(proposal, composer, observed, now))
+        self.assertFalse(retryable_group_proposal(proposal, {**composer, "activation_attempted": True}, observed, now))
         self.assertFalse(retryable_group_proposal(proposal, {**busy, "group_id": "654321"}, observed, now))
         self.assertFalse(retryable_group_proposal(proposal, {**busy, "submissions": None}, observed, now))
         self.assertFalse(retryable_group_proposal(proposal, busy, observed, now + timedelta(minutes=4)))

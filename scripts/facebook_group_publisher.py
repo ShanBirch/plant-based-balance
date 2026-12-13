@@ -140,7 +140,7 @@ class GroupPublisherBrowser:
         return self.reviewed
 
     def dialog(self):
-        return self.page.get_by_role("dialog").filter(visible=True)
+        return bound_group_composer(self.page)
 
     def button(self):
         return self.dialog().get_by_role("button", name="Post", exact=True).filter(visible=True)
@@ -150,24 +150,22 @@ class GroupPublisherBrowser:
 
         group = proposal["group_id"]
         await self.page.goto(f"https://www.facebook.com/groups/{group}/", wait_until="domcontentloaded", timeout=11000)
-        return await prepare_publisher_composer(self.page, proposal)
+        result = await prepare_publisher_composer(self.page, proposal)
+        self.composer_status = result["status"]
+        return result
 
     async def ready_to_activate(self, proposal):
         from facebook_native_publisher import composer_caption, exact_group_surface
 
         dialog, button = self.dialog(), self.button()
         editor = dialog.get_by_role("textbox").filter(visible=True)
-        file = dialog.locator('input[type=file][accept*="image"]')
         author = dialog.get_by_text("Shannon Birch", exact=True).filter(visible=True)
         if (self.clicked or self.reviewed is None or not exact_group_surface(self.page, proposal["group_id"])
                 or await dialog.count() != 1 or await button.count() != 1 or not await button.is_enabled()
-                or await author.count() != 1 or await editor.count() != 1 or await file.count() != 1
+                or await author.count() != 1 or await editor.count() != 1
                 or composer_caption(await editor.inner_text()) != composer_caption(proposal["caption"])):
             return False
-        digest = await file.evaluate("""async input => input.files.length === 1
-            ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', await input.files[0].arrayBuffer()))]
-                .map(b => b.toString(16).padStart(2, '0')).join('') : null""")
-        return digest == proposal["photo"]["sha256"]
+        return await composer_photo_matches(dialog, proposal["photo"]["sha256"])
 
     async def activate_once(self):
         if not await self.ready_to_activate(self.proposal):
@@ -224,8 +222,42 @@ OPENING = ("If your training keeps slipping when December gets busy, pick two sh
 MARKER = "Balance offers live Zoom coaching and online programming."
 
 
+def bound_group_composer(page):
+    editor = page.get_by_role("textbox", name=re.compile(
+        r"^(?:Create a (?:public |group )?post|Write something)(?:[. …!?]|$)", re.I)).filter(visible=True)
+    return page.get_by_role("dialog", name="Create post", exact=True).filter(visible=True, has=editor)
+
+
+async def composer_photo_matches(dialog, expected_hash):
+    from playwright.async_api import TimeoutError as BrowserTimeout
+
+    preview = dialog.locator('img[src^="blob:"]').filter(visible=True)
+    remove = dialog.get_by_role("button", name="Remove Post Attachment", exact=True).filter(visible=True)
+    try:
+        await preview.first.wait_for(timeout=5500)
+    except BrowserTimeout:
+        return False
+    if await preview.count() != 1 or await remove.count() != 1:
+        return False
+    digest = await preview.evaluate("""async image => {
+        const source = new URL(image.currentSrc || image.src);
+        if (source.protocol !== 'blob:' || source.origin !== location.origin) return null;
+        try { await image.decode(); } catch { return null; }
+        if (image.naturalWidth < 120 || image.naturalHeight < 120) return null;
+        const payload = await fetch(source.href);
+        if (!payload.ok) return null;
+        const bytes = await payload.arrayBuffer();
+        return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
+            .map(value => value.toString(16).padStart(2, '0')).join('');
+    }""")
+    return digest == expected_hash
+
+
 def retryable_group_proposal(proposal, last_delivery, recorded_at, now):
-    if last_delivery.get("status") != "facebook_profile_busy" or last_delivery.get("submissions") != 0:
+    status = last_delivery.get("status")
+    before_activation = (status == "facebook_profile_busy" or (
+        status == "native_composer_readback_required" and last_delivery.get("activation_attempted") is False))
+    if not before_activation or last_delivery.get("submissions") != 0:
         return False
     try:
         reviewed = datetime.fromisoformat(proposal["reviewed_at"])
@@ -279,7 +311,11 @@ async def send_current_group_proposal():
                     async def sole_owner():
                         return current_schedule("publisher") == "PAUSED" and not page.is_closed()
 
-                    return await publish_owned_group(FacebookCommunityGuard(), transport, proposal, sole_owner, RUNS)
+                    outcome = await publish_owned_group(FacebookCommunityGuard(), transport, proposal, sole_owner, RUNS)
+                    outcome["group_id"] = proposal["group_id"]
+                    if status := getattr(transport, "composer_status", None):
+                        outcome["native_composer_status"] = status
+                    return outcome
                 finally:
                     await browser.close()
 
