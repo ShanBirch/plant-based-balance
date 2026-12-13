@@ -104,8 +104,12 @@ function closeProgressView() {
     }
 }
 
+let previousWorkoutHistorySessions = [];
+let workoutJournalPreviousNavDisplay = null;
+
 async function renderYourWorkoutsList() {
     console.log('renderYourWorkoutsList: Starting...');
+    previousWorkoutHistorySessions = [];
     const listContainer = document.getElementById('your-workouts-list');
     const emptyState = document.getElementById('your-workouts-empty');
 
@@ -133,7 +137,7 @@ async function renderYourWorkoutsList() {
         } else {
             if (listContainer) listContainer.style.display = 'grid';
             if (emptyState) emptyState.style.display = 'none';
-            window._journalWorkoutSessions = sessions;
+            previousWorkoutHistorySessions = sessions;
             listContainer.innerHTML = sessions.map((session, index) => renderWorkoutHistoryItem(session, index)).join('');
             console.log('renderYourWorkoutsList: Rendered', sessions.length, 'history cards');
         }
@@ -218,7 +222,7 @@ function renderWorkoutHistoryItem(session, index) {
     const setCount = session.exercises.reduce((total, exercise) => total + exercise.sets, 0);
     const exerciseNames = session.exercises.slice(0, 3).map(exercise => escapeWorkoutHistoryHtml(exercise.name)).join(', ')
         + (session.exercises.length > 3 ? ' +' + (session.exercises.length - 3) : '');
-    return `<button type="button" class="balance-workout-history-item" onclick="openWorkoutJournalDetail(${index})">
+    return `<button type="button" class="balance-workout-history-item" onclick="openPreviousWorkoutDetail(${index})">
         <span class="balance-workout-history-date">${escapeWorkoutHistoryHtml(dateLabel)}</span>
         <span class="balance-workout-history-copy">
             <span class="balance-workout-history-name">${escapeWorkoutHistoryHtml(title)}</span>
@@ -227,6 +231,150 @@ function renderWorkoutHistoryItem(session, index) {
         </span>
         <span class="balance-workout-history-chevron" aria-hidden="true">›</span>
     </button>`;
+}
+
+// These rows belong to this list, not the separately refreshed Movement journal.
+function openPreviousWorkoutDetail(index) {
+    renderWorkoutJournalDetail(previousWorkoutHistorySessions[index]);
+}
+
+// Both workout surfaces use the same renderer, loaded with Previous Workouts.
+function renderWorkoutJournalDetail(entry) {
+    if (!entry) return;
+    try {
+
+        var view = document.getElementById('view-workout-journal-detail');
+        var titleEl = document.getElementById('journal-detail-title');
+        var body = document.getElementById('journal-detail-body');
+        if (!view || !body) return;
+
+        var date = new Date(entry.date + 'T12:00:00');
+        var dateLabel = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+        if (titleEl) titleEl.textContent = dateLabel;
+
+        // Compute totals
+        var totalSets = 0;
+        var totalVolume = 0;
+        var sessionMaxWeight = 0;
+        entry.exercises.forEach(function(ex) {
+            totalSets += ex.sets;
+            ex.setList.forEach(function(s) {
+                var kg = parseFloat(s.weight_kg) || 0;
+                var reps = parseInt(s.reps) || 0;
+                totalVolume += kg * reps;
+                if (kg > sessionMaxWeight) sessionMaxWeight = kg;
+            });
+        });
+
+        // Duration from first → last set timestamp, if we have them
+        var durationMin = 0;
+        if (entry.sets && entry.sets.length > 1) {
+            var times = entry.sets.map(function(s) { return new Date(s.created_at || 0).getTime(); }).filter(function(t) { return t > 0; });
+            if (times.length > 1) {
+                durationMin = Math.round((Math.max.apply(null, times) - Math.min.apply(null, times)) / 60000);
+            }
+        }
+
+        var summaryBits = [
+            entry.exercises.length + ' exercise' + (entry.exercises.length !== 1 ? 's' : ''),
+            totalSets + ' set' + (totalSets !== 1 ? 's' : '')
+        ];
+        if (sessionMaxWeight > 0) summaryBits.push('top set ' + sessionMaxWeight + ' kg');
+        if (durationMin > 0) summaryBits.push(durationMin + ' min');
+
+        var html = ''
+            + '<div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: white; border-radius: 18px; padding: 18px; margin-bottom: 16px; box-shadow: 0 8px 20px rgba(99,102,241,0.25);">'
+            +   '<div style="font-size: 0.7rem; font-weight: 800; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.5px;">Total volume</div>'
+            +   '<div style="font-size: 2rem; font-weight: 800; line-height: 1.1; margin-top: 4px;">' + Math.round(totalVolume).toLocaleString() + ' kg</div>'
+            +   '<div style="display: flex; gap: 14px; font-size: 0.78rem; opacity: 0.92; margin-top: 6px; flex-wrap: wrap;">'
+            +     summaryBits.map(function(b) { return '<span>' + b + '</span>'; }).join('')
+            +   '</div>'
+            + '</div>';
+
+        entry.exercises.forEach(function(ex) {
+            // Sort sets by set_number so they show in the order they were performed
+            var sorted = ex.setList.slice().sort(function(a, b) {
+                return (parseInt(a.set_number) || 0) - (parseInt(b.set_number) || 0);
+            });
+            var exVolume = 0;
+            var exMax = 0;
+            var rowsHtml = sorted.map(function(s) {
+                var kg = parseFloat(s.weight_kg) || 0;
+                var reps = parseInt(s.reps) || 0;
+                var vol = kg * reps;
+                exVolume += vol;
+                if (kg > exMax) exMax = kg;
+                var kgStr = kg > 0 ? kg + ' kg' : '—';
+                var repsStr = reps > 0 ? reps : '—';
+                var volStr = vol > 0 ? Math.round(vol) : '—';
+                return '<div style="display: grid; grid-template-columns: 40px 1fr 1fr 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid #f1f5f9; font-size: 0.85rem;">'
+                    +   '<div style="color: #94a3b8; font-weight: 700; text-align: center;">' + escapeWorkoutHistoryHtml(s.set_number) + '</div>'
+                    +   '<div style="text-align: center; color: var(--text-main); font-weight: 600;">' + repsStr + '</div>'
+                    +   '<div style="text-align: center; color: var(--text-main); font-weight: 600;">' + kgStr + '</div>'
+                    +   '<div style="text-align: center; color: #64748b; font-weight: 600;">' + volStr + '</div>'
+                    + '</div>';
+            }).join('');
+
+            var metaBits = [ex.sets + ' set' + (ex.sets !== 1 ? 's' : '')];
+            if (exMax > 0) metaBits.push('max ' + exMax + ' kg');
+            if (exVolume > 0) metaBits.push('volume ' + Math.round(exVolume).toLocaleString() + ' kg');
+
+            html += '<div style="background: white; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); border: 1px solid #f1f5f9;">'
+                +   '<div style="font-weight: 800; color: var(--text-main); font-size: 1rem;">' + escapeWorkoutHistoryHtml(ex.name) + '</div>'
+                +   '<div style="display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.75rem; color: var(--text-muted); margin-top: 3px;">'
+                +     metaBits.map(function(b) { return '<span>' + b + '</span>'; }).join('')
+                +   '</div>'
+                +   '<div style="display: grid; grid-template-columns: 40px 1fr 1fr 1fr; gap: 8px; margin-top: 12px; padding-bottom: 4px; font-size: 0.65rem; color: #94a3b8; font-weight: 800; text-transform: uppercase; text-align: center;">'
+                +     '<div>Set</div><div>Reps</div><div>Weight</div><div>Vol</div>'
+                +   '</div>'
+                +   rowsHtml
+                + '</div>';
+        });
+
+        // Activities (if any on the same day)
+        if (entry.activities && entry.activities.length > 0) {
+            html += '<div style="background: white; border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); border: 1px solid #f1f5f9;">'
+                +   '<div style="font-weight: 800; color: var(--text-main); font-size: 1rem; margin-bottom: 8px;">Activities</div>';
+            entry.activities.forEach(function(a) {
+                var label = a.activity_label || a.activity_type || 'Activity';
+                var mins = a.duration_minutes ? a.duration_minutes + ' min' : '';
+                var cals = a.estimated_calories ? Math.round(a.estimated_calories) + ' cal' : '';
+                var meta = [mins, cals].filter(Boolean).join(' · ');
+                html += '<div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #f1f5f9; font-size: 0.88rem;">'
+                    +   '<div style="color: var(--text-main); font-weight: 600;">' + escapeWorkoutHistoryHtml(label) + '</div>'
+                    +   '<div style="color: #64748b; font-weight: 600; font-size: 0.8rem;">' + meta + '</div>'
+                    + '</div>';
+            });
+            html += '</div>';
+        }
+
+        body.innerHTML = html;
+        const alreadyOpen = view.style.display === 'block';
+        view.style.display = 'block';
+        view.scrollTop = 0;
+        const bottomNav = document.querySelector('.bottom-nav');
+        if (bottomNav) {
+            if (!alreadyOpen) workoutJournalPreviousNavDisplay = bottomNav.style.display;
+            bottomNav.style.display = 'none';
+        }
+
+        if (!alreadyOpen && typeof pushNavigationState === 'function') {
+            try { pushNavigationState('view-workout-journal-detail', function() { closeWorkoutJournalDetail(); }); } catch(e) {}
+        }
+    } catch (err) {
+        console.error('Error opening workout journal detail:', err);
+    }
+}
+
+function closeWorkoutJournalDetail() {
+    const view = document.getElementById('view-workout-journal-detail');
+    if (!view || view.style.display !== 'block') return;
+    view.style.display = 'none';
+    const bottomNav = document.querySelector('.bottom-nav');
+    if (bottomNav && workoutJournalPreviousNavDisplay !== null) {
+        bottomNav.style.display = workoutJournalPreviousNavDisplay;
+    }
+    workoutJournalPreviousNavDisplay = null;
 }
 
 async function renderYourProgramsList() {
