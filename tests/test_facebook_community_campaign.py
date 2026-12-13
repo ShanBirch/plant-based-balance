@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from facebook_community_join import (discovery_rotation, membership_region, pending_approval_queue,
                                      recheck_approval, scoped_membership_controls, truthful_answer, update_membership)
-from facebook_community_support import ROTATION, next_group, support_group_held, supported_source
+from facebook_community_support import ROTATION, next_group, support_group_held, support_rules_verified, supported_source
 from facebook_group_publisher import (LOCAL_OWNER_RULE, due_publisher_reconciliation, group_offer_route,
                                       retryable_group_proposal)
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
@@ -23,6 +23,17 @@ from facebook_publisher_guidance import (calendar_has_explicit_constraints, cale
 
 
 class CommunityCampaignTest(unittest.TestCase):
+    def test_support_requires_complete_native_checks_when_the_rules_section_is_absent(self):
+        native = {"rules_status": "rules_section_not_rendered"}
+        guidance = {"formal_status": "rules_section_not_rendered", "formal_lines": [],
+                    "about_status": "native_about_description_absent_verified", "about_lines": [],
+                    "featured_status": "native_featured_not_offered", "featured_lines": []}
+        self.assertTrue(support_rules_verified(native, guidance))
+        self.assertFalse(support_rules_verified(native, {**guidance, "featured_status": "featured_end_unverified"}))
+        self.assertFalse(support_rules_verified({**native, "rules_status": "about_or_rules_timeout"}, guidance))
+        self.assertFalse(support_rules_verified({"rules_status": "rules_text_for_review",
+                                                 "rule_lines": ["No new comments."]}))
+
     def test_join_eligibility_and_exact_known_answers(self):
         self.assertEqual(membership_region("Gold Coast Community", ["Welcome to the group"]), "Gold Coast")
         self.assertIsNone(membership_region("Gold Coast Community", ["Residents only please"]))

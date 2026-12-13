@@ -234,7 +234,7 @@ async def read_published_group_post(page, proposal):
                 (path.startsWith(root + '/posts/') || path.startsWith(root + '/permalink/') ||
                  path === root && u.searchParams.has('multi_permalinks'));
         });
-        return links.filter(link => {
+        const captionLinks = links.filter(link => {
             let scope = link.parentElement;
             for (let depth = 0; scope && depth < 7; depth++, scope = scope.parentElement) {
                 if (scope.matches('body,main,[role=main]') ||
@@ -243,7 +243,9 @@ async def read_published_group_post(page, proposal):
                     normalize(node.innerText).startsWith(head))) return true;
             }
             return false;
-        }).map(link => link.href);
+        });
+        // Some Published rows omit the caption. A lone exact link is only a lead for the full canonical proof.
+        return (captionLinks.length ? captionLinks : links).map(link => link.href);
     }""", {"group": group, "caption": caption})
     links = {}
     for url in raw_links:
@@ -415,6 +417,13 @@ def saved_publisher_proof_matches(intent, proof, outcomes):
     return not any(row.get("group_id") == group and str(row.get("post_id")) == post for row in outcomes)
 
 
+def record_publisher_reconciliation(checked, outcome):
+    staged = checked.with_suffix(".tmp")
+    staged.write_text(json.dumps(outcome, indent=2), encoding="utf-8")
+    staged.replace(checked)
+    return outcome
+
+
 async def reconcile_saved_group_post():
     from facebook_native_publisher import FacebookCommunityGuard
     from local_inference_lock import InferenceBusy, inference_lock
@@ -437,11 +446,11 @@ async def reconcile_saved_group_post():
             lease = await asyncio.to_thread(guard.command, "begin")
             token = lease.get("token") if lease.get("acquired") else None
             if not token:
-                return {**outcome, "status": "publisher_reconciliation_role_busy"}
+                return record_publisher_reconciliation(checked, {**outcome, "status": "publisher_reconciliation_role_busy"})
             try:
                 claim = await asyncio.to_thread(guard.command, "claim", token, group)
                 if not claim.get("owned"):
-                    return {**outcome, "status": "publisher_reconciliation_group_busy"}
+                    return record_publisher_reconciliation(checked, {**outcome, "status": "publisher_reconciliation_group_busy"})
                 latest = json.loads(ledger.read_text(encoding="utf-8-sig"))
                 prior = publisher_outcomes(latest)
                 if (intent not in latest.get("in_progress_actions", ())
@@ -469,13 +478,10 @@ async def reconcile_saved_group_post():
             finally:
                 await asyncio.to_thread(guard.command, "finish", token)
     except (InferenceBusy, LegacyCampaignBusy):
-        return {**outcome, "status": "publisher_reconciliation_profile_busy"}
+        outcome["status"] = "publisher_reconciliation_profile_busy"
     except (BrowserError, OSError, ValueError, RuntimeError, TimeoutError, subprocess.SubprocessError) as error:
         outcome["failure_type"] = type(error).__name__
-    staged = checked.with_suffix(".tmp")
-    staged.write_text(json.dumps(outcome, indent=2), encoding="utf-8")
-    staged.replace(checked)
-    return outcome
+    return record_publisher_reconciliation(checked, outcome)
 
 
 async def send_current_group_proposal():

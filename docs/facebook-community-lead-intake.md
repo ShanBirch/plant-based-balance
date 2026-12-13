@@ -88,7 +88,8 @@ dialog containing the post editor and reads the exact approved image
 bytes from the rendered attachment before submitting.
 When Facebook shows the result as a Published list item, the publisher
 follows the exact View in Group link and verifies the caption, author and
-photo on the canonical post before recording delivery.
+photo on the canonical post before recording delivery. A lone exact group
+link can also lead to that proof when the Published item omits its caption.
 The scheduled publisher checks one due unsettled local intent using
 its matching on-disk attempt and the shared ledger. It reads Published
 and Pending under the original ownership guard and records exact proof
@@ -99,6 +100,8 @@ permit. An unmatched native publication or a group condition the runner
 cannot verify keeps that group in review while rotation continues.
 
 The support job uses the existing 12-group rotation every ten minutes.
+If Facebook omits its rules section, support requires a complete native
+About and Featured check before treating the group's guidance as verified.
 Gemma can prepare a brief, specific supportive comment for up to five
 distinct eligible posts in the current group. The runner verifies the relevant
 caption and comment history, current group rules, previous touches and exact

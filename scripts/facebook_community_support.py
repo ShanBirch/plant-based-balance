@@ -144,6 +144,17 @@ def support_group_held(context):
     return not (reason.startswith(("pacing after", "pacing deferral after")) and "publication" in reason)
 
 
+def support_rules_verified(native, guidance=None):
+    from facebook_publisher_guidance import verified_silent_guidance
+
+    status = native.get("rules_status")
+    if status == "rules_text_for_review":
+        rules = native.get("rule_lines") or []
+        return bool(rules and not POST_RESTRICTION.search(" ".join(rules)))
+    return (status == "rules_section_not_rendered" and verified_silent_guidance(guidance)
+            and not POST_RESTRICTION.search(" ".join(guidance["about_lines"] + guidance["featured_lines"])))
+
+
 def supported_source(state, context, candidate):
     post, person = candidate["post_id"], candidate["author_id"]
     settled = {row.get("original_action_id") or row.get("reconciles_action_id")
@@ -392,6 +403,7 @@ async def contribute(page, guard, token, group, candidate, roles, context):
 async def run_support():
     import tomllib
     from facebook_native_publisher import FacebookCommunityGuard
+    from facebook_publisher_guidance import read_publisher_guidance
     from local_inference_lock import InferenceBusy, inference_lock, recorded_lock_owner
     from run_facebook_windows_review import (AUTOMATIONS, BROWSER_LOCK, PROFILE, ROLES, async_playwright,
                                              existing_tool, group_context, profile_checked)
@@ -429,16 +441,21 @@ async def run_support():
                         return {"status": "facebook_account_unverified"}
                     candidate_group = {"url": f"{FACEBOOK}/groups/{group}/", "title": title}
                     native = await inspect_group(page, candidate_group)
-                    if (native.get("native_group_key") != group or native.get("membership_control") != "Joined"
-                            or native.get("rules_status") != "rules_text_for_review" or not native.get("rule_lines")
-                            or POST_RESTRICTION.search(" ".join(native["rule_lines"]))):
+                    exact_member = native.get("native_group_key") == group and native.get("membership_control") == "Joined"
+                    guidance = {}
+                    if exact_member and native.get("rules_status") == "rules_section_not_rendered":
+                        guidance = await read_publisher_guidance(page, group, title, native)
+                    if not exact_member or not support_rules_verified(native, guidance):
                         await asyncio.to_thread(guard.command, "cursor", token, following)
                         return {"status": "support_group_rules_or_membership_unverified", "group_id": group,
                                 "native_group_status": native.get("native_group_status"),
                                 "membership_control": native.get("membership_control"),
                                 "rules_status": native.get("rules_status"),
-                                "comment_restriction_visible": bool(POST_RESTRICTION.search(
-                                    " ".join(native.get("rule_lines") or [])))}
+                                "about_status": guidance.get("about_status"),
+                                "featured_status": guidance.get("featured_status"),
+                                "comment_restriction_visible": bool(POST_RESTRICTION.search(" ".join(
+                                    (native.get("rule_lines") or []) + guidance.get("about_lines", [])
+                                    + guidance.get("featured_lines", []))))}
                     await page.goto(candidate_group["url"], wait_until="domcontentloaded", timeout=12000)
                     await page.get_by_role("article").filter(visible=True).first.wait_for(timeout=6000)
                     candidates = {}
