@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import urlsplit
+
 from facebook_campaign_ownership import LegacyCampaignBusy, legacy_campaign_claim
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window, guidance_hash,
                                          read_publisher_guidance, verified_silent_guidance)
@@ -206,7 +208,99 @@ class GroupPublisherBrowser:
                 return {"status": status, "account": "shazbirch", "group_id": group, "post_id": post,
                         "permalink": url, "caption": proposal["caption"], "photo_sha256": proposal["photo"]["sha256"],
                         "native_reload_verified": True, "evidence_ref": url}
+            if not links and status == "published_verified":
+                proof = await read_published_group_post(self.review_page, proposal)
+                if proof:
+                    return proof
         return None
+
+
+async def read_published_group_post(page, proposal):
+    """Bind the Published list item to its independent canonical post dialog."""
+    from playwright.async_api import TimeoutError as BrowserTimeout
+    from facebook_reply_sources import exact_parent
+
+    group, caption = proposal["group_id"], proposal["caption"]
+    raw_links = await page.evaluate(r"""({group,caption}) => {
+        const normalize = x => (x || '').replace(/\s+/g, ' ').trim();
+        const visible = n => n.getClientRects().length && !n.closest('[aria-hidden=true],[inert]');
+        const head = normalize(caption).slice(0, 75);
+        const links = [...document.querySelectorAll('a[href]')].filter(a => {
+            const u = new URL(a.href), path = u.pathname.replace(/\/$/, ''), root = '/groups/' + group;
+            return visible(a) && a.innerText.trim() === 'View in Group' &&
+                u.origin === location.origin && !u.searchParams.has('comment_id') &&
+                (path.startsWith(root + '/posts/') || path.startsWith(root + '/permalink/') ||
+                 path === root && u.searchParams.has('multi_permalinks'));
+        });
+        return links.filter(link => {
+            let scope = link.parentElement;
+            for (let depth = 0; scope && depth < 7; depth++, scope = scope.parentElement) {
+                if (scope.matches('body,main,[role=main]') ||
+                    links.filter(other => scope.contains(other)).length !== 1) break;
+                if ([...scope.querySelectorAll('[dir=auto]')].some(node => visible(node) &&
+                    normalize(node.innerText).startsWith(head))) return true;
+            }
+            return false;
+        }).map(link => link.href);
+    }""", {"group": group, "caption": caption})
+    links = {}
+    for url in raw_links:
+        if exact := exact_parent({"permalink": url, "group_id": group, "post_id": _post_id(url)}, kind="post"):
+            links[exact["post_id"]] = url
+    if len(links) != 1:
+        return None
+    post = next(iter(links))
+    path = f"/groups/{group}/posts/{post}"
+    permalink = "https://www.facebook.com" + path + "/"
+    await page.goto(permalink, wait_until="domcontentloaded", timeout=10000)
+    try:
+        await page.locator('[role=dialog] :is([data-ad-preview=message],[data-ad-comet-preview=message])'
+                           ':not(:is([aria-hidden=true],[inert]) *)').filter(visible=True).first.wait_for(timeout=7500)
+    except BrowserTimeout:
+        return None
+    location = urlsplit(page.url)
+    if (location.scheme, location.netloc, location.path.rstrip("/")) != ("https", "www.facebook.com", path):
+        return None
+    check = r"""({group,post,caption}) => {
+        const normalize = x => (x || '').replace(/\s+/g, ' ').trim();
+        const visible = n => n.getClientRects().length && !n.closest('[aria-hidden=true],[inert]');
+        const isPost = n => !n.closest('[aria-label^="Comment by"],[aria-label^="Reply by"]');
+        const root = '/groups/' + group;
+        const head = normalize(caption).slice(0, 75);
+        const hits = [];
+        for (const message of document.querySelectorAll('[data-ad-preview=message],[data-ad-comet-preview=message]')) {
+            if (!visible(message) || !isPost(message) || !normalize(message.innerText).startsWith(head)) continue;
+            const dialog = message.closest('[role=dialog]');
+            if (!dialog) continue;
+            const scoped = node => visible(node) && isPost(node) && node.closest('[role=dialog]') === dialog;
+            const links = [...dialog.querySelectorAll('a[href]')].filter(scoped).map(a => new URL(a.href))
+                .filter(u => u.origin === location.origin);
+            const own = links.some(u => ['/shazbirch', root + '/user/731101562'].includes(u.pathname.replace(/\/$/, '')) ||
+                u.pathname === '/profile.php' && u.searchParams.get('id') === '731101562');
+            const exact = links.some(u => !u.searchParams.has('comment_id') && !u.searchParams.has('reply_comment_id') &&
+                ([root + '/posts/' + post, root + '/permalink/' + post].includes(u.pathname.replace(/\/$/, '')) ||
+                 u.pathname.replace(/\/$/, '') === root && u.searchParams.getAll('multi_permalinks').join(',') === post));
+            if (!own || !exact) continue;
+            const photos = [...dialog.querySelectorAll('img')].filter(n => scoped(n) && n.clientWidth >= 120 && n.clientHeight >= 100);
+            if (photos.length !== 1) continue;
+            dialog.setAttribute('data-balance-published-post-dialog', post);
+            hits.push(normalize(message.innerText) === normalize(caption));
+        }
+        return hits;
+    }"""
+    args = {"group": group, "post": post, "caption": caption}
+    matches = await page.evaluate(check, args)
+    if matches == [False]:
+        more = page.locator(f'[data-balance-published-post-dialog="{post}"]').get_by_role(
+            "button", name=re.compile(r"^(?:See|Show) more$", re.I)).filter(visible=True)
+        if await more.count() == 1:
+            await more.click(timeout=3000)
+            matches = await page.evaluate(check, args)
+    if matches != [True]:
+        return None
+    return {"status": "published_verified", "account": "shazbirch", "group_id": group, "post_id": post,
+            "permalink": permalink, "caption": caption, "photo_sha256": proposal["photo"]["sha256"],
+            "native_reload_verified": True, "evidence_ref": permalink}
 
 
 def _post_id(url):

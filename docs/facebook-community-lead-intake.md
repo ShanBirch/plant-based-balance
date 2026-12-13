@@ -81,6 +81,9 @@ incomplete composer readback can be rechecked by the next scheduled run.
 The publisher waits for the ordinary group composer to load, binds the
 dialog containing the post editor and reads the exact approved image
 bytes from the rendered attachment before submitting.
+When Facebook shows the result as a Published list item, the publisher
+follows the exact View in Group link and verifies the caption, author and
+photo on the canonical post before recording delivery.
 The approved Christmas offer runs through 24 December. It uses approved
 rabbit-free media and one CHRISTMAS Messenger invitation where the rules
 permit. An unmatched native publication or a group condition the runner
