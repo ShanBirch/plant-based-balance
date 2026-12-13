@@ -11,8 +11,8 @@ import sys
 from urllib.parse import urlsplit
 
 from facebook_campaign_ownership import LegacyCampaignBusy, legacy_campaign_claim
-from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window, guidance_hash,
-                                         read_publisher_guidance, verified_silent_guidance)
+from facebook_publisher_guidance import (calendar_has_explicit_constraints, guidance_hash, publisher_group_next_window,
+                                         read_publisher_guidance, saved_publisher_time, verified_silent_guidance)
 BRISBANE = timezone(timedelta(hours=10), "Australia/Brisbane")
 POST_CONDITIONS = re.compile(
     r"\b(?:megathread|promotional thread|thread only|approval first|preapproval|approval before|"
@@ -86,8 +86,10 @@ class GroupPublisherBrowser:
         group = proposal["group_id"]
         now = datetime.now(timezone.utc)
         current = await asyncio.to_thread(group_context, "publisher", group)
+        known_dates = [time for row in current.get("_publisher_receipt_dates", {}).values()
+                       if (time := saved_publisher_time(row.get("published_at") or row.get("verified_live_by")))]
         if (not current.get("recorded_group_title") or not current.get("existing_membership_review")
-                or calendar_next_window(current.get("_publisher_calendar", []), now) is not None
+                or publisher_group_next_window(current.get("_publisher_calendar", []), max(known_dates, default=None), now)
                 or any(current.get(key) for key in ("existing_review_hold_present", "existing_pending_group_action",
                                                      "existing_moderation_pending"))):
             return {}

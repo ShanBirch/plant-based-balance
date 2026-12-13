@@ -19,7 +19,7 @@ from facebook_group_publisher import (LOCAL_OWNER_RULE, due_publisher_reconcilia
                                       retryable_group_proposal)
 from facebook_publisher_guidance import (calendar_has_explicit_constraints, calendar_next_window,
                                          checkpoint_for_review, native_about_route_key, publisher_candidate_order,
-                                         resume_publisher_scan, verified_silent_guidance)
+                                         publisher_review_plan, resume_publisher_scan, verified_silent_guidance)
 
 
 class CommunityCampaignTest(unittest.TestCase):
@@ -186,6 +186,37 @@ class MembershipHeaderTest(unittest.IsolatedAsyncioTestCase):
 
 
 class PublisherCoverageTest(unittest.TestCase):
+    def test_publisher_parks_historical_holds_before_budgeting_repeat_and_first_post_slots(self):
+        now = datetime(2026, 12, 13, 2, tzinfo=timezone.utc)
+        ids = [str(group) for group in range(100000, 100142)]
+        ordered = [{"group_id": group} for group in ids]
+        titles = {group: f"Group {group}" for group in ids}
+        held = {group: {"reason": "Native rule requires residents only."} for group in ids[:22]}
+        held[ids[22]] = {"reason": "Pacing deferral after verified 25 Nov business post in quiet group.",
+                         "recheck_at": (now - timedelta(days=1)).isoformat()}
+        held[ids[23]] = {"reason": "Only a route hold can change with native evidence.",
+                         "recheck_at": (now + timedelta(days=1)).isoformat()}
+        calendar = {ids[24]: [{"Next eligible Brisbane date/window": "2026-12-14 08:00–12:00"}],
+                    ids[25]: [{"Frequency": "One business post per week"}]}
+        past = now - timedelta(days=2)
+        published = {group: past for group in ids[22:27]}
+        state = {"next_work": {"weekly_followup_20261130": {"holds": held}},
+                 "moderation_pending_group_ids": [ids[27]]}
+        live, queued, count = publisher_review_plan(ordered, state, titles, calendar, published, now, {ids[28]})
+        self.assertEqual([row["group_id"] for row in live[:3]], [ids[22], ids[29], ids[26]])
+        self.assertEqual(count["held"], 23)
+        self.assertEqual(count["window_deferred"], 2)
+        self.assertEqual(len(queued), 22)
+        self.assertIn("requires residents", queued[0]["hold_reason"])
+        self.assertFalse(set(ids[:22]) & {row["group_id"] for row in live})
+        first_seen = []
+        remaining = live
+        for _ in range(6):
+            batch, _, _ = publisher_review_plan(remaining, state, titles, calendar, published, now)
+            first_seen.append(batch[1]["group_id"])
+            remaining = [row for row in remaining if row["group_id"] != batch[1]["group_id"]]
+        self.assertEqual(first_seen, ids[29:35])
+
     def test_publisher_reconciles_only_an_unsettled_exact_local_intent(self):
         now = datetime.now(timezone.utc)
         identifier = "a" * 64

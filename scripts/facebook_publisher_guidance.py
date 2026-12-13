@@ -1,8 +1,10 @@
 """Evidence required for a Facebook group whose rules are silent on promotion."""
 
+import csv
 from hashlib import sha256
 import json
 import re
+from calendar import day_name
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
@@ -86,6 +88,160 @@ def resume_publisher_scan(candidates, deferred_after):
     return candidates[offset:] + candidates[:offset]
 
 
+def saved_publisher_time(value):
+    try:
+        time = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    return time if time.utcoffset() is not None else None
+
+
+def operative_publisher_holds(followup, preflight, now):
+    holds = list(preflight or ())
+    if followup:
+        until = saved_publisher_time(followup.get("retry_at") or followup.get("recheck_at"))
+        reason = str(followup.get("reason") or "")
+        # An elapsed pacing-only note can return to native review. The sender still checks actual pacing.
+        pacing = re.fullmatch(
+            r"Pacing (?:deferral for quiet group,[^.]+|deferral after verified [^.]+|"
+            r"deferral only\. Identical evergreen was published [^.]+)\.", reason, re.I)
+        if not pacing or until is None or until > now:
+            holds.append(followup)
+    return holds
+
+
+def publisher_inventory_snapshot(roles, state):
+    aliases = state.get("next_work", {}).get("weekly_followup_20261130", {}).get("canonical_group_aliases", {})
+
+    def group_for_url(value):
+        address = urlsplit(value or "")
+        match = re.match(r"^/groups/([^/]+)(?:/|$)", address.path)
+        if (address.scheme, address.netloc) != ("https", "www.facebook.com") or not match:
+            return None
+        group = str(aliases.get(match[1], match[1]))
+        return group if re.fullmatch(r"[0-9]{5,30}", group) else None
+
+    names, joined, calendars = {}, set(), {}
+    with (roles / "facebook-group-memberships.csv").open(encoding="utf-8-sig", newline="") as file:
+        for row in csv.DictReader(file):
+            group = group_for_url(row.get("Facebook URL"))
+            title = (row.get("Group") or "").strip()
+            if not group or not title:
+                continue
+            status = row.get("Membership status") or ""
+            names.setdefault(group, set()).add(title)
+            if (re.match(r"^(Joined|Member)\b", status, re.I)
+                    and not re.search(r"pending|screening|question|unsubmitted|uncertain|prohibited|blocked|declined",
+                                      status, re.I)):
+                joined.add(group)
+    calendar = json.loads((roles / "facebook-group-posting-calendar.json").read_text(encoding="utf-8-sig"))
+    for row in calendar.get("groups", ()):
+        if group := group_for_url(row.get("Facebook URL")):
+            calendars.setdefault(group, []).append(row)
+    titles = {group: next(iter(choices)) for group, choices in names.items() if group in joined and len(choices) == 1}
+    return titles, calendars
+
+
+def publisher_receipt_index(state, now, verified_receipts, receipt_dates, pending_intents):
+    contexts = {}
+    collections = ("automated_action_receipts", "moderation_reconciliation_receipts", "in_progress_actions")
+    for key in collections:
+        for row in state.get(key, ()):
+            if isinstance(row, dict) and (group := str(row.get("group_id") or "")):
+                contexts.setdefault(group, {field: [] for field in collections})[key].append(row)
+    published, pending = {}, set()
+    for group, context in contexts.items():
+        dates = receipt_dates(verified_receipts(context, group), now)
+        known = [time for row in dates.values()
+                 if (time := saved_publisher_time(row.get("published_at") or row.get("verified_live_by")))]
+        if known:
+            published[group] = max(known)
+        if pending_intents(context, group)[0]:
+            pending.add(group)
+    return published, pending
+
+
+def publisher_review_plan(ordered, state, titles, calendars, publications, now, pending=()):
+    work = state.get("next_work", {})
+    legacy = work.get("weekly_followup_20261130", {}).get("holds", {})
+    checkpoints = work.get("publisher_checkpoints", {})
+    preflight = {}
+    for row in work.get("preflight_holds", ()):
+        if isinstance(row, dict):
+            preflight.setdefault(str(row.get("group_id")), []).append(row)
+    moderation = {str(group) for group in state.get("moderation_pending_group_ids", ())}
+    held, future, unknown, repeat, first = [], [], [], [], []
+    pending_count = 0
+    for row in ordered:
+        group = str(row["group_id"])
+        if group in moderation or group in pending:
+            pending_count += 1
+            continue
+        if operative_publisher_holds(legacy.get(group), preflight.get(group), now):
+            continue
+        title = titles.get(group)
+        if not title:
+            unknown.append(group)
+            continue
+        prior = publications.get(group)
+        next_window = publisher_group_next_window(calendars.get(group, ()), prior, now)
+        if next_window:
+            future.append({"group_id": group, "next_eligible_at": next_window.isoformat()})
+            continue
+        candidate = {**row, "name": title}
+        (repeat if prior else first).append(candidate)
+
+    for group in legacy.keys() | preflight.keys():
+        if group not in titles or group in moderation or group in pending:
+            continue
+        active = operative_publisher_holds(legacy.get(group), preflight.get(group), now)
+        if not active:
+            continue
+        dates = [time for item in active if (time := saved_publisher_time(item.get("retry_at") or item.get("recheck_at")))]
+        checkpoint = checkpoints.get(group, {})
+        if (checkpoint.get("step") == "publisher_hold_recheck"
+                or "\nLatest publisher hold recheck:" in checkpoint.get("reason", "")):
+            date = saved_publisher_time(checkpoint.get("retry_at"))
+            if date:
+                dates.append(date)
+        reason = " | ".join(str(item.get("reason") or "Saved publisher hold") for item in active)
+        restrictive = re.search(r"\b(?:prohibits?|requires?|limits?|restricts?|only|not allowed|bans?)\b", reason, re.I)
+        delay = timedelta(days=7) if restrictive else timedelta(days=1)
+        held.append({"group_id": group, "name": titles[group], "hold_reason": reason,
+                     "recheck_at": max(dates, default=datetime.min.replace(tzinfo=timezone.utc)),
+                     "recheck_delay": delay})
+
+    # Give verified repeats two slots and reserve one first-post slot ahead of the remaining repeats.
+    live = repeat[:1] + first[:1] + repeat[1:2] + repeat[2:] + first[1:]
+    due_holds = sorted((row for row in held if row["recheck_at"] <= now),
+                       key=lambda row: (row["recheck_at"], row["group_id"]))
+    return live, due_holds, {"held": len(held), "window_deferred": len(future), "title_unverified": len(unknown),
+                             "due_repeat": len(repeat), "due_first": len(first), "awaiting_reconciliation": pending_count,
+                             "future_windows": future[:4]}
+
+
+def publisher_group_next_window(rows, last_post, now):
+    rows = tuple(rows)
+    future = [window] if (window := calendar_next_window(rows, now)) else []
+    brisbane = now.astimezone(timezone(timedelta(hours=10)))
+    midnight = brisbane.replace(hour=0, minute=0, second=0, microsecond=0)
+    if last_post and last_post >= midnight:
+        future.append(midnight + timedelta(days=1))
+    for row in rows:
+        frequency = str(row.get("Frequency") or "").strip()
+        rate = re.fullmatch(r"(?:once|one (?:business |promotional )?post) (?:per|a|each) (day|week)", frequency, re.I)
+        if last_post and rate:
+            interval = timedelta(days=7 if rate[1].lower() == "week" else 1)
+            if last_post + interval > now:
+                future.append(last_post + interval)
+        days = str(row.get("Posting days") or "").strip()
+        weekday = next((index for index, name in enumerate(day_name)
+                        if re.fullmatch(name + r"s?(?: only)?", days, re.I)), None)
+        if weekday is not None and weekday != brisbane.weekday():
+            future.append(midnight + timedelta(days=(weekday - brisbane.weekday()) % 7))
+    return max(future, default=None)
+
+
 def calendar_has_explicit_constraints(rows):
     for row in rows:
         days = str(row.get("Posting days") or "").strip()
@@ -129,6 +285,13 @@ def checkpoint_for_review(finding, evidence_ref, now=None, prior=None):
     known = finding.get("last_verified_post_at")
     if known:
         reason += " Last verified publication evidence is dated " + known + "."
+    if finding.get("read_only_hold"):
+        marker = "\nLatest publisher hold recheck:"
+        base = prior or {"group_id": finding["group_id"], "step": "publisher_hold_recheck",
+                         "next_step": "hold_recheck", "evidence_ref": str(evidence_ref),
+                         "reason": finding["hold_reason"]}
+        return {**base, "retry_at": finding["next_recheck_at"],
+                "reason": base["reason"].split(marker, 1)[0] + marker + " " + reason}
     if prior and prior.get("step") != "publisher_native_review":
         # Refresh rotation age without changing the prior step, evidence or hold.
         marker = "\nLatest scheduled publisher review: "
@@ -165,7 +328,9 @@ async def save_native_publisher_checkpoints(report, runs):
                     continue
                 current = await asyncio.to_thread(existing_tool, "community-role-context.py", "publisher", group)
                 old = current.get("checkpoint") or {}
-                if current.get("followup_hold") or current.get("preflight_holds"):
+                active = operative_publisher_holds(current.get("followup_hold"), current.get("preflight_holds"),
+                                                  datetime.now(timezone.utc))
+                if bool(active) != bool(finding.get("read_only_hold")):
                     continue
                 evidence = evidence_dir / f"{group}.json"
                 stage = evidence.with_suffix(".tmp")

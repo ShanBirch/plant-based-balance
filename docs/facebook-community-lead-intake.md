@@ -71,6 +71,11 @@ eligible groups, and saves each native review in the existing publisher
 checkpoints. A group can qualify when the native About, rules and Featured
 checks complete and reveal no commercial rule. An incomplete surface or a
 followed Facebook Page without a group discussion composer cannot qualify.
+The planner screens holds, unclear identity, unresolved actions and known
+group posting windows before using the live-review slots. It prioritises
+due groups with verified prior posts and reserves a first-post slot.
+One due held group can receive a separate read-only recheck as time
+allows. Its reason and next recheck stay in the existing shared checkpoint.
 The native review can recognise a loaded About page with membership
 metadata and no description, and a loaded discussion tab rail that does
 not expose Featured. A real posting frequency still applies when visible.
