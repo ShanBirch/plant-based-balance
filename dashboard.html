@@ -1351,6 +1351,16 @@ window.addEventListener('load', function() {
     <!-- To Do Next Card -->
     <div id="next-obvious-steps-card" style="display: none; margin: 0 25px 14px;"></div>
 
+    <aside id="meal-camera-notice" class="meal-camera-help" hidden aria-labelledby="meal-camera-notice-title">
+        <span aria-hidden="true">📷</span>
+        <div>
+            <strong id="meal-camera-notice-title">Double-tap to log a meal</strong>
+            <p>Set up Quick Tap on a Pixel or add Meal Camera to your Android Home Screen.</p>
+            <button class="meal-camera-primary" type="button" data-meal-camera-open>Yes, show me</button>
+            <button type="button" data-meal-camera-dismiss>Maybe later</button>
+        </div>
+    </aside>
+
     <script>
     // Retire the old private Gym Arrival pilot and clear its device-only state.
     (function retireGymArrivalPilot() {
@@ -2355,6 +2365,10 @@ if(!window._pbbIsIOSSafari) {
             <button class="pill-btn" id="meal-plan-shopping-pill" type="button" onclick="openAiMealPlanShoppingList(this)" style="background: var(--accent-green); color: var(--primary); font-weight: 600; border-color: rgba(4, 106, 56, 0.2);">🛒 Shopping List</button>
         </div>
     </div>
+
+    <button id="meal-camera-setup" class="meal-camera-help" type="button" data-meal-camera-open hidden>
+        <span aria-hidden="true">📷</span> Meal Camera shortcut setup
+    </button>
 
     <!-- Container for Week Content -->
     <div id="meals-content-container">
@@ -14255,6 +14269,7 @@ if(!window._pbbIsIOSSafari) {
     { tab:'meals', sel:'[title="Scan barcode"]', title:'Barcode scanner', body:"Scan any food packaging barcode to instantly pull up its nutrition info and log it." },
     { tab:'meals', sel:'.meal-icon-btn[onclick*="openMealTextInput"],[title="Type your meal"]', title:'Type your meal', body:"Prefer to type? Describe your meal in words and the AI will log the calories and macros for you." },
     { tab:'meals', sel:'.meal-icon-btn[title="Take a photo"]', fallbackSel:'#view-meals .pill-btn[onclick*="calorie-tracker"]', condition:()=>window._balanceNativeMealCamera === true, title:'Meal Camera from your Home Screen', body:'On iPhone, hold an empty spot on your Home Screen, tap Edit and Add Widget, then choose the wide Balance Today widget. Tap Photo to take a picture and log what you ate.' },
+    { tab:'meals', sel:'#meal-camera-setup', condition:()=>window.BalanceMealCameraGuide?.available(), title:'Meal Camera shortcut setup', body:'Tap Meal Camera shortcut setup for a picture guide to Quick Tap on Pixel and the Home Screen shortcut on Android.' },
     { tab:'meals', sel:'.meal-icon-btn[onclick*="openQuickManualEntry"],.camera-btn-widget[onclick*="openQuickManualEntry"],[title="Quick log calories & macros"]', title:'Quick log calories & macros', body:"Already know the numbers? Tap Quick Log to enter calories and macros directly. It is the fastest way to track something when you do not need AI, a photo, or a barcode." },
     { tab:'meals', sel:'.meal-icon-btn[onclick*="openMealBuilder"],.camera-btn-widget[onclick*="openMealBuilder"],[title="Build a meal"]', title:'Build and share a full meal', body:"When a meal has separate parts, tap Build-a-Meal. Search for each ingredient, choose the amount, and add it to the meal. You can also use a photo or scan a barcode." },
     { tab:'meals', sel:'.meal-icon-btn[onclick*="openRecentMealsModal"],.camera-btn-widget[onclick*="openRecentMealsModal"],[title="Recent & saved meals"]', title:'Recent & saved meals', body:"Use Recent & saved meals to re-log food you have already tracked. Tap the clock, pick the meal, and it drops back into today." },
@@ -17320,6 +17335,7 @@ window.endFeatureTour = function(skipped){
   // First-run onboarding now uses the guided walkthrough only. Keep legacy
   // feature-drop entries dormant so users do not see duplicate spotlight cards.
   allFeatures = [];
+  allFeatures.push({ id:'android-meal-camera-guide-v1', tab:'meals', sel:'#meal-camera-setup', condition:()=>window.BalanceMealCameraGuide?.available(), title:'Meal Camera shortcut setup', body:'Tap Meal Camera shortcut setup for a picture guide to Quick Tap on Pixel and the Home Screen shortcut on Android.' });
   allFeatures.push({ id:'ios-widget-meal-camera-v1', tab:'meals', sel:'.meal-icon-btn[title="Take a photo"]', fallbackSel:'#view-meals .pill-btn[onclick*="calorie-tracker"]', condition:()=>window._balanceNativeMealCamera === true, title:'Meal Camera from your Home Screen', body:'On iPhone, hold an empty spot on your Home Screen, tap Edit and Add Widget, then choose the wide Balance Today widget. Tap Photo to take a picture and log what you ate.' });
   allFeatures.push({id:'setup-inbox-welcome-20261101',condition:function(){return !!window.BalanceFreeStarter?.selfSetup?.();},tab:'dashboard',sel:'#next-obvious-steps-card',title:'Your welcome is in Inbox',body:'Finish your setup, then open Inbox for your welcome and check-ins from Shannon. Tap Hear from your coach in To Do Next to open the same conversation.'});
   allFeatures.push({id:'courses-separate-access-20261101',tab:'dashboard',sel:'#next-obvious-steps-card',condition:()=>window.BalanceCourseAccess?.ready()&&window.BalanceCourseAccess.locked(),title:'Courses are separate',body:'Your app and coaching access do not unlock the course library. All courses stay locked during your free coaching month.'});
@@ -18369,6 +18385,43 @@ window.endFeatureTour = function(skipped){
 })();
 </script>
 <!-- ========== END NEW FEATURE REVEAL ========== -->
+
+<link rel="stylesheet" href="/css/dashboard/meal-camera-guide.css">
+<dialog id="meal-camera-guide" class="meal-camera-help" aria-labelledby="meal-camera-guide-title">
+    <header>
+        <h2 id="meal-camera-guide-title">Set up Meal Camera</h2>
+        <button type="button" data-meal-camera-close aria-label="Close Meal Camera setup" autofocus>✕</button>
+    </header>
+    <div class="meal-camera-guide-content">
+        <h3>Double-tap on a Pixel</h3>
+        <p>Works on Pixel 4a (5G) and later.</p>
+        <ol>
+            <li>
+                <div class="meal-camera-example" aria-hidden="true">
+                    <span>⚙ Settings</span><span>System <b>›</b></span><span>Gestures <b>›</b></span>
+                </div>
+                <p>Open your phone’s <strong>Settings</strong>, then tap <strong>System → Gestures → Quick Tap</strong>.</p>
+            </li>
+            <li>
+                <div class="meal-camera-example" aria-hidden="true">
+                    <span>Use Quick Tap <b>●</b></span><span>Open app <b>⚙</b></span><span>Balance <b>›</b></span><span class="meal-camera-selected">📷 Meal Camera</span>
+                </div>
+                <p>Turn on <strong>Use Quick Tap</strong>. Choose <strong>Open app</strong>, tap the gear beside it, then choose <strong>Balance → Meal Camera</strong>.</p>
+            </li>
+            <li>
+                <div class="meal-camera-phone" aria-hidden="true"><span></span><b>◎</b></div>
+                <p>With your phone unlocked, tap twice on the back of it to open Meal Camera.</p>
+            </li>
+        </ol>
+        <h3>Home Screen shortcut on Android</h3>
+        <div class="meal-camera-example meal-camera-home-example" aria-hidden="true">
+            <span>Balance</span><span class="meal-camera-selected">📷 Meal Camera</span>
+        </div>
+        <p>Touch and hold the <strong>Balance</strong> app icon, then drag <strong>Meal Camera</strong> onto your Home Screen. If Meal Camera is missing, update Balance in Google Play.</p>
+    </div>
+    <footer><button type="button" class="meal-camera-primary" data-meal-camera-close>Done</button></footer>
+</dialog>
+<script src="/js/dashboard/meal-camera-guide.js" defer></script>
 
 <!-- ========== WEEKLY WRAPPED HOOKS ========== -->
 <script>

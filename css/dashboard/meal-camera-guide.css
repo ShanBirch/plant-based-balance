@@ -1,0 +1,137 @@
+.meal-camera-help {
+    --mc-surface: #fffdf7;
+    --mc-card: #f1f5ed;
+    --mc-ink: #17231a;
+    --mc-muted: #425347;
+    --mc-line: #bac8bb;
+    --mc-accent: #235b3c;
+    --mc-on-accent: #fff;
+    color: var(--mc-ink);
+    -webkit-text-fill-color: var(--mc-ink);
+    background: var(--mc-surface);
+    border: 1px solid var(--mc-line);
+    border-radius: 16px;
+    font: inherit;
+    line-height: 1.45;
+}
+
+html[data-theme="dark"] .meal-camera-help,
+body.dark-mode .meal-camera-help {
+    --mc-surface: #181e1a;
+    --mc-card: #25332a;
+    --mc-ink: #f5f7ef;
+    --mc-muted: #cad8cc;
+    --mc-line: #526757;
+    --mc-accent: #b4ddb9;
+    --mc-on-accent: #132b1c;
+}
+
+.meal-camera-help[hidden] { display: none !important; }
+.meal-camera-help p {
+    color: var(--mc-muted);
+    -webkit-text-fill-color: var(--mc-muted);
+    margin: 6px 0 12px;
+}
+
+#meal-camera-notice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    margin: 0 25px 14px;
+    padding: 12px;
+}
+
+.meal-camera-help button,
+#meal-camera-setup {
+    min-height: 44px;
+    padding: 7px 12px;
+    color: var(--mc-ink);
+    -webkit-text-fill-color: var(--mc-ink);
+    background: var(--mc-surface);
+    border: 1px solid var(--mc-line);
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.meal-camera-help button.meal-camera-primary {
+    color: var(--mc-on-accent);
+    -webkit-text-fill-color: var(--mc-on-accent);
+    background: var(--mc-accent);
+    border-color: var(--mc-accent);
+}
+
+#meal-camera-notice button { margin: 0 4px 4px 0; }
+#meal-camera-setup { margin: 0 16px 12px; }
+
+#meal-camera-guide {
+    --mc-top: max(48px, var(--safe-area-top, 0px), env(safe-area-inset-top, 0px));
+    --mc-bottom: max(24px, var(--safe-area-bottom, 0px), env(safe-area-inset-bottom, 0px));
+    --mc-gutter: max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    position: fixed;
+    inset: var(--mc-top) var(--mc-gutter) var(--mc-bottom);
+    width: min(480px, calc(100% - 2 * var(--mc-gutter)));
+    max-height: calc(100vh - var(--mc-top) - var(--mc-bottom));
+    max-height: calc(100dvh - var(--mc-top) - var(--mc-bottom));
+    margin: auto;
+    padding: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+#meal-camera-guide[open] { display: flex; flex-direction: column; }
+#meal-camera-guide::backdrop { background: rgb(0 0 0 / 60%); }
+#meal-camera-guide > header,
+#meal-camera-guide > footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 14px;
+}
+#meal-camera-guide > header { border-bottom: 1px solid var(--mc-line); }
+#meal-camera-guide > footer { justify-content: flex-end; border-top: 1px solid var(--mc-line); }
+#meal-camera-guide h2,
+#meal-camera-guide h3 { color: var(--mc-ink); -webkit-text-fill-color: var(--mc-ink); }
+#meal-camera-guide h2 { font-size: 1.15rem; margin: 0; }
+#meal-camera-guide h3 { font-size: 1rem; margin: 0; }
+.meal-camera-guide-content { min-height: 0; padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
+.meal-camera-guide-content ol { margin: 0 0 20px; padding-inline-start: 26px; }
+.meal-camera-guide-content li { padding-inline-start: 4px; margin: 12px 0; }
+
+.meal-camera-example {
+    display: grid;
+    max-width: 230px;
+    padding: 5px;
+    border: 1px solid var(--mc-line);
+    border-radius: 10px;
+    background: var(--mc-card);
+    font-size: .85rem;
+}
+.meal-camera-example span { display: flex; justify-content: space-between; gap: 6px; padding: 4px 8px; }
+.meal-camera-example .meal-camera-selected {
+    color: var(--mc-on-accent);
+    -webkit-text-fill-color: var(--mc-on-accent);
+    background: var(--mc-accent);
+    border-radius: 5px;
+    font-weight: 650;
+}
+.meal-camera-home-example { margin-top: 8px; }
+.meal-camera-phone {
+    display: grid;
+    place-content: center;
+    position: relative;
+    width: 42px;
+    height: 62px;
+    border: 2px solid var(--mc-accent);
+    border-radius: 9px;
+    background: var(--mc-card);
+}
+.meal-camera-phone span { position: absolute; top: 5px; left: 5px; width: 13px; height: 5px; border-radius: 3px; background: var(--mc-accent); }
+.meal-camera-phone b { font-size: 1.5rem; line-height: 1; }
+
+@media (orientation: landscape) and (max-height: 400px) {
+    #meal-camera-guide { --mc-top: max(32px, var(--safe-area-top, 0px), env(safe-area-inset-top, 0px)); }
+}
