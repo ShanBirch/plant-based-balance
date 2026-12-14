@@ -17,7 +17,8 @@
 
 .meal-camera-help[hidden],
 .meal-camera-help [hidden],
-#meal-camera-setup[hidden] { display: none !important; }
+#meal-camera-setup[hidden],
+#meal-camera-setup [hidden] { display: none !important; }
 .meal-camera-help p {
     color: var(--mc-muted);
     -webkit-text-fill-color: var(--mc-muted);
@@ -112,6 +113,10 @@
     border-radius: 5px;
     font-weight: 650;
 }
+.meal-camera-widget { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.meal-camera-widget span:first-child { grid-column: 1 / -1; font-weight: 650; }
+.meal-camera-widget span:not(:first-child) { justify-content: center; padding-inline: 4px; }
+
 .meal-camera-phone {
     display: grid;
     place-content: center;
@@ -174,6 +179,7 @@
 
 @media (orientation: landscape) and (max-height: 400px) {
     #meal-camera-guide { --mc-top: max(32px, var(--safe-area-top, 0px), env(safe-area-inset-top, 0px)); }
+    #meal-camera-guide[data-platform="ios"] { --mc-top: max(42px, var(--safe-area-top, 0px), env(safe-area-inset-top, 0px)); }
     .meal-camera-guide-content section {
         display: grid;
         grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

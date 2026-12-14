@@ -2,11 +2,12 @@
     const notice = document.getElementById('meal-camera-notice');
     const setup = document.getElementById('meal-camera-setup');
     const guide = document.getElementById('meal-camera-guide');
-    const seenKey = 'balance_meal_camera_notice_seen_v1';
+    const platform = window.Capacitor?.getPlatform?.();
+    const seenKey = platform === 'ios' ? 'balance_ios_meal_camera_notice_seen_v1' : 'balance_meal_camera_notice_seen_v1';
 
-    function available() {
-        const capacitor = window.Capacitor;
-        return capacitor?.getPlatform?.() === 'android' && typeof guide.showModal === 'function';
+    function available(requestedPlatform = platform) {
+        return requestedPlatform === platform && typeof guide?.showModal === 'function' &&
+            (platform === 'android' || (platform === 'ios' && window._balanceNativeMealCamera === true));
     }
 
     function dismissNotice() {
@@ -24,21 +25,27 @@
     window.BalanceMealCameraGuide = { available };
     if (!available()) return;
 
+    guide.dataset.platform = platform;
+    document.querySelectorAll('[data-meal-camera-platform]').forEach(copy => {
+        copy.hidden = copy.dataset.mealCameraPlatform !== platform;
+    });
     const steps = Array.from(guide.querySelectorAll('[data-meal-camera-step]'));
+    const platformSteps = steps.filter(step => step.dataset.mealCameraStep === platform);
     const progress = document.getElementById('meal-camera-guide-progress');
     const back = guide.querySelector('[data-meal-camera-back]');
     const next = guide.querySelector('[data-meal-camera-next]');
     const content = guide.querySelector('.meal-camera-guide-content');
-    const lastStep = steps.length - 1;
+    const lastStep = platformSteps.length - 1;
     let stepIndex = 0;
 
     function showStep(index) {
         stepIndex = index;
-        steps.forEach((step, position) => { step.hidden = position !== index; });
-        progress.textContent = `Step ${index + 1} of ${steps.length}`;
+        const activeStep = platformSteps[index];
+        steps.forEach(step => { step.hidden = step !== activeStep; });
+        progress.textContent = `Step ${index + 1} of ${platformSteps.length}`;
         back.hidden = index === 0;
         next.textContent = index === lastStep ? 'Done' : 'Next';
-        if (guide.open) steps[index].querySelector('h3').focus({ preventScroll: true });
+        if (guide.open) activeStep.querySelector('h3').focus({ preventScroll: true });
         content.scrollTop = 0;
     }
 
