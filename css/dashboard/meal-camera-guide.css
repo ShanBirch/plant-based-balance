@@ -127,7 +127,7 @@
 .meal-camera-phone b { font-size: 1.5rem; line-height: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
-    #meal-camera-notice [data-meal-camera-open] {
+    #meal-camera-notice .meal-camera-pulse {
         animation: meal-camera-gold-pulse 1.5s ease-in-out 3;
     }
     #meal-camera-guide[open] [data-meal-camera-illustration] {

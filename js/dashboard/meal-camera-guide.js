@@ -48,6 +48,19 @@
     } catch {
         notice.hidden = false;
     }
+    if (!notice.hidden) {
+        const noticeButton = notice.querySelector('[data-meal-camera-open]');
+        if (typeof IntersectionObserver === 'function') {
+            const observer = new IntersectionObserver(([entry]) => {
+                if (entry.intersectionRatio < .65) return;
+                noticeButton.classList.add('meal-camera-pulse');
+                observer.disconnect();
+            }, { threshold: .65 });
+            observer.observe(noticeButton);
+        } else {
+            noticeButton.classList.add('meal-camera-pulse');
+        }
+    }
 
     document.querySelectorAll('[data-meal-camera-open]').forEach(button => {
         button.addEventListener('click', () => {
