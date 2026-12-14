@@ -1,11 +1,11 @@
 .meal-camera-help {
-    --mc-surface: #fffdf7;
-    --mc-card: #f1f5ed;
-    --mc-ink: #17231a;
-    --mc-muted: #425347;
-    --mc-line: #bac8bb;
-    --mc-accent: #235b3c;
-    --mc-on-accent: #fff;
+    --mc-surface: #fff8e9;
+    --mc-card: #f7edd6;
+    --mc-ink: #2c2116;
+    --mc-muted: #5e4b35;
+    --mc-line: #aa8951;
+    --mc-accent: #dfbc75;
+    --mc-on-accent: #2c2116;
     color: var(--mc-ink);
     -webkit-text-fill-color: var(--mc-ink);
     background: var(--mc-surface);
@@ -13,17 +13,6 @@
     border-radius: 16px;
     font: inherit;
     line-height: 1.45;
-}
-
-html[data-theme="dark"] .meal-camera-help,
-body.dark-mode .meal-camera-help {
-    --mc-surface: #181e1a;
-    --mc-card: #25332a;
-    --mc-ink: #f5f7ef;
-    --mc-muted: #cad8cc;
-    --mc-line: #526757;
-    --mc-accent: #b4ddb9;
-    --mc-on-accent: #132b1c;
 }
 
 .meal-camera-help[hidden],
@@ -60,7 +49,7 @@ body.dark-mode .meal-camera-help {
     color: var(--mc-on-accent);
     -webkit-text-fill-color: var(--mc-on-accent);
     background: var(--mc-accent);
-    border-color: var(--mc-accent);
+    border-color: var(--mc-line);
 }
 
 #meal-camera-notice button { margin: 0 4px 4px 0; }
@@ -130,11 +119,11 @@ body.dark-mode .meal-camera-help {
     position: relative;
     width: 42px;
     height: 62px;
-    border: 2px solid var(--mc-accent);
+    border: 2px solid var(--mc-line);
     border-radius: 9px;
     background: var(--mc-card);
 }
-.meal-camera-phone span { position: absolute; top: 5px; left: 5px; width: 13px; height: 5px; border-radius: 3px; background: var(--mc-accent); }
+.meal-camera-phone span { position: absolute; top: 5px; left: 5px; width: 13px; height: 5px; border-radius: 3px; background: var(--mc-line); }
 .meal-camera-phone b { font-size: 1.5rem; line-height: 1; }
 
 @media (orientation: landscape) and (max-height: 400px) {
