@@ -26,7 +26,8 @@ body.dark-mode .meal-camera-help {
     --mc-on-accent: #132b1c;
 }
 
-.meal-camera-help[hidden] { display: none !important; }
+.meal-camera-help[hidden],
+.meal-camera-help [hidden] { display: none !important; }
 .meal-camera-help p {
     color: var(--mc-muted);
     -webkit-text-fill-color: var(--mc-muted);
@@ -92,14 +93,19 @@ body.dark-mode .meal-camera-help {
     padding: 8px 14px;
 }
 #meal-camera-guide > header { border-bottom: 1px solid var(--mc-line); }
-#meal-camera-guide > footer { justify-content: flex-end; border-top: 1px solid var(--mc-line); }
+#meal-camera-guide > footer { border-top: 1px solid var(--mc-line); }
+#meal-camera-guide [data-meal-camera-next] { margin-inline-start: auto; }
+#meal-camera-guide-progress {
+    color: var(--mc-muted);
+    -webkit-text-fill-color: var(--mc-muted);
+    font-size: .82rem;
+}
 #meal-camera-guide h2,
 #meal-camera-guide h3 { color: var(--mc-ink); -webkit-text-fill-color: var(--mc-ink); }
 #meal-camera-guide h2 { font-size: 1.15rem; margin: 0; }
-#meal-camera-guide h3 { font-size: 1rem; margin: 0; }
+#meal-camera-guide h3 { font-size: 1rem; margin: 0 0 10px; }
 .meal-camera-guide-content { min-height: 0; padding: 14px; overflow-y: auto; overscroll-behavior: contain; }
-.meal-camera-guide-content ol { margin: 0 0 20px; padding-inline-start: 26px; }
-.meal-camera-guide-content li { padding-inline-start: 4px; margin: 12px 0; }
+.meal-camera-guide-content p { margin: 12px 0 0; }
 
 .meal-camera-example {
     display: grid;
@@ -118,7 +124,6 @@ body.dark-mode .meal-camera-help {
     border-radius: 5px;
     font-weight: 650;
 }
-.meal-camera-home-example { margin-top: 8px; }
 .meal-camera-phone {
     display: grid;
     place-content: center;
@@ -134,4 +139,13 @@ body.dark-mode .meal-camera-help {
 
 @media (orientation: landscape) and (max-height: 400px) {
     #meal-camera-guide { --mc-top: max(32px, var(--safe-area-top, 0px), env(safe-area-inset-top, 0px)); }
+    .meal-camera-guide-content section {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: start;
+        gap: 0 14px;
+    }
+    #meal-camera-guide h3 { grid-column: 1 / -1; }
+    .meal-camera-guide-content p { margin-top: 0; }
+    .meal-camera-example span { padding-block: 2px; }
 }

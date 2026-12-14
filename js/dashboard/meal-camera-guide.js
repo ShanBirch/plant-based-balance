@@ -24,6 +24,24 @@
     window.BalanceMealCameraGuide = { available };
     if (!available()) return;
 
+    const steps = Array.from(guide.querySelectorAll('[data-meal-camera-step]'));
+    const progress = document.getElementById('meal-camera-guide-progress');
+    const back = guide.querySelector('[data-meal-camera-back]');
+    const next = guide.querySelector('[data-meal-camera-next]');
+    const content = guide.querySelector('.meal-camera-guide-content');
+    const lastStep = steps.length - 1;
+    let stepIndex = 0;
+
+    function showStep(index) {
+        stepIndex = index;
+        steps.forEach((step, position) => { step.hidden = position !== index; });
+        progress.textContent = `Step ${index + 1} of ${steps.length}`;
+        back.hidden = index === 0;
+        next.textContent = index === lastStep ? 'Done' : 'Next';
+        if (guide.open) steps[index].querySelector('h3').focus({ preventScroll: true });
+        content.scrollTop = 0;
+    }
+
     setup.hidden = false;
     try {
         notice.hidden = localStorage.getItem(seenKey) === '1';
@@ -35,12 +53,19 @@
         button.addEventListener('click', () => {
             if (guide.open) return;
             guide.showModal();
-            guide.querySelector('.meal-camera-guide-content').scrollTop = 0;
+            showStep(0);
             if (typeof pushNavigationState === 'function') {
                 pushNavigationState(guide.id, () => guide.close());
             }
             if (notice.contains(button)) dismissNotice();
         });
+    });
+    back.addEventListener('click', () => {
+        if (stepIndex > 0) showStep(stepIndex - 1);
+    });
+    next.addEventListener('click', () => {
+        if (stepIndex === lastStep) closeGuide();
+        else showStep(stepIndex + 1);
     });
     notice.querySelector('[data-meal-camera-dismiss]').addEventListener('click', dismissNotice);
     guide.querySelectorAll('[data-meal-camera-close]').forEach(button => {

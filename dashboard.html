@@ -18386,42 +18386,49 @@ window.endFeatureTour = function(skipped){
 </script>
 <!-- ========== END NEW FEATURE REVEAL ========== -->
 
-<link rel="stylesheet" href="/css/dashboard/meal-camera-guide.css">
+<link rel="stylesheet" href="/css/dashboard/meal-camera-guide.css?v=2">
 <dialog id="meal-camera-guide" class="meal-camera-help" aria-labelledby="meal-camera-guide-title">
     <header>
-        <h2 id="meal-camera-guide-title">Set up Meal Camera</h2>
+        <div>
+            <h2 id="meal-camera-guide-title">Set up Meal Camera</h2>
+            <span id="meal-camera-guide-progress"></span>
+        </div>
         <button type="button" data-meal-camera-close aria-label="Close Meal Camera setup" autofocus>✕</button>
     </header>
     <div class="meal-camera-guide-content">
-        <h3>Double-tap on a Pixel</h3>
-        <p>Works on Pixel 4a (5G) and later.</p>
-        <ol>
-            <li>
-                <div class="meal-camera-example" aria-hidden="true">
-                    <span>⚙ Settings</span><span>System <b>›</b></span><span>Gestures <b>›</b></span>
-                </div>
-                <p>Open your phone’s <strong>Settings</strong>, then tap <strong>System → Gestures → Quick Tap</strong>.</p>
-            </li>
-            <li>
-                <div class="meal-camera-example" aria-hidden="true">
-                    <span>Use Quick Tap <b>●</b></span><span>Open app <b>⚙</b></span><span>Balance <b>›</b></span><span class="meal-camera-selected">📷 Meal Camera</span>
-                </div>
-                <p>Turn on <strong>Use Quick Tap</strong>. Choose <strong>Open app</strong>, tap the gear beside it, then choose <strong>Balance → Meal Camera</strong>.</p>
-            </li>
-            <li>
-                <div class="meal-camera-phone" aria-hidden="true"><span></span><b>◎</b></div>
-                <p>With your phone unlocked, tap twice on the back of it to open Meal Camera.</p>
-            </li>
-        </ol>
-        <h3>Home Screen shortcut on Android</h3>
-        <div class="meal-camera-example meal-camera-home-example" aria-hidden="true">
-            <span>Balance</span><span class="meal-camera-selected">📷 Meal Camera</span>
-        </div>
-        <p>Touch and hold the <strong>Balance</strong> app icon, then drag <strong>Meal Camera</strong> onto your Home Screen. If Meal Camera is missing, update Balance in Google Play.</p>
+        <section data-meal-camera-step>
+            <h3 tabindex="-1" aria-describedby="meal-camera-guide-progress">Find Quick Tap on your Pixel</h3>
+            <div class="meal-camera-example" aria-hidden="true">
+                <span>⚙ Settings</span><span>System <b>›</b></span><span>Gestures <b>›</b></span><span class="meal-camera-selected">Quick Tap</span>
+            </div>
+            <p>Open <strong>Settings → System → Gestures → Quick Tap</strong> on a Pixel 4a (5G) or later.</p>
+        </section>
+        <section data-meal-camera-step hidden>
+            <h3 tabindex="-1" aria-describedby="meal-camera-guide-progress">Choose Meal Camera</h3>
+            <div class="meal-camera-example" aria-hidden="true">
+                <span>Use Quick Tap <b>●</b></span><span>Open app <b>⚙</b></span><span>Balance <b>›</b></span><span class="meal-camera-selected">📷 Meal Camera</span>
+            </div>
+            <p>Turn on <strong>Use Quick Tap</strong>. Choose <strong>Open app</strong>, tap the gear beside it, then choose <strong>Balance → Meal Camera</strong>.</p>
+        </section>
+        <section data-meal-camera-step hidden>
+            <h3 tabindex="-1" aria-describedby="meal-camera-guide-progress">Try the double-tap</h3>
+            <div class="meal-camera-phone" aria-hidden="true"><span></span><b>◎</b></div>
+            <p>Unlock your phone and tap twice on the back to open Meal Camera.</p>
+        </section>
+        <section data-meal-camera-step hidden>
+            <h3 tabindex="-1" aria-describedby="meal-camera-guide-progress">Home Screen shortcut on Android</h3>
+            <div class="meal-camera-example" aria-hidden="true">
+                <span>Balance</span><span class="meal-camera-selected">📷 Meal Camera</span>
+            </div>
+            <p>Touch and hold the <strong>Balance</strong> app icon, then drag <strong>Meal Camera</strong> onto your Home Screen. If it’s missing, update Balance in Google Play.</p>
+        </section>
     </div>
-    <footer><button type="button" class="meal-camera-primary" data-meal-camera-close>Done</button></footer>
+    <footer>
+        <button type="button" data-meal-camera-back hidden>Back</button>
+        <button type="button" class="meal-camera-primary" data-meal-camera-next>Next</button>
+    </footer>
 </dialog>
-<script src="/js/dashboard/meal-camera-guide.js" defer></script>
+<script src="/js/dashboard/meal-camera-guide.js?v=2" defer></script>
 
 <!-- ========== WEEKLY WRAPPED HOOKS ========== -->
 <script>
