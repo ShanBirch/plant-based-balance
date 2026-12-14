@@ -16,7 +16,8 @@
 }
 
 .meal-camera-help[hidden],
-.meal-camera-help [hidden] { display: none !important; }
+.meal-camera-help [hidden],
+#meal-camera-setup[hidden] { display: none !important; }
 .meal-camera-help p {
     color: var(--mc-muted);
     -webkit-text-fill-color: var(--mc-muted);
@@ -31,8 +32,7 @@
     padding: 12px;
 }
 
-.meal-camera-help button,
-#meal-camera-setup {
+.meal-camera-help button {
     min-height: 44px;
     padding: 7px 12px;
     color: var(--mc-ink);
@@ -53,7 +53,6 @@
 }
 
 #meal-camera-notice button { margin: 0 4px 4px 0; }
-#meal-camera-setup { margin: 0 16px 12px; }
 
 #meal-camera-guide {
     --mc-top: max(48px, var(--safe-area-top, 0px), env(safe-area-inset-top, 0px));
