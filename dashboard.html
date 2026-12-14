@@ -7770,11 +7770,11 @@ if(!window._pbbIsIOSSafari) {
 </div>
 
 <!-- WORKOUT JOURNAL DETAIL VIEW -->
-<div id="view-workout-journal-detail" class="app-view" style="display:none; height: 100vh; background: #f8fafc; z-index: 200100; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
+<div id="view-workout-journal-detail" class="app-view" style="display:none; background: #f8fafc; z-index: 200100; position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;">
     <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #e2e8f0;">
         <div id="journal-detail-title" style="font-weight: 800; color: var(--text-main); font-size: 1.05rem;">Workout Details</div>
     </div>
-    <div id="journal-detail-body" style="padding: 16px 16px calc(40px + env(safe-area-inset-bottom, 0px)) 16px;"></div>
+    <div id="journal-detail-body" style="padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));"></div>
 </div>
 
 <!-- WORKOUT OVERVIEW VIEW -->
@@ -12977,7 +12977,7 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261212-movement-saved-workout&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261215-workout-detail-overlay&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13019,7 +13019,7 @@ if (window._pbbIsIOSSafari) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261212-movement-saved-workout&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261215-workout-detail-overlay&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13038,7 +13038,7 @@ if (window._pbbIsIOSSafari) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261212-movement-saved-workout"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261215-workout-detail-overlay"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -19156,7 +19156,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 
-<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261204-startup-quiz-contrast">
+<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261215-workout-detail-safe-area">
 <link rel="stylesheet" href="css/dashboard/pbb-quiz-theme.css?v=5-shared-player">
 <link rel="stylesheet" href="css/dashboard/pbb-weighin-theme.css?v=1-balance-gold">
 <link rel="stylesheet" href="css/dashboard/pbb-meal-plan.css?v=20260918-compact-3-six-weeks">

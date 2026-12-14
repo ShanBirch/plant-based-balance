@@ -8,6 +8,24 @@ const root = path.join(__dirname, '..');
 const historyScript = fs.readFileSync(path.join(root, 'js/dashboard/pbb-deferred-yourworkouts.js'), 'utf8');
 const movementScript = fs.readFileSync(path.join(root, 'js/dashboard/dashboard-script-11-calorie_tracker_functions.js'), 'utf8');
 
+test('the Previous Workouts list and detail move out of their hidden parent tab together', () => {
+    const appScript = fs.readFileSync(path.join(root, 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js'), 'utf8');
+    const start = appScript.indexOf('    const overlayIds = ');
+    const end = appScript.indexOf('    // 2. Initialize', start);
+    assert.ok(start >= 0 && end > start);
+
+    const list = {};
+    const detail = {};
+    const moved = [];
+    vm.runInNewContext(appScript.slice(start, end), {
+        document: {
+            getElementById: id => ({ 'view-your-workouts': list, 'view-workout-journal-detail': detail })[id],
+            body: { appendChild: view => moved.push(view) }
+        }
+    });
+    assert.deepEqual(moved, [list, detail]);
+});
+
 function fixture() {
     const element = () => ({ style: {}, innerHTML: '', scrollTop: 200 });
     const elements = Object.fromEntries([

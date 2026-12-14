@@ -14274,6 +14274,7 @@ html:not([data-pbb-theme="light"]) #badge-collection-modal button[onclick="close
 /* Mobile sheets must also clear edge-to-edge WebViews whose env() is zero. */
 @media (max-width: 600px), (max-height: 500px) {
     #view-workout-builder > div:first-child,
+    #view-workout-journal-detail > div:first-child,
     #add-exercise-modal > div > div:first-child,
     #create-custom-exercise-modal > div > div:first-child {
         padding-top: calc(15px + max(42px, env(safe-area-inset-top, 0px))) !important;

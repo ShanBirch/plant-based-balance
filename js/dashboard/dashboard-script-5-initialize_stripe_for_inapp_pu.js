@@ -120,7 +120,7 @@ _onDomReady(() => {
 
     // Move fixed overlay views to body level to avoid z-index stacking context issues
     // AND so they aren't hidden when their current parent tab (e.g. view-meals) has display:none.
-    const overlayIds = ['view-your-workouts', 'view-workout-library', 'view-workout-subcategories', 'view-workout-list', 'view-workout-overview', 'view-week-workouts', 'view-week-session'];
+    const overlayIds = ['view-your-workouts', 'view-workout-journal-detail', 'view-workout-library', 'view-workout-subcategories', 'view-workout-list', 'view-workout-overview', 'view-week-workouts', 'view-week-session'];
     overlayIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
