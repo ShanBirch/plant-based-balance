@@ -296,7 +296,7 @@
             }
             #view-active-workout.workout-focus-pilot #workout-player-topbar {
                 min-height: 68px;
-                padding: calc(9px + max(42px, env(safe-area-inset-top, 0px))) 14px 9px !important;
+                padding: calc(9px + max(42px, env(safe-area-inset-top, 0px))) max(14px, env(safe-area-inset-right, 0px)) 9px max(14px, env(safe-area-inset-left, 0px)) !important;
                 display: grid !important;
                 grid-template-columns: 54px minmax(0, 1fr) 44px 44px;
                 gap: 8px;
@@ -371,12 +371,13 @@
             }
             #view-active-workout.workout-focus-pilot #workout-focus-progress {
                 position: sticky;
-                top: calc(68px + env(safe-area-inset-top, 0px));
+                top: calc(63px + max(42px, env(safe-area-inset-top, 0px)));
                 z-index: 100;
                 display: block;
                 height: 3px;
                 background: var(--workout-focus-gold-soft);
             }
+            html.pbb-admin-view-active #view-active-workout.workout-focus-pilot #workout-focus-progress { top: 68px; }
             #view-active-workout.workout-focus-pilot #workout-focus-progress-bar {
                 display: block;
                 width: 0;
@@ -394,7 +395,7 @@
             #view-active-workout.workout-focus-pilot #workout-content-wrapper {
                 width: min(100%, 620px);
                 margin: 0 auto;
-                padding: 14px 12px calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+                padding: 14px max(12px, env(safe-area-inset-right, 0px)) calc(110px + max(20px, env(safe-area-inset-bottom, 0px))) max(12px, env(safe-area-inset-left, 0px)) !important;
             }
             #view-active-workout.workout-focus-pilot #workout-swipe-pager {
                 grid-template-columns: 44px 1fr 44px;

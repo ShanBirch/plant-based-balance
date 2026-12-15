@@ -473,7 +473,7 @@ if(window._crumb)window._crumb('deploy_v3_native=' + !!window._pbbNativeViewerAv
 </script>
 
 <!-- Supabase & Auth Guard -->
-<script src="js/dashboard/script_part_2.js?v=25-telemetry-privacy"></script>
+<script src="js/dashboard/script_part_2.js?v=26-workout-sessions"></script>
 <script>
 // ── Native OAuth warm-start callback (non-iOS) ────────────────────
 // On iOS this is set up inside the deferred chain above (after supabaseClient exists).
@@ -7720,10 +7720,10 @@ if (window._pbbIsIOSSafari) {
 
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=12-shared-catalog"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=13-workout-runtime"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=12-shared-catalog');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=13-workout-runtime');
 }
 </script>
 
@@ -7735,7 +7735,7 @@ if(!window._pbbIsIOSSafari) {
         <div class="movement-tool-header"><h2>Previous Workouts</h2></div>
         <div class="movement-tool-kicker">Your training history</div>
         <h3 class="movement-tool-question">What have you completed?</h3>
-        <p class="movement-tool-helper balance-workout-history-intro">Every finished workout is kept here, with the exercises and sets ready to review.</p>
+        <p class="movement-tool-helper balance-workout-history-intro">Open a previous session to see what you did or start it again.</p>
         <div id="your-workouts-list" class="balance-workout-history-list" aria-live="polite"></div>
         <div id="your-workouts-empty" class="balance-workout-history-empty" style="display:none;">
             <strong>Your completed workouts will appear here.</strong>
@@ -7746,10 +7746,10 @@ if(!window._pbbIsIOSSafari) {
 
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-yourworkouts.js?v=4-history-detail"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-yourworkouts.js?v=5-repeat-workout"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-yourworkouts.js?v=4-history-detail');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-yourworkouts.js?v=5-repeat-workout');
 }
 </script>
 
@@ -7783,6 +7783,7 @@ if(!window._pbbIsIOSSafari) {
 <div id="view-workout-journal-detail" class="app-view" style="display:none; background: #f8fafc; z-index: 200100; position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;">
     <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #e2e8f0;">
         <div id="journal-detail-title" style="font-weight: 800; color: var(--text-main); font-size: 1.05rem;">Workout Details</div>
+        <button id="journal-detail-repeat" type="button" hidden>Start This Workout</button>
     </div>
     <div id="journal-detail-body" style="padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));"></div>
 </div>
@@ -12990,7 +12991,7 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261215-workout-detail-overlay&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261216-repeat-workout&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13032,7 +13033,7 @@ if (window._pbbIsIOSSafari) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261215-workout-detail-overlay&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261216-repeat-workout&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13051,12 +13052,12 @@ if (window._pbbIsIOSSafari) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261215-workout-detail-overlay"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261216-repeat-workout"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
 <script src="js/dashboard/pbb-workout-exercise-switch.js?v=3"></script>
-<script src="js/dashboard/pbb-workout-swipe-player.js?v=25-exercise-switch"></script>
+<script src="js/dashboard/pbb-workout-swipe-player.js?v=26-workout-safe-area"></script>
 <script src="js/dashboard/pbb-onboarding-test-navigator.js?v=7-hidden-phone-safe"></script>
 
 <!-- Image Modal HTML -->
@@ -14297,6 +14298,7 @@ if(!window._pbbIsIOSSafari) {
     { tab:'friends', sel:'.feed-post-card', fallbackSel:'#feed-composer-card', title:'Your wins now move', fallbackTitle:'Your wins now move', body:'Workout, activity and PB posts play a quick gold celebration in Balance Feed. Instagram shares now open as a short motion card with your photo and results.', fallbackBody:'Share a workout, activity or PB to see the gold celebration. Instagram shares now move too, with an automatic still fallback on older phones.' },
     { tab:'movement-tab', sel:'#today-workout-card', title:'Milestone celebrations', body:"When you hit bigger workout count or streak milestones, Balance pops up a celebration card you can share to Feed for +10 XP.", quick: true },
     { tab:'dashboard', sel:'#weekly-progress-photo-card,#weekly-progress-photo-done-card', title:'Progress photos to Instagram', body:"After your weekly progress photos save, tap IG Story to share a Balance progress card straight to Instagram.", condition: function(){ return !!document.querySelector('#weekly-progress-photo-card,#weekly-progress-photo-done-card'); } },
+    { tab:'movement-tab', sel:'#previous-workouts-card', title:'Repeat a previous workout', body:'Open Previous Workouts and choose a session. Tap Start This Workout to load the sets, reps and weights you used that day.' },
     { tab:'movement-tab', sel:'#build-custom-card,[onclick*="openWorkoutBuilder"]', title:'Workout Builder', body:"Build custom workouts set-by-set and save them to reuse later." },
     { tab:'movement-tab', sel:'#workout-library-card,[onclick*="openWorkoutLibrary"]', title:'Program Library', body:"Prebuilt 48-week programs — pick one and follow along." },
 
@@ -17334,6 +17336,7 @@ window.endFeatureTour = function(skipped){
   // First-run onboarding now uses the guided walkthrough only. Keep legacy
   // feature-drop entries dormant so users do not see duplicate spotlight cards.
   allFeatures = [];
+  allFeatures.push({ id:'repeat-previous-workout-v1', tab:'movement-tab', sel:'#previous-workouts-card', title:'Repeat a previous workout', body:'Open Previous Workouts and choose a session. Tap Start This Workout to load the sets, reps and weights you used that day.' });
   allFeatures.push({ id:'android-meal-camera-guide-v1', tab:'profile', sel:'#meal-camera-setup', condition:()=>window.BalanceMealCameraGuide?.available('android'), title:'Meal Camera shortcut setup', body:'In Settings under Your experience, tap Meal Camera shortcut setup for the illustrated Android guide.' });
   allFeatures.push({ id:'ios-widget-meal-camera-v1', tab:'profile', sel:'#meal-camera-setup', condition:()=>window.BalanceMealCameraGuide?.available('ios'), title:'Meal Camera from your iPhone Home Screen', body:'In Settings under Your experience, tap Meal Camera shortcut setup for help adding the wide Today widget.' });
   allFeatures.push({id:'setup-inbox-welcome-20261101',condition:function(){return !!window.BalanceFreeStarter?.selfSetup?.();},tab:'dashboard',sel:'#next-obvious-steps-card',title:'Your welcome is in Inbox',body:'Finish your setup, then open Inbox for your welcome and check-ins from Shannon. Tap Hear from your coach in To Do Next to open the same conversation.'});
@@ -19236,7 +19239,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 
-<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261215-workout-detail-safe-area">
+<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261216-repeat-workout">
 <link rel="stylesheet" href="css/dashboard/pbb-quiz-theme.css?v=5-shared-player">
 <link rel="stylesheet" href="css/dashboard/pbb-weighin-theme.css?v=1-balance-gold">
 <link rel="stylesheet" href="css/dashboard/pbb-meal-plan.css?v=20260918-compact-3-six-weeks">
@@ -19487,10 +19490,10 @@ if (window._pbbIsIOSSafari) {
 </div>
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-savedworkouts.js?v=7"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-savedworkouts.js?v=8-workout-runtime"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-savedworkouts.js?v=7');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-savedworkouts.js?v=8-workout-runtime');
 }
 </script>
 

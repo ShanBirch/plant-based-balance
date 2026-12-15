@@ -14271,6 +14271,79 @@ html:not([data-pbb-theme="light"]) #badge-collection-modal button[onclick="close
     -webkit-text-fill-color: #ffffff !important;
 }
 
+#view-workout-journal-detail > div:first-child {
+    flex-direction: column;
+    gap: 10px;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)) !important;
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+}
+
+#journal-detail-repeat {
+    width: min(100%, 460px);
+    min-height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: #e8c675;
+    color: #241805;
+    -webkit-text-fill-color: #241805;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#journal-detail-repeat:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+.workout-history-detail-date {
+    margin: 0 0 12px;
+    color: var(--text-muted);
+}
+
+html:not([data-pbb-theme="light"]) #journal-detail-body > div[style*="background: white"] {
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+}
+
+#view-active-workout {
+    height: 100dvh !important;
+}
+
+html[data-pbb-theme="light"] #view-active-workout:not(.workout-focus-pilot) #workout-save-action {
+    color: #17653b !important;
+    -webkit-text-fill-color: #17653b !important;
+}
+
+html[data-pbb-theme="light"] #view-active-workout:not(.workout-focus-pilot) #workout-cancel-action {
+    color: #b42318 !important;
+    -webkit-text-fill-color: #b42318 !important;
+}
+
+#view-active-workout #start-rest-timer-btn {
+    color: #fff !important;
+    -webkit-text-fill-color: #fff !important;
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+    #journal-detail-body {
+        padding-bottom: calc(24px + max(20px, env(safe-area-inset-bottom, 0px))) !important;
+    }
+    #view-active-workout:not(.workout-focus-pilot) #workout-player-topbar {
+        padding-top: calc(10px + max(42px, env(safe-area-inset-top, 0px))) !important;
+        padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)) !important;
+    }
+    #view-active-workout:not(.workout-focus-pilot) #workout-content-wrapper {
+        padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)) !important;
+    }
+    #view-active-workout #start-rest-timer-btn {
+        right: max(16px, env(safe-area-inset-right, 0px)) !important;
+        bottom: calc(16px + max(20px, env(safe-area-inset-bottom, 0px))) !important;
+    }
+}
+
 /* Mobile sheets must also clear edge-to-edge WebViews whose env() is zero. */
 @media (max-width: 600px), (max-height: 500px) {
     #view-workout-builder > div:first-child,

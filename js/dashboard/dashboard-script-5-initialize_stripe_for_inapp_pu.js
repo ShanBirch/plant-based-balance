@@ -16987,6 +16987,7 @@ async function renderMovementView() {
 
     // Add 'Your Workouts' Card - shows saved custom workouts
     const yourWorkoutsDiv = document.createElement('div');
+    yourWorkoutsDiv.id = 'previous-workouts-card';
     yourWorkoutsDiv.onclick = () => openYourWorkouts();
     const savedCount = window.savedWorkoutsCache?.length || 0;
     yourWorkoutsDiv.style.cssText = "cursor:pointer; position:relative; height:180px; border-radius:24px; overflow:hidden; box-shadow:0 8px 25px rgba(48,39,25,0.12); background:linear-gradient(145deg,#fffdf8 0%,#f2e4bf 100%); border:1px solid rgba(184,137,43,0.35);";
@@ -16995,7 +16996,7 @@ async function renderMovementView() {
         <div style="position: absolute; bottom: 16px; left: 16px; color:var(--text-main); -webkit-text-fill-color:currentColor; z-index: 1;">
             <div style="font-size:0.66rem; font-weight:900; color:var(--primary); -webkit-text-fill-color:currentColor; letter-spacing:0.12em; text-transform:uppercase; margin-bottom:6px;">Movement record</div>
             <div style="font-family:Georgia,'Times New Roman',serif; font-size:1.35rem; font-weight:700; line-height:1.05; margin-bottom:7px;">Previous Workouts</div>
-            <div style="font-size:0.76rem; color:var(--text-muted); -webkit-text-fill-color:currentColor;">Your completed sessions, in one place</div>
+            <div style="font-size:0.76rem; color:var(--text-muted); -webkit-text-fill-color:currentColor;">Review or repeat a completed session</div>
         </div>
     `;
     gridContainer.appendChild(yourWorkoutsDiv);
@@ -18330,16 +18331,17 @@ function getSetRowHtml(exName, setNum, isTimeBased, prefillData) {
     const prefillReps = prefillData && prefillData.reps ? prefillData.reps : '';
     const prefillTime = prefillData && prefillData.time ? prefillData.time : '';
     const hasPrefill = prefillKg || prefillReps || prefillTime;
+    const inputValue = value => escapeHtml(String(value)).replace(/"/g, '&quot;');
     return `
         <div class="set-wrapper"${hasPrefill ? ' data-prefilled="true"' : ''}>
             <div class="workout-set-row" style="display:grid; grid-template-columns:30px 1fr 1fr 1fr 52px 28px 28px; gap:8px; align-items:center; padding:10px 15px; border-top:1px solid #f8fafc;">
                 <div class="set-number" style="font-weight:800; color:#94a3b8; font-size:0.85rem; text-align:center;">${setNum}</div>
                 <div style="position:relative;">
-                    <input type="text" class="input-time" placeholder="${isTimeBased ? 'sec' : '-'}" value="${prefillTime}" style="box-sizing:border-box;width:100%; border:none; background:#f8fafc; border-radius:8px; padding:10px 5px 10px 36px; text-align:center; font-weight:700; color:var(--text-main); font-size:0.9rem;">
+                    <input type="text" class="input-time" placeholder="${isTimeBased ? 'sec' : '-'}" value="${inputValue(prefillTime)}" style="box-sizing:border-box;width:100%; border:none; background:#f8fafc; border-radius:8px; padding:10px 5px 10px 36px; text-align:center; font-weight:700; color:var(--text-main); font-size:0.9rem;">
                     ${isTimeBased ? '<button type="button" class="exercise-time-start" onclick="startExerciseTimer(this)" aria-label="Start exercise timer" title="Start exercise countdown" style="position:absolute;left:0;top:0;bottom:0;width:36px;border:0;background:transparent;color:var(--text-main);cursor:pointer;touch-action:manipulation;">▶</button><svg viewBox="0 0 24 24" style="display:none; position:absolute; left:4px; top:50%; transform:translateY(-50%); width:12px; height:12px; fill:#94a3b8;"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>' : ''}
                 </div>
-                <input type="text" class="input-reps" placeholder="Reps" value="${prefillReps}" style="width:100%; border:none; background:#f8fafc; border-radius:8px; padding:10px 5px; text-align:center; font-weight:700; color:var(--text-main); font-size:0.9rem;">
-                <input type="text" class="input-kg" placeholder="Kg" value="${prefillKg}" style="width:100%; border:none; background:#f8fafc; border-radius:8px; padding:10px 5px; text-align:center; font-weight:700; color:var(--text-main); font-size:0.9rem;">
+                <input type="text" class="input-reps" placeholder="Reps" value="${inputValue(prefillReps)}" style="width:100%; border:none; background:#f8fafc; border-radius:8px; padding:10px 5px; text-align:center; font-weight:700; color:var(--text-main); font-size:0.9rem;">
+                <input type="text" class="input-kg" placeholder="Kg" value="${inputValue(prefillKg)}" style="width:100%; border:none; background:#f8fafc; border-radius:8px; padding:10px 5px; text-align:center; font-weight:700; color:var(--text-main); font-size:0.9rem;">
                 <span class="workout-rest-period">${getExerciseRestSeconds(exName)}s</span>
                 <button class="drop-set-toggle" onclick="toggleDropSet(this)" title="Toggle Drop Set">DS</button>
                 <button class="delete-set-btn" onclick="deleteSetRow(this)" title="Delete Set" style="width:32px; height:32px; border:none; background:transparent; color:#ef4444; cursor:pointer; border-radius:8px; display:flex; align-items:center; justify-content:center; transition:background 0.2s;">
@@ -18464,7 +18466,21 @@ function deleteSetRow(btn) {
 }
 
 // Drop Set Functions
-function toggleDropSet(btn) {
+function restoreWorkoutDropSet(wrapper, isDropSet, savedWeights, savedReps) {
+    if (!wrapper || !isDropSet) return;
+    toggleDropSet(wrapper.querySelector('.drop-set-toggle'), false);
+    const weights = String(savedWeights ?? '').split(',');
+    const reps = String(savedReps ?? '').split(',');
+    for (let index = 1; index < Math.max(weights.length, reps.length); index++) {
+        addDropRow(wrapper.querySelector('.drop-set-row:last-child .drop-add-btn'));
+    }
+    wrapper.querySelectorAll('.drop-set-row').forEach((row, index) => {
+        row.querySelector('.drop-kg').value = weights[index] ?? '';
+        row.querySelector('.drop-reps').value = reps[index] ?? '';
+    });
+}
+
+function toggleDropSet(btn, focus = true) {
     const wrapper = btn.closest('.set-wrapper');
     const container = wrapper.querySelector('.drop-set-container');
     const card = wrapper.closest('.exercise-logger-card');
@@ -18475,7 +18491,7 @@ function toggleDropSet(btn) {
     // Focus on first input when opening
     if (container.classList.contains('visible')) {
         const firstInput = container.querySelector('.drop-reps');
-        if (firstInput) firstInput.focus();
+        if (firstInput && focus) firstInput.focus();
 
         // Setup volume tracking for drop set inputs
         const dropInputs = container.querySelectorAll('.drop-kg, .drop-reps');
@@ -19341,24 +19357,7 @@ async function continueRecoveredWorkout() {
 
         const wrappers = card.querySelectorAll('.set-wrapper');
         orderedSets.forEach((set, index) => {
-            if (!set.isDropSet || !wrappers[index]) return;
-            const wrapper = wrappers[index];
-            const toggle = wrapper.querySelector('.drop-set-toggle');
-            if (toggle) toggleDropSet(toggle);
-
-            const weights = String(set.dropSetWeights || '').split(',').filter(Boolean);
-            const reps = String(set.dropSetReps || '').split(',').filter(Boolean);
-            const rowCount = Math.max(weights.length, reps.length);
-            for (let rowIndex = 1; rowIndex < rowCount; rowIndex++) {
-                const addButton = wrapper.querySelector('.drop-set-row:last-child .drop-add-btn');
-                if (addButton) addDropRow(addButton);
-            }
-            wrapper.querySelectorAll('.drop-set-row').forEach((row, rowIndex) => {
-                const kgInput = row.querySelector('.drop-kg');
-                const repsInput = row.querySelector('.drop-reps');
-                if (kgInput) kgInput.value = weights[rowIndex] || '';
-                if (repsInput) repsInput.value = reps[rowIndex] || '';
-            });
+            restoreWorkoutDropSet(wrappers[index], set.isDropSet, set.dropSetWeights, set.dropSetReps);
         });
     });
 
@@ -19510,9 +19509,10 @@ async function finishWorkout() {
     const activeWorkout = document.getElementById('workout-exercises-list');
     const date = getLocalDateString(new Date());
     const setsToSave = [];
+    const workoutSessionId = crypto.randomUUID();
 
     if(activeWorkout) {
-        Array.from(activeWorkout.children).forEach(card => {
+        Array.from(activeWorkout.children).forEach((card, exerciseOrder) => {
             // Get exercise name from data attribute first, fallback to h3 or first styled div
             let name = card.getAttribute('data-exercise-name');
             if (!name) {
@@ -19582,6 +19582,8 @@ async function finishWorkout() {
                         time: time,
                         kg: kg,
                         workoutName: window.currentWorkoutName || 'Workout',
+                        workoutSessionId,
+                        exerciseOrder,
                         isDropSet: isDropSet,
                         dropSetWeights: dropSetWeights,
                         dropSetReps: dropSetReps
@@ -20802,11 +20804,23 @@ function quitWorkout() {
         clearAllYogaTimers(); // Clear any running yoga timers
         stopRestTimer(); // Dismiss rest timer if showing
         document.getElementById('view-active-workout').style.display = 'none'; // Force hide
-        closeSuccessScreen(true); // Skip rating on quit
+        const returnToHistory = returnToPreviousWorkout;
+        if (returnToHistory) {
+            stopWorkoutAutoSave();
+            clearWorkoutBackup();
+            syncAndroidHistoryAfterSwipe('view-active-workout');
+            returnToPreviousWorkout = null;
+            returnToHistory();
+        } else {
+            closeSuccessScreen(true); // Skip rating on quit
+        }
+        return true;
     }
+    return false;
 }
 
 function closeSuccessScreen(skipRating) {
+    returnToPreviousWorkout = null;
     const completedSession = !!completedWorkoutDataForShare;
     // Grab workout name before clearing data
     const workoutName = completedWorkoutDataForShare?.workoutName || window.currentWorkoutName || 'Workout';
@@ -23198,6 +23212,46 @@ async function startInlineWorkout(workout) {
 }
 window.startInlineWorkout = startInlineWorkout;
 
+let returnToPreviousWorkout = null;
+
+function startPreviousWorkout(name, exercises, onCancel) {
+    if (window.isAdminViewing || (window.BalanceFreeStarter && !window.BalanceFreeStarter.canStartWorkout())) return;
+    if (workoutStartTime) {
+        showToast('Finish or discard your current workout before starting another.', 'info');
+        return;
+    }
+    const backup = getWorkoutBackup();
+    if (backup?.sets?.length && Date.now() - backup.timestamp < 86400000) {
+        if (!document.getElementById('workout-recovery-dialog')) checkForUnsavedWorkout();
+        return;
+    }
+
+    window.currentCustomWorkoutId = null;
+    window.currentWorkoutKey = null;
+    window.currentWorkoutCustomizations = null;
+    window.currentInlineWorkoutWeek = null;
+    window.currentInlineWorkoutTotalWeeks = null;
+    window.currentWorkoutName = name;
+    document.getElementById('workout-player-title').textContent = name;
+    document.getElementById('workout-player-goal').textContent = 'Repeated workout';
+    renderWorkoutExercises(exercises);
+
+    hideAllAppViews();
+    const view = document.getElementById('view-active-workout');
+    view.style.display = 'block';
+    view.scrollTop = 0;
+    document.querySelector('.bottom-nav').style.display = 'none';
+    ensureWorkoutAddExerciseVideoButton();
+    returnToPreviousWorkout = onCancel;
+    startWorkoutTimer();
+    const goBack = () => {
+        if (quitWorkout() === false && devicePlatform === 'android') {
+            pushNavigationState('view-active-workout', goBack);
+        }
+    };
+    pushNavigationState('view-active-workout', goBack);
+}
+
 // Render workout exercises with delete buttons, history summary, and volume tracking
 function renderWorkoutExercises(exercises) {
     const container = document.getElementById('workout-exercises-list');
@@ -23225,18 +23279,25 @@ function createWorkoutExerciseCard(ex, { sessionSwap = !!ex.isProgramSwap } = {}
     const previousSummaryHtml = formatPreviousWorkoutSummary(ex.name);
     const previousSummary = getPreviousWorkoutSummary(ex.name);
     const isUserAdded = ex.isUserAdded || false;
-    const escapedName = ex.name.replace(/'/g, "\\'");
 
     const prescribedSets = getExercisePrescribedSets(ex);
     card.dataset.prescribedSets = String(prescribedSets || '');
     card.dataset.prescribedReps = String(ex.reps || ex.time || '');
     const hasWeekSpecificPlan = !!getCurrentWeeklyPlanItem(ex);
-    const numSets = (sessionSwap || ex.prescriptionOverridesHistory || ex.durationBudgeted || hasWeekSpecificPlan) ? prescribedSets : (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets);
-    const isTimeBased = isTimeBasedExercise(ex);
+    const historySets = ex.historySets;
+    const numSets = historySets?.length ?? ((sessionSwap || ex.prescriptionOverridesHistory || ex.durationBudgeted || hasWeekSpecificPlan) ? prescribedSets : (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets));
+    const isTimeBased = historySets ? historySets.some(set => Number(set.time_duration) > 0) : isTimeBasedExercise(ex);
     const prescribedSet = getPrescribedSetPrefill(ex, isTimeBased);
     const setsHtml = Array.from({length: numSets}, (_, setIdx) => {
-        const prevSet = previousSummary && previousSummary.sets[setIdx] ? previousSummary.sets[setIdx] : null;
-        return getSetRowHtml(ex.name, setIdx + 1, isTimeBased, sessionSwap ? null : mergeSetPrefill(prevSet, prescribedSet));
+        const selected = historySets?.[setIdx];
+        const prevSet = previousSummary?.sets[setIdx];
+        const prefill = selected ? {
+            kg: selected.weight_kg,
+            explicitLoad: selected.weight_kg != null && selected.weight_kg !== '',
+            reps: selected.reps,
+            time: selected.time_duration
+        } : mergeSetPrefill(prevSet, prescribedSet);
+        return getSetRowHtml(ex.name, setIdx + 1, isTimeBased, sessionSwap ? null : prefill);
     }).join('');
 
     card.innerHTML = `
@@ -23244,7 +23305,7 @@ function createWorkoutExerciseCard(ex, { sessionSwap = !!ex.isProgramSwap } = {}
             <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                 <div style="flex: 1;">
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px; min-width: 0; flex-wrap: wrap;">
-                        <span style="font-weight: 700; font-size: 1.05rem; flex: 1; min-width: 0;">${ex.name}</span>
+                        <span style="font-weight: 700; font-size: 1.05rem; flex: 1; min-width: 0;">${escapeHtml(ex.name)}</span>
                         ${isUserAdded ? '<span style="background: var(--primary); color: white; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; font-weight: 600;">ADDED</span>' : ''}
                         ${previousSummaryHtml}
                     </div>
@@ -23253,7 +23314,7 @@ function createWorkoutExerciseCard(ex, { sessionSwap = !!ex.isProgramSwap } = {}
                     ${getCoachCueHtml(ex)}
                     ${isTimeBased && /\d+\s*[x×]\s*\d+/.test(String(ex.reps || '')) ? `<div class="workout-compound-timed-target" style="margin-top:8px; font-size:0.85rem; font-weight:700; color:var(--text-main);">Target: ${escapeHtml(String(ex.reps))} per set</div>` : ''}
                 </div>
-                <button onclick="deleteExerciseFromWorkout('${escapedName}', ${isUserAdded})" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 5px; font-size: 0.8rem; font-weight: 600;">
+                <button onclick="deleteExerciseFromWorkout(this.closest('.exercise-logger-card').dataset.exerciseName, ${isUserAdded})" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 5px; font-size: 0.8rem; font-weight: 600;">
                     <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: currentColor;">
                         <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
                     </svg>
@@ -23276,10 +23337,16 @@ function createWorkoutExerciseCard(ex, { sessionSwap = !!ex.isProgramSwap } = {}
         </div>
 
         <div style="padding:15px; border-top:1px solid #f8fafc;">
-            <button onclick="addWorkoutSet(this, '${escapedName}', ${sessionSwap ? isTimeBased : false})" style="width:100%; background:transparent; border:2px dashed #e2e8f0; color:#94a3b8; font-weight:700; font-size:0.8rem; padding:12px; border-radius:12px; cursor:pointer;">+ ADD SET</button>
+            <button onclick="addWorkoutSet(this, this.closest('.exercise-logger-card').dataset.exerciseName, ${historySets || sessionSwap ? isTimeBased : false})" style="width:100%; background:transparent; border:2px dashed #e2e8f0; color:#94a3b8; font-weight:700; font-size:0.8rem; padding:12px; border-radius:12px; cursor:pointer;">+ ADD SET</button>
         </div>
     `;
     if (sessionSwap) card.querySelector('button[onclick^="deleteExerciseFromWorkout"]')?.remove();
+    if (historySets) {
+        card.querySelectorAll('.set-wrapper').forEach((wrapper, index) => {
+            const set = historySets[index];
+            restoreWorkoutDropSet(wrapper, set.is_drop_set, set.drop_set_weights, set.drop_set_reps);
+        });
+    }
     return card;
 }
 

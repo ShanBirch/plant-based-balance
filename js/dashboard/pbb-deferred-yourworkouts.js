@@ -34,7 +34,6 @@ function openYourWorkouts() {
             el.classList.remove('active');
         });
 
-        // This page is deliberately only a history of completed sessions.
         renderYourWorkoutsList().catch(err => {
             console.error('openYourWorkouts: Failed to render workouts list', err);
         });
@@ -128,7 +127,8 @@ async function renderYourWorkoutsList() {
         }
 
         const history = await loadAllCompletedWorkoutHistory(user.id);
-        const sessions = buildWorkoutHistorySessions(history || []);
+        if (user.id !== window.currentUser?.id) return;
+        const sessions = buildWorkoutHistorySessions(history);
         console.log('renderYourWorkoutsList: Found', sessions.length, 'completed sessions');
 
         if (sessions.length === 0) {
@@ -160,11 +160,12 @@ async function loadAllCompletedWorkoutHistory(userId) {
     for (let from = 0; ; from += pageSize) {
         const { data, error } = await window.supabaseClient
             .from('workouts')
-            .select('workout_date,exercise_name,set_number,reps,weight_kg,time_duration,template_name,created_at')
+            .select('id,workout_date,exercise_name,set_number,reps,weight_kg,time_duration,template_name,template_data,created_at,is_drop_set,drop_set_weights,drop_set_reps')
             .eq('user_id', userId)
             .eq('workout_type', 'history')
             .order('workout_date', { ascending: false })
             .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
             .range(from, from + pageSize - 1);
 
         if (error) throw error;
@@ -182,26 +183,44 @@ function escapeWorkoutHistoryHtml(value) {
 }
 
 function buildWorkoutHistorySessions(rows) {
-    const byDate = new Map();
-    rows.forEach(row => {
-        const date = row && row.workout_date;
-        if (!date) return;
-        if (!byDate.has(date)) byDate.set(date, []);
-        byDate.get(date).push(row);
+    const savedSessions = new Map();
+    const legacySessions = new Map();
+    const batches = [];
+    // Older logs have no session ID. Apply the journal's 30-minute gap by date and name.
+    rows.filter(row => row?.workout_date).reverse().forEach(row => {
+        const sessionId = row.template_data?.workout_session_id;
+        const sessions = sessionId ? savedSessions : legacySessions;
+        const key = sessionId || row.workout_date;
+        const current = sessions.get(key);
+        const gap = current ? Date.parse(row.created_at) - Date.parse(current.at(-1).created_at) : 0;
+        const name = current?.find(set => set.template_name)?.template_name;
+        const sameName = !name || !row.template_name || name === row.template_name;
+        if (current && (sessionId || (sameName && !(gap > 30 * 60000)))) {
+            current.push(row);
+        } else {
+            const batch = [row];
+            sessions.set(key, batch);
+            batches.push(batch);
+        }
     });
 
-    return Array.from(byDate.entries()).map(([date, sets]) => {
+    return batches.map(sets => {
+        const date = sets[0].workout_date;
+        if (sets[0].template_data?.workout_session_id) {
+            sets.sort((a, b) => a.template_data.exercise_order - b.template_data.exercise_order || a.set_number - b.set_number);
+        }
         const exercisesByName = new Map();
         sets.forEach(set => {
-            const name = String(set.exercise_name || 'Exercise').trim();
-            if (!exercisesByName.has(name)) exercisesByName.set(name, { name, sets: 0, bestWeight: 0, bestReps: 0, setList: [] });
-            const exercise = exercisesByName.get(name);
+            const name = String(set.exercise_name || '').trim() || 'Exercise';
+            const exerciseKey = set.template_data?.workout_session_id ? set.template_data.exercise_order : name;
+            if (!exercisesByName.has(exerciseKey)) exercisesByName.set(exerciseKey, { name, sets: 0, bestWeight: 0, bestReps: 0, setList: [] });
+            const exercise = exercisesByName.get(exerciseKey);
             const weight = Number(set.weight_kg) || 0;
             const reps = Number(set.reps) || 0;
             exercise.sets += 1;
             exercise.bestWeight = Math.max(exercise.bestWeight, weight);
             exercise.bestReps = Math.max(exercise.bestReps, reps);
-            exercise.setList.push({ set_number: set.set_number, reps, weight_kg: weight, created_at: set.created_at });
+            exercise.setList.push(set);
         });
         const exercises = Array.from(exercisesByName.values());
         return {
@@ -212,13 +231,14 @@ function buildWorkoutHistorySessions(rows) {
             activities: [],
             workoutName: sets.find(row => row.template_name)?.template_name || ''
         };
-    }).sort((a, b) => new Date(b.date + 'T12:00:00') - new Date(a.date + 'T12:00:00'));
+    }).sort((a, b) => b.date.localeCompare(a.date) || (b.created_at || '').localeCompare(a.created_at || ''));
 }
 
 function renderWorkoutHistoryItem(session, index) {
     const date = new Date(session.date + 'T12:00:00');
     const dateLabel = date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
     const title = session.workoutName || 'Workout';
+    const timeLabel = session.created_at ? new Date(session.created_at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : '';
     const setCount = session.exercises.reduce((total, exercise) => total + exercise.sets, 0);
     const exerciseNames = session.exercises.slice(0, 3).map(exercise => escapeWorkoutHistoryHtml(exercise.name)).join(', ')
         + (session.exercises.length > 3 ? ' +' + (session.exercises.length - 3) : '');
@@ -226,7 +246,7 @@ function renderWorkoutHistoryItem(session, index) {
         <span class="balance-workout-history-date">${escapeWorkoutHistoryHtml(dateLabel)}</span>
         <span class="balance-workout-history-copy">
             <span class="balance-workout-history-name">${escapeWorkoutHistoryHtml(title)}</span>
-            <span class="balance-workout-history-meta">${session.exercises.length} exercise${session.exercises.length === 1 ? '' : 's'} · ${setCount} set${setCount === 1 ? '' : 's'}</span>
+            <span class="balance-workout-history-meta">${timeLabel ? escapeWorkoutHistoryHtml(timeLabel) + ' · ' : ''}${session.exercises.length} exercise${session.exercises.length === 1 ? '' : 's'} · ${setCount} set${setCount === 1 ? '' : 's'}</span>
             <span class="balance-workout-history-exercises">${exerciseNames}</span>
         </span>
         <span class="balance-workout-history-chevron" aria-hidden="true">›</span>
@@ -235,11 +255,12 @@ function renderWorkoutHistoryItem(session, index) {
 
 // These rows belong to this list, not the separately refreshed Movement journal.
 function openPreviousWorkoutDetail(index) {
-    renderWorkoutJournalDetail(previousWorkoutHistorySessions[index]);
+    const entry = previousWorkoutHistorySessions[index];
+    renderWorkoutJournalDetail(entry, entry && !window.isAdminViewing ? button => repeatPreviousWorkout(entry, button) : null);
 }
 
 // Both workout surfaces use the same renderer, loaded with Previous Workouts.
-function renderWorkoutJournalDetail(entry) {
+function renderWorkoutJournalDetail(entry, onRepeat = null) {
     if (!entry) return;
     try {
 
@@ -250,7 +271,12 @@ function renderWorkoutJournalDetail(entry) {
 
         var date = new Date(entry.date + 'T12:00:00');
         var dateLabel = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-        if (titleEl) titleEl.textContent = dateLabel;
+        if (titleEl) titleEl.textContent = onRepeat && entry.workoutName ? entry.workoutName : dateLabel;
+        const repeatButton = document.getElementById('journal-detail-repeat');
+        if (repeatButton) {
+            repeatButton.hidden = !onRepeat;
+            repeatButton.onclick = onRepeat ? () => onRepeat(repeatButton) : null;
+        }
 
         // Compute totals
         var totalSets = 0;
@@ -282,7 +308,7 @@ function renderWorkoutJournalDetail(entry) {
         if (sessionMaxWeight > 0) summaryBits.push('top set ' + sessionMaxWeight + ' kg');
         if (durationMin > 0) summaryBits.push(durationMin + ' min');
 
-        var html = ''
+        var html = (onRepeat && entry.workoutName ? '<p class="workout-history-detail-date">' + escapeWorkoutHistoryHtml(dateLabel) + '</p>' : '')
             + '<div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: white; border-radius: 18px; padding: 18px; margin-bottom: 16px; box-shadow: 0 8px 20px rgba(99,102,241,0.25);">'
             +   '<div style="font-size: 0.7rem; font-weight: 800; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.5px;">Total volume</div>'
             +   '<div style="font-size: 2rem; font-weight: 800; line-height: 1.1; margin-top: 4px;">' + Math.round(totalVolume).toLocaleString() + ' kg</div>'
@@ -305,7 +331,8 @@ function renderWorkoutJournalDetail(entry) {
                 exVolume += vol;
                 if (kg > exMax) exMax = kg;
                 var kgStr = kg > 0 ? kg + ' kg' : '—';
-                var repsStr = reps > 0 ? reps : '—';
+                var time = parseFloat(s.time_duration) || 0;
+                var repsStr = [reps > 0 ? reps : '', time > 0 ? time + ' sec' : ''].filter(Boolean).join(' · ') || '—';
                 var volStr = vol > 0 ? Math.round(vol) : '—';
                 return '<div style="display: grid; grid-template-columns: 40px 1fr 1fr 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid #f1f5f9; font-size: 0.85rem;">'
                     +   '<div style="color: #94a3b8; font-weight: 700; text-align: center;">' + escapeWorkoutHistoryHtml(s.set_number) + '</div>'
@@ -325,7 +352,7 @@ function renderWorkoutJournalDetail(entry) {
                 +     metaBits.map(function(b) { return '<span>' + b + '</span>'; }).join('')
                 +   '</div>'
                 +   '<div style="display: grid; grid-template-columns: 40px 1fr 1fr 1fr; gap: 8px; margin-top: 12px; padding-bottom: 4px; font-size: 0.65rem; color: #94a3b8; font-weight: 800; text-transform: uppercase; text-align: center;">'
-                +     '<div>Set</div><div>Reps</div><div>Weight</div><div>Vol</div>'
+                +     '<div>Set</div><div>' + (sorted.some(function(s) { return Number(s.time_duration) > 0; }) ? 'Reps / Time' : 'Reps') + '</div><div>Weight</div><div>Vol</div>'
                 +   '</div>'
                 +   rowsHtml
                 + '</div>';
@@ -363,6 +390,39 @@ function renderWorkoutJournalDetail(entry) {
         }
     } catch (err) {
         console.error('Error opening workout journal detail:', err);
+    }
+}
+
+let previousWorkoutStarting = false;
+
+async function repeatPreviousWorkout(entry, button) {
+    const detail = document.getElementById('view-workout-journal-detail');
+    const list = document.getElementById('view-your-workouts');
+    const userId = window.currentUser?.id;
+    if (!userId || window.isAdminViewing || previousWorkoutStarting) return;
+    const action = button.onclick;
+    previousWorkoutStarting = true;
+    button.disabled = true;
+    button.textContent = 'Starting…';
+
+    try {
+        await window.pbbEnsureWorkoutRuntimeReady(['startPreviousWorkout', 'findVideoMatch']);
+        if (window.currentUser?.id !== userId || detail.style.display !== 'block' || button.onclick !== action) return;
+        const exercises = entry.exercises.map(exercise => ({
+            name: exercise.name,
+            historySets: exercise.setList.slice().sort((a, b) => a.set_number - b.set_number)
+        }));
+        startPreviousWorkout(entry.workoutName || 'Workout', exercises, () => {
+            list.style.display = 'block';
+            detail.style.display = 'block';
+            button.focus({ preventScroll: true });
+        });
+    } catch (error) {
+        window.pbbNotifyWorkoutRuntimeStillLoading(error);
+    } finally {
+        previousWorkoutStarting = false;
+        button.disabled = false;
+        button.textContent = 'Start This Workout';
     }
 }
 
