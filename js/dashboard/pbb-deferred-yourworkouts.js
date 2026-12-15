@@ -242,7 +242,7 @@ function renderWorkoutHistoryItem(session, index) {
     const setCount = session.exercises.reduce((total, exercise) => total + exercise.sets, 0);
     const exerciseNames = session.exercises.slice(0, 3).map(exercise => escapeWorkoutHistoryHtml(exercise.name)).join(', ')
         + (session.exercises.length > 3 ? ' +' + (session.exercises.length - 3) : '');
-    return `<button type="button" class="balance-workout-history-item" onclick="openPreviousWorkoutDetail(${index})">
+    return `<button type="button" class="balance-workout-history-item" onclick="openPreviousWorkout(${index}, this)">
         <span class="balance-workout-history-date">${escapeWorkoutHistoryHtml(dateLabel)}</span>
         <span class="balance-workout-history-copy">
             <span class="balance-workout-history-name">${escapeWorkoutHistoryHtml(title)}</span>
@@ -253,14 +253,8 @@ function renderWorkoutHistoryItem(session, index) {
     </button>`;
 }
 
-// These rows belong to this list, not the separately refreshed Movement journal.
-function openPreviousWorkoutDetail(index) {
-    const entry = previousWorkoutHistorySessions[index];
-    renderWorkoutJournalDetail(entry, entry && !window.isAdminViewing ? button => repeatPreviousWorkout(entry, button) : null);
-}
-
-// Both workout surfaces use the same renderer, loaded with Previous Workouts.
-function renderWorkoutJournalDetail(entry, onRepeat = null) {
+// The Movement journal and coach view share this read-only summary.
+function renderWorkoutJournalDetail(entry) {
     if (!entry) return;
     try {
 
@@ -271,12 +265,7 @@ function renderWorkoutJournalDetail(entry, onRepeat = null) {
 
         var date = new Date(entry.date + 'T12:00:00');
         var dateLabel = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-        if (titleEl) titleEl.textContent = onRepeat && entry.workoutName ? entry.workoutName : dateLabel;
-        const repeatButton = document.getElementById('journal-detail-repeat');
-        if (repeatButton) {
-            repeatButton.hidden = !onRepeat;
-            repeatButton.onclick = onRepeat ? () => onRepeat(repeatButton) : null;
-        }
+        if (titleEl) titleEl.textContent = dateLabel;
 
         // Compute totals
         var totalSets = 0;
@@ -308,7 +297,7 @@ function renderWorkoutJournalDetail(entry, onRepeat = null) {
         if (sessionMaxWeight > 0) summaryBits.push('top set ' + sessionMaxWeight + ' kg');
         if (durationMin > 0) summaryBits.push(durationMin + ' min');
 
-        var html = (onRepeat && entry.workoutName ? '<p class="workout-history-detail-date">' + escapeWorkoutHistoryHtml(dateLabel) + '</p>' : '')
+        var html = ''
             + '<div style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: white; border-radius: 18px; padding: 18px; margin-bottom: 16px; box-shadow: 0 8px 20px rgba(99,102,241,0.25);">'
             +   '<div style="font-size: 0.7rem; font-weight: 800; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.5px;">Total volume</div>'
             +   '<div style="font-size: 2rem; font-weight: 800; line-height: 1.1; margin-top: 4px;">' + Math.round(totalVolume).toLocaleString() + ' kg</div>'
@@ -395,34 +384,44 @@ function renderWorkoutJournalDetail(entry, onRepeat = null) {
 
 let previousWorkoutStarting = false;
 
-async function repeatPreviousWorkout(entry, button) {
-    const detail = document.getElementById('view-workout-journal-detail');
+async function openPreviousWorkout(index, button) {
+    const entry = previousWorkoutHistorySessions[index];
+    if (!entry) return;
+    if (window.isAdminViewing) {
+        renderWorkoutJournalDetail(entry);
+        return;
+    }
+
     const list = document.getElementById('view-your-workouts');
     const userId = window.currentUser?.id;
-    if (!userId || window.isAdminViewing || previousWorkoutStarting) return;
-    const action = button.onclick;
+    if (!userId || previousWorkoutStarting) return;
+
     previousWorkoutStarting = true;
     button.disabled = true;
-    button.textContent = 'Starting…';
+    button.setAttribute('aria-busy', 'true');
 
     try {
-        await window.pbbEnsureWorkoutRuntimeReady(['startPreviousWorkout', 'findVideoMatch']);
-        if (window.currentUser?.id !== userId || detail.style.display !== 'block' || button.onclick !== action) return;
+        if (typeof startPreviousWorkout !== 'function' || typeof findVideoMatch !== 'function') {
+            await window.pbbEnsureWorkoutRuntimeReady(['startPreviousWorkout', 'findVideoMatch']);
+        }
+        if (window.currentUser?.id !== userId || list.style.display !== 'block' ||
+            !button.isConnected || previousWorkoutHistorySessions[index] !== entry) return;
+
         const exercises = entry.exercises.map(exercise => ({
             name: exercise.name,
             historySets: exercise.setList.slice().sort((a, b) => a.set_number - b.set_number)
         }));
         startPreviousWorkout(entry.workoutName || 'Workout', exercises, () => {
             list.style.display = 'block';
-            detail.style.display = 'block';
             button.focus({ preventScroll: true });
         });
     } catch (error) {
-        window.pbbNotifyWorkoutRuntimeStillLoading(error);
+        console.error('Failed to open previous workout:', error);
+        if (typeof showToast === 'function') showToast('Could not open this workout. Tap it to try again.', 'info');
     } finally {
         previousWorkoutStarting = false;
         button.disabled = false;
-        button.textContent = 'Start This Workout';
+        button.removeAttribute('aria-busy');
     }
 }
 

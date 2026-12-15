@@ -14272,35 +14272,14 @@ html:not([data-pbb-theme="light"]) #badge-collection-modal button[onclick="close
 }
 
 #view-workout-journal-detail > div:first-child {
-    flex-direction: column;
-    gap: 10px;
     padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)) !important;
     background: var(--surface) !important;
     border-color: var(--border) !important;
 }
 
-#journal-detail-repeat {
-    width: min(100%, 460px);
-    min-height: 44px;
-    border: 0;
-    border-radius: 12px;
-    background: #e8c675;
-    color: #241805;
-    -webkit-text-fill-color: #241805;
-    font: inherit;
-    font-weight: 800;
-    cursor: pointer;
-    touch-action: manipulation;
-}
-
-#journal-detail-repeat:disabled {
-    opacity: .65;
+.balance-workout-history-item[aria-busy="true"] {
+    opacity: .7;
     cursor: wait;
-}
-
-.workout-history-detail-date {
-    margin: 0 0 12px;
-    color: var(--text-muted);
 }
 
 html:not([data-pbb-theme="light"]) #journal-detail-body > div[style*="background: white"] {

@@ -29,9 +29,11 @@ test('the Previous Workouts list and detail move out of their hidden parent tab 
 function fixture() {
     const element = () => ({ style: {}, innerHTML: '', scrollTop: 200 });
     const elements = Object.fromEntries([
-        'your-workouts-list', 'your-workouts-empty', 'view-workout-journal-detail',
-        'journal-detail-title', 'journal-detail-body', 'journal-detail-repeat'
+        'view-your-workouts', 'your-workouts-list', 'your-workouts-empty', 'view-workout-journal-detail',
+        'journal-detail-title', 'journal-detail-body'
     ].map(id => [id, element()]));
+    elements['view-your-workouts'].style.display = 'block';
+    const button = { isConnected: true, setAttribute() {}, removeAttribute() {}, focus() {} };
     const bottomNav = element();
     bottomNav.style.display = 'none';
     const navigation = [];
@@ -47,21 +49,24 @@ function fixture() {
         document: { getElementById: id => elements[id], querySelector: () => bottomNav },
         console: { log() {}, error: e => { throw e; } },
         pushNavigationState: (id, close) => navigation.push([id, close]),
-        startPreviousWorkout: (name, exercises) => launches.push({ name, exercises }),
-        pbbNotifyWorkoutRuntimeStillLoading: error => { throw error; }
+        startPreviousWorkout: (name, exercises, onCancel) => {
+            elements['view-your-workouts'].style.display = 'none';
+            launches.push({ name, exercises, onCancel });
+        }
     });
     ctx.window.pbbEnsureWorkoutRuntimeReady = async () => {};
-    ctx.window.pbbNotifyWorkoutRuntimeStillLoading = error => { throw error; };
+    ctx.button = button;
     vm.runInContext(historyScript, ctx);
     const tap = (i) => {
         const handlers = Array.from(elements['your-workouts-list'].innerHTML.matchAll(/onclick="([^"]+)"/g));
-        return vm.runInContext(handlers[i][1], ctx);
+        return vm.runInContext('(function () { return ' + handlers[i][1] + '; }).call(button)', ctx);
     };
     return { ctx, elements, bottomNav, navigation, tap, launches };
 }
 
-test('a saved workout opens with its own sets before the meal tracker loads', async () => {
+test('coach view can still inspect saved sets before the meal tracker loads', async () => {
     const { ctx, elements, bottomNav, navigation, tap } = fixture();
+    ctx.window.isAdminViewing = true;
     await vm.runInContext('renderYourWorkoutsList()', ctx);
 
     tap(0);
@@ -82,7 +87,7 @@ test('a saved workout opens with its own sets before the meal tracker loads', as
 });
 
 test('a late Movement journal load does not replace the Previous Workouts card data', async () => {
-    const { ctx, elements, tap } = fixture();
+    const { ctx, elements, tap, launches } = fixture();
     await vm.runInContext('renderYourWorkoutsList()', ctx);
     const start = movementScript.indexOf('function openWorkoutJournalDetail(');
     const end = movementScript.indexOf('\nasync function loadMovementWorkoutPatterns', start);
@@ -92,21 +97,19 @@ test('a late Movement journal load does not replace the Previous Workouts card d
         date: '2026-12-13', exercises: [{ name: 'Movement only', sets: 1, setList: [{ set_number: 1, reps: 9, weight_kg: 11 }] }]
     }];
 
-    tap(1);
-    assert.match(elements['journal-detail-body'].innerHTML, /Seated curl/);
-    assert.doesNotMatch(elements['journal-detail-body'].innerHTML, /Movement only/);
+    await tap(1);
+    assert.equal(launches[0].exercises[0].name, 'Seated curl');
+    assert.equal(elements['view-workout-journal-detail'].style.display, undefined);
 
     vm.runInContext('closeWorkoutJournalDetail(); openWorkoutJournalDetail(0)', ctx);
     assert.match(elements['journal-detail-body'].innerHTML, /Movement only/);
 });
 
-test('Start This Workout passes the selected workout name and exact set values in order', async () => {
+test('one tap launches the selected workout and its exact sets without opening the summary', async () => {
     const { ctx, elements, tap, launches } = fixture();
     await vm.runInContext('renderYourWorkoutsList()', ctx);
-    tap(0);
-    const button = elements['journal-detail-repeat'];
-    assert.equal(button.hidden, false);
-    await Promise.all([button.onclick(), button.onclick()]);
+    await Promise.all([tap(0), tap(0)]);
+    assert.equal(elements['view-workout-journal-detail'].style.display, undefined);
     assert.equal(launches.length, 1);
     assert.equal(launches[0].name, 'Current workout');
     const sets = launches[0].exercises[0].historySets;
@@ -115,10 +118,23 @@ test('Start This Workout passes the selected workout name and exact set values i
     assert.equal(sets[1].weight_kg, 22);
     assert.equal(sets[1].reps, 6);
 
-    ctx.window.isAdminViewing = true;
-    tap(0);
-    assert.equal(button.hidden, true);
-    assert.equal(button.onclick, null);
+    launches[0].onCancel();
+    assert.equal(elements['view-your-workouts'].style.display, 'block');
+    await tap(1);
+    assert.equal(launches[1].exercises[0].name, 'Seated curl');
+});
+
+test('leaving Previous Workouts while the player loads cancels the launch', async () => {
+    const { ctx, elements, tap, launches } = fixture();
+    await vm.runInContext('renderYourWorkoutsList()', ctx);
+    let finishLoading;
+    ctx.window.pbbEnsureWorkoutRuntimeReady = () => new Promise(resolve => { finishLoading = resolve; });
+    const pending = tap(0);
+    elements['view-your-workouts'].style.display = 'none';
+    finishLoading();
+    await pending;
+    assert.equal(launches.length, 0);
+    assert.equal(ctx.button.disabled, false);
 });
 
 test('two same-day saves of the same workout stay separate and keep exercise order', () => {

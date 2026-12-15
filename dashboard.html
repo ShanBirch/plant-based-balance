@@ -7735,7 +7735,7 @@ if(!window._pbbIsIOSSafari) {
         <div class="movement-tool-header"><h2>Previous Workouts</h2></div>
         <div class="movement-tool-kicker">Your training history</div>
         <h3 class="movement-tool-question">What have you completed?</h3>
-        <p class="movement-tool-helper balance-workout-history-intro">Open a previous session to see what you did or start it again.</p>
+        <p class="movement-tool-helper balance-workout-history-intro">Tap a past workout to open it with the sets, reps and weights you logged.</p>
         <div id="your-workouts-list" class="balance-workout-history-list" aria-live="polite"></div>
         <div id="your-workouts-empty" class="balance-workout-history-empty" style="display:none;">
             <strong>Your completed workouts will appear here.</strong>
@@ -7746,10 +7746,10 @@ if(!window._pbbIsIOSSafari) {
 
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-yourworkouts.js?v=5-repeat-workout"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-yourworkouts.js?v=6-direct-workout"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-yourworkouts.js?v=5-repeat-workout');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-yourworkouts.js?v=6-direct-workout');
 }
 </script>
 
@@ -7783,7 +7783,6 @@ if(!window._pbbIsIOSSafari) {
 <div id="view-workout-journal-detail" class="app-view" style="display:none; background: #f8fafc; z-index: 200100; position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;">
     <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #e2e8f0;">
         <div id="journal-detail-title" style="font-weight: 800; color: var(--text-main); font-size: 1.05rem;">Workout Details</div>
-        <button id="journal-detail-repeat" type="button" hidden>Start This Workout</button>
     </div>
     <div id="journal-detail-body" style="padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));"></div>
 </div>
@@ -14298,7 +14297,7 @@ if(!window._pbbIsIOSSafari) {
     { tab:'friends', sel:'.feed-post-card', fallbackSel:'#feed-composer-card', title:'Your wins now move', fallbackTitle:'Your wins now move', body:'Workout, activity and PB posts play a quick gold celebration in Balance Feed. Instagram shares now open as a short motion card with your photo and results.', fallbackBody:'Share a workout, activity or PB to see the gold celebration. Instagram shares now move too, with an automatic still fallback on older phones.' },
     { tab:'movement-tab', sel:'#today-workout-card', title:'Milestone celebrations', body:"When you hit bigger workout count or streak milestones, Balance pops up a celebration card you can share to Feed for +10 XP.", quick: true },
     { tab:'dashboard', sel:'#weekly-progress-photo-card,#weekly-progress-photo-done-card', title:'Progress photos to Instagram', body:"After your weekly progress photos save, tap IG Story to share a Balance progress card straight to Instagram.", condition: function(){ return !!document.querySelector('#weekly-progress-photo-card,#weekly-progress-photo-done-card'); } },
-    { tab:'movement-tab', sel:'#previous-workouts-card', title:'Repeat a previous workout', body:'Open Previous Workouts and choose a session. Tap Start This Workout to load the sets, reps and weights you used that day.' },
+    { tab:'movement-tab', sel:'#previous-workouts-card', title:'Repeat a previous workout', body:'Tap any session in Previous Workouts to open the workout with your logged sets, reps and weights.' },
     { tab:'movement-tab', sel:'#build-custom-card,[onclick*="openWorkoutBuilder"]', title:'Workout Builder', body:"Build custom workouts set-by-set and save them to reuse later." },
     { tab:'movement-tab', sel:'#workout-library-card,[onclick*="openWorkoutLibrary"]', title:'Program Library', body:"Prebuilt 48-week programs — pick one and follow along." },
 
@@ -17336,7 +17335,7 @@ window.endFeatureTour = function(skipped){
   // First-run onboarding now uses the guided walkthrough only. Keep legacy
   // feature-drop entries dormant so users do not see duplicate spotlight cards.
   allFeatures = [];
-  allFeatures.push({ id:'repeat-previous-workout-v1', tab:'movement-tab', sel:'#previous-workouts-card', title:'Repeat a previous workout', body:'Open Previous Workouts and choose a session. Tap Start This Workout to load the sets, reps and weights you used that day.' });
+  allFeatures.push({ id:'repeat-previous-workout-v1', tab:'movement-tab', sel:'#previous-workouts-card', title:'Repeat a previous workout', body:'Tap any session in Previous Workouts to open the workout with your logged sets, reps and weights.' });
   allFeatures.push({ id:'android-meal-camera-guide-v1', tab:'profile', sel:'#meal-camera-setup', condition:()=>window.BalanceMealCameraGuide?.available('android'), title:'Meal Camera shortcut setup', body:'In Settings under Your experience, tap Meal Camera shortcut setup for the illustrated Android guide.' });
   allFeatures.push({ id:'ios-widget-meal-camera-v1', tab:'profile', sel:'#meal-camera-setup', condition:()=>window.BalanceMealCameraGuide?.available('ios'), title:'Meal Camera from your iPhone Home Screen', body:'In Settings under Your experience, tap Meal Camera shortcut setup for help adding the wide Today widget.' });
   allFeatures.push({id:'setup-inbox-welcome-20261101',condition:function(){return !!window.BalanceFreeStarter?.selfSetup?.();},tab:'dashboard',sel:'#next-obvious-steps-card',title:'Your welcome is in Inbox',body:'Finish your setup, then open Inbox for your welcome and check-ins from Shannon. Tap Hear from your coach in To Do Next to open the same conversation.'});
@@ -19239,7 +19238,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 
-<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261216-repeat-workout">
+<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261216-direct-workout">
 <link rel="stylesheet" href="css/dashboard/pbb-quiz-theme.css?v=5-shared-player">
 <link rel="stylesheet" href="css/dashboard/pbb-weighin-theme.css?v=1-balance-gold">
 <link rel="stylesheet" href="css/dashboard/pbb-meal-plan.css?v=20260918-compact-3-six-weeks">
