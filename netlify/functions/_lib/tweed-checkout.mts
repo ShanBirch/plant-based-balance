@@ -13,6 +13,8 @@ const OFFERS = {
     followup: { amount: 9000, count: 1, minutes: 45, key: "TWEED_PT_FOLLOWUP_PRICE_ID", title: "Tweed South follow-up PT" },
 } as const;
 type Offer = keyof typeof OFFERS;
+const countFor = (offer: Offer, value: unknown) => offer === "followup" && value === 2 ? 2 : OFFERS[offer].count;
+const quantityFor = (offer: Offer, count: number) => offer === "followup" ? count : 1;
 const pickOffer = (value: unknown): Offer | null => typeof value === "string" && Object.hasOwn(OFFERS, value) ? value as Offer : null;
 const ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const SID = /^cs_(?:test|live)_[a-zA-Z0-9]+$/;
@@ -54,31 +56,33 @@ export function createTweedCheckout(deps: {
         if (!input || input.website) return json({ error: "invalid_request" }, 400);
         const offer = pickOffer(input.offer ?? "intro");
         if (!offer) return json({ error: "invalid_request" }, 400);
+        if (input.frequency != null && input.frequency !== "once") return json({ error: "weekly_request_only" }, 409);
         if (!(await enabled(offer))) return json({ error: "booking_not_open" }, 409);
         const spec = OFFERS[offer];
         const name = clean(input.name, 120);
         const email = clean(input.email, 320).toLowerCase();
         const selected: string[] = Array.isArray(input.starts) ? input.starts : [];
-        if (!name || !EMAIL.test(email) || selected.length !== spec.count || new Set(selected).size !== spec.count || !selected.every(s => typeof s === "string" && s.length === 24)) return json({ error: "check_details" }, 400);
+        const count = countFor(offer, selected.length);
+        if (!name || !EMAIL.test(email) || selected.length !== count || new Set(selected).size !== count || !selected.every(s => typeof s === "string" && s.length === 24)) return json({ error: "check_details" }, 400);
         const availability = await deps.slots(offer);
         if (!availability.calendarConnected) return json({ error: "calendar_unavailable" }, 503);
         const slots = availability.slots.filter(s => selected.includes(s.start) && Date.parse(s.start) > Date.now() + 45 * 60000);
-        if (slots.length !== spec.count) return json({ error: "slot_taken" }, 409);
-        if (offer === "intro" && new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney" }).format(new Date(slots[0].start)) === new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney" }).format(new Date(slots[1].start))) return json({ error: "two_dates_required" }, 400);
+        if (slots.length !== count) return json({ error: "slot_taken" }, 409);
+        if (count === 2 && new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney" }).format(new Date(slots[0].start)) === new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney" }).format(new Date(slots[1].start))) return json({ error: "two_dates_required" }, 400);
         // Retrieve the configured SKU before creating any hold. Never bill against a stale amount or subscription.
         const client = stripe();
         const price = await client.prices.retrieve(priceId(offer));
         if (!price.active || price.type !== "one_time" || price.currency !== "aud" || price.unit_amount !== spec.amount || price.tax_behavior !== "inclusive") return json({ error: "booking_not_open" }, 503);
         const batch = randomUUID();
         const expires = Math.floor(Date.now() / 1000) + 32 * 60;
-        const meta = { source: SOURCE, tweed_batch: batch, tweed_state: "held", tweed_expires: expires, tweed_price: priceId(offer), tweed_offer: offer };
+        const meta = { source: SOURCE, tweed_batch: batch, tweed_state: "held", tweed_expires: expires, tweed_price: priceId(offer), tweed_offer: offer, tweed_count: count };
         try {
             // A single DB statement reserves both starts or neither. Stored windows include the buffer.
             const held = await store("balance_bookings", { method: "POST", body: JSON.stringify(slots.map(slot => ({
                 name, email, starts_at: slot.start, ends_at: endBuffer(slot), timezone: "Australia/Sydney",
                 status: "confirmed", metadata: meta, call_type: "phone",
             }))) }) as Row[];
-            if (held.length !== spec.count) throw Error("Tweed reservation was not created");
+            if (held.length !== count) throw Error("Tweed reservation was not created");
         } catch (error) {
             if ((error as Row).status === 409) return json({ error: "slot_taken" }, 409);
             throw error;
@@ -86,7 +90,7 @@ export function createTweedCheckout(deps: {
         // No customer receives a payable URL until both rows are bound to this exact checkout ID.
         // The reconciler releases unbound rows only after the payment session itself must have expired.
         const checkout = await client.checkout.sessions.create({
-            mode: "payment", line_items: [{ price: priceId(offer), quantity: 1 }],
+            mode: "payment", line_items: [{ price: priceId(offer), quantity: quantityFor(offer, count) }],
             customer_email: email, expires_at: expires, client_reference_id: batch,
             integration_identifier: "balance_tweed_vpdxqkcm",
             excluded_payment_method_types: ["au_becs_debit"],
@@ -99,7 +103,7 @@ export function createTweedCheckout(deps: {
         const persisted = await patch(query("tweed_batch", batch) + "&metadata->>tweed_state=eq.held", {
             metadata: { ...meta, tweed_checkout: checkout.id },
         });
-        if (persisted.length !== spec.count) throw Error("Tweed checkout could not be bound");
+        if (persisted.length !== count) throw Error("Tweed checkout could not be bound");
         return json({ checkoutUrl: checkout.url }, 201);
     }
 
@@ -158,7 +162,7 @@ export function createTweedCheckout(deps: {
         const bookings = await rows("tweed_batch", batch);
         const meta = bookings[0]?.metadata;
         const offer = pickOffer(meta?.tweed_offer ?? "intro");
-        if (!meta || !offer || bookings.length !== OFFERS[offer].count) return { status: "unavailable" };
+        if (!meta || !offer || bookings.length !== countFor(offer, meta.tweed_count)) return { status: "unavailable" };
         if (bookings.some(b => b.metadata.tweed_checkout !== meta.tweed_checkout || b.metadata.tweed_state !== meta.tweed_state)) throw Error("Mismatched Tweed rows");
         const path = query("tweed_batch", batch) + "&metadata->>tweed_state=eq.held";
         if (!meta.tweed_checkout) {
@@ -168,7 +172,7 @@ export function createTweedCheckout(deps: {
         if (suppliedSession && suppliedSession !== meta.tweed_checkout) return { status: "unavailable" };
         if (meta.tweed_state === "held") {
             const session = await stripe().checkout.sessions.retrieve(meta.tweed_checkout);
-            if (!paymentMatches(session, batch, meta.tweed_checkout, OFFERS[offer].amount)) throw Error("Invalid Tweed payment");
+            if (!paymentMatches(session, batch, meta.tweed_checkout, OFFERS[offer].amount * quantityFor(offer, bookings.length))) throw Error("Invalid Tweed payment");
             if (session.status === "expired" && session.payment_status === "unpaid") {
                 await patch(path, { status: "cancelled" });
                 return { status: "expired" };
@@ -190,7 +194,7 @@ export function createTweedCheckout(deps: {
         // The return page does not fulfil the payment; it only displays durable webhook/worker results.
         const booked = await rows("tweed_batch", batch);
         const offer = pickOffer(booked[0]?.metadata?.tweed_offer ?? "intro");
-        if (!offer || booked.length !== OFFERS[offer].count) return json({ status: "unavailable" }, 404);
+        if (!offer || booked.length !== countFor(offer, booked[0]?.metadata?.tweed_count)) return json({ status: "unavailable" }, 404);
         return json(booked.every(b => b.metadata.tweed_state === "paid" && b.calendar_event_id)
             ? { status: "booked", sessions: booked.map(b => dateLabel(b.starts_at)) }
             : { status: "pending" });

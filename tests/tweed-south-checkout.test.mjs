@@ -28,11 +28,11 @@ async function fixture(t, opts = {}) {
             if (target.pathname === "/v1/checkout/sessions" && init.method === "POST") {
                 checked++;
                 assert.equal(init.body.get("line_items[0][price]"), opts.price || "price_Intro");
-                assert.equal(init.body.get("line_items[0][quantity]"), "1");
+                assert.equal(init.body.get("line_items[0][quantity]"), String(opts.quantity || 1));
                 assert.equal(init.body.get("mode"), "payment");
                 assert.equal(init.body.get("automatic_tax[enabled]"), "true");
                 const batch = init.body.get("metadata[tweed_batch]");
-                session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: "payment", payment_status: "unpaid", amount_total: opts.price === "price_Full" ? 12500 : opts.price === "price_Follow" ? 9000 : 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
+                session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: "payment", payment_status: "unpaid", amount_total: opts.price === "price_Full" ? 12500 : opts.price === "price_Follow" ? 9000 * (opts.quantity || 1) : 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
                 return Response.json(session);
             }
             if (target.pathname.endsWith(checkoutId)) return Response.json(session);
@@ -61,7 +61,7 @@ async function fixture(t, opts = {}) {
             const body = init.body ? JSON.parse(init.body) : null;
             if (path === "rpc/tweed_booking_reservation_guard_ready") return !opts.noGuard;
             if (init.method === "POST") {
-                assert.equal(body.length, opts.price ? 1 : 2);
+                assert.equal(body.length, opts.price ? (opts.quantity || 1) : 2);
                 if (table.some(r => r.status === "confirmed" && body.some(b => b.starts_at === r.starts_at))) throw Object.assign(new Error("duplicate"), { status: 409 });
                 const inserted = body.map((r, i) => ({ ...r, id: i.toString(16).repeat(32) }));
                 table.push(...inserted);
@@ -158,4 +158,15 @@ test("full session is one A$125 checkout with one invitation and one owner alert
     assert.equal(f.events.size, 2);
     assert.equal(f.notices.size, 1);
     assert.equal(f.table.length, 1);
+});
+
+test("two follow-ups are a single A$180 one-off checkout, while weekly mode cannot charge", async t => {
+    const f = await fixture(t, {price:"price_Follow", quantity:2});
+    assert.equal((await f.checkout.start(request({...goodSelection, offer:"followup", frequency:"weekly"}))).status, 409);
+    assert.equal(f.count(), 0);
+    assert.equal((await f.checkout.start(request({...goodSelection, offer:"followup", frequency:"once"}))).status, 201);
+    Object.assign(f.session(), { status:"complete", payment_status:"paid" });
+    await f.webhook("checkout.session.completed");
+    assert.equal(f.notices.size, 1);
+    assert.equal([...f.events.values()].filter(e=>e.attendees).length, 2);
 });

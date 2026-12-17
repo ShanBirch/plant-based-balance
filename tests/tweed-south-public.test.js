@@ -42,3 +42,14 @@ test('expanded booking cards keep all content inside the same padded panel',()=>
  assert.match(h,/\.choice-body\{padding:1\.1rem var\(--choice-padding\) var\(--choice-padding\)/);
  assert.match(h,/<div class="choice-body">[\s\S]+?<div class="tweed-offer-panel">[\s\S]+?id="tweed-booking"[\s\S]+?<\/form>[\s\S]+?Ask about sessions<\/a><\/div><\/details>/);
 });
+
+test('clients can select one or two visits, tap date buttons and clearly request a weekly spot',()=>{
+ const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
+ assert.match(h,/id="tweed-count"/);
+ assert.match(h,/id="tweed-frequency"/);
+ assert.match(h,/id="tweed-first-calendar"/);
+ assert.match(h,/id="tweed-second-calendar"/);
+ assert.match(js,/aria-pressed/);
+ assert.match(js,/No subscription starts from this request/);
+ assert.match(js,/checkoutEnabled === true && !weekly\(\)/);
+});
