@@ -227,11 +227,14 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
       </div>
       <div hidden><label for="tweed-website">Website</label><input id="tweed-website" name="website" autocomplete="off" tabindex="-1"></div>
       <small id="tweed-checkout-note"></small>
-      <small id="tweed-weekly-policy" hidden>Weekly bookings require one month’s notice to cancel. You can give notice by emailing <a href="mailto:shannon@balanceneurosciencefitness.com">Shannon</a>. This does not affect your rights under Australian Consumer Law.</small>
+      <details id="tweed-weekly-policy" class="tweed-more" hidden>
+        <summary>Weekly billing and session credits</summary>
+        <small>Your first A$125 is due when your first visit is booked. Weekly billing then starts one week after that visit. You can book ahead and carry unused paid sessions forward. Weekly coaching requires one month’s notice to cancel by <a href="mailto:shannon@balanceneurosciencefitness.com">emailing Shannon</a>. This does not affect your rights under Australian Consumer Law.</small>
+      </details>
       <button id="tweed-submit" class="pill" type="submit">Continue to payment</button>
     </div>
     <p id="tweed-error" role="alert"></p>
   </form>
   <a id="tweed-email-alternative" class="email-alternative" href="mailto:shannon@balanceneurosciencefitness.com?subject=Tweed%20South%20PT%20enquiry">Ask about sessions</a>
 </div></details></section>
-</main><script src="/booking.js?v=20261217-pt-calendar" defer></script><script src="/tweed-south-availability.js?v=20261217-pt-checkout" defer></script></body></html>
+</main><script src="/booking.js?v=20261217-pt-calendar" defer></script><script src="/tweed-south-availability.js?v=20261217-pt-weekly-details" defer></script></body></html>

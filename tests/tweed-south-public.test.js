@@ -54,7 +54,7 @@ test('weekly coaching uses the full-session calendar and the additional visit us
  assert.match(js,/followup: \{ offer: "followup"/);
  assert.match(js,/aria-pressed/);
  assert.match(js,/Request weekly coaching by email/);
- assert.match(h,/id="tweed-weekly-policy"[\s\S]+?one month’s notice to cancel/);
+ assert.match(h,/id="tweed-weekly-policy"[\s\S]+?carry unused paid sessions forward[\s\S]+?one month’s notice to cancel/);
  assert.match(js,/checkoutEnabled === true && !plan.recurring/);
  assert.match(read('booking.js'),/slots.querySelectorAll\('\.booking-slot'\)/);
 });
