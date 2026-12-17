@@ -578,6 +578,8 @@ export function buildAvailableDates(settings: BookingSettings, busy: BusyRange[]
 
 const TWEED_SOUTH_AVAILABILITY_SOURCE = "tweed_south_pt";
 const TWEED_SOUTH_START_DATE = "2027-01-04";
+const TWEED_EARLIER_DAYS = new Set(["1", "3", "5"]);
+const TWEED_LOCAL_OFFSET = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", timeZoneName: "longOffset" });
 
 function tweedSouthDateWindow(now: Date) {
     const today = brisbaneDateKey(now);
@@ -594,11 +596,17 @@ export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now
         const date = dateKeyForOffset(firstDate, offset);
         const weekday = weekdayForDate(date);
         if (weekday === "0" || weekday === "6") continue;
-        // Preserve Shannon's existing early PT hour alongside the regular working windows.
-        const dayRanges = [{ start: "05:00", end: "06:00" }, ...(weeklyHours[weekday] || [])];
+        const earlyOpening = TWEED_EARLIER_DAYS.has(weekday);
+        const regularRanges = weeklyHours[weekday] || [];
+        const dayRanges = earlyOpening ? regularRanges : [{ start: "05:00", end: "06:00" }, ...regularRanges];
+        const sydneyOffset = TWEED_LOCAL_OFFSET.formatToParts(new Date(date + "T00:00:00Z"))
+            .find(part => part.type === "timeZoneName")?.value.slice(3);
+        const tweedOpening = earlyOpening ? Date.parse(date + "T07:30:00" + sydneyOffset) : 0;
         const starts = new Set<number>();
         for (const range of dayRanges) {
-            const begin = dateAtBrisbaneTime(date, range.start).getTime();
+            const scheduledStart = dateAtBrisbaneTime(date, range.start).getTime();
+            // Move the usual 7 am Brisbane opening to 7:30 am NSW, while respecting later custom windows.
+            const begin = earlyOpening && range.start === "07:00" ? tweedOpening : Math.max(scheduledStart, tweedOpening);
             const finish = dateAtBrisbaneTime(date, range.end).getTime();
             for (let t = begin; t + (durationMinutes + 15) * minute <= finish; t += 15 * minute) starts.add(t);
         }
