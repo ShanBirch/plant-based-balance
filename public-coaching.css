@@ -213,23 +213,15 @@
 }
 .learn-topic-list h3 { margin: 0; font: 700 clamp(1.18rem, 2vw, 1.45rem)/1.2 Outfit, Inter, sans-serif; }
 .learn-topic-list p { margin: 0; color: var(--text-muted); }
-.learn-delivery {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(100px, 20%);
-    gap: clamp(16px, 4vw, 48px);
-    align-items: center;
-    padding: clamp(20px, 4vw, 44px);
-}
+.learn-delivery { padding: clamp(20px, 4vw, 44px); }
 .learn-delivery p { max-width: 48ch; color: var(--text-muted); }
 .learn-delivery p strong { color: var(--text-main); }
 .learn-delivery .public-cta { text-align: center; }
-.learn-delivery img { display: block; width: 100%; max-width: 145px; height: auto; border-radius: 12px; justify-self: center; }
 
 @media (max-width: 720px) {
     .learn-hero { grid-template-columns: minmax(0, 1fr); }
     .learn-brain { width: min(100%, 400px); margin-inline: auto; }
 }
 @media (max-width: 560px) {
-    .learn-topic-list, .learn-delivery { grid-template-columns: minmax(0, 1fr); }
-    .learn-delivery img { max-width: 118px; }
+    .learn-topic-list { grid-template-columns: minmax(0, 1fr); }
 }
