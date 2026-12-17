@@ -29,10 +29,12 @@ async function fixture(t, opts = {}) {
                 checked++;
                 assert.equal(init.body.get("line_items[0][price]"), opts.price || "price_Intro");
                 assert.equal(init.body.get("line_items[0][quantity]"), String(opts.quantity || 1));
+                if (opts.mixed) assert.equal(init.body.get("line_items[1][price]"), "price_Follow");
+                else assert.equal(init.body.get("line_items[1][price]"), null);
                 assert.equal(init.body.get("mode"), "payment");
                 assert.equal(init.body.get("automatic_tax[enabled]"), "true");
                 const batch = init.body.get("metadata[tweed_batch]");
-                session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: "payment", payment_status: "unpaid", amount_total: opts.price === "price_Full" ? 12500 : opts.price === "price_Follow" ? 9000 * (opts.quantity || 1) : 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
+                session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: "payment", payment_status: "unpaid", amount_total: opts.mixed ? 21500 : opts.price === "price_Full" ? 12500 : opts.price === "price_Follow" ? 9000 * (opts.quantity || 1) : 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
                 return Response.json(session);
             }
             if (target.pathname.endsWith(checkoutId)) return Response.json(session);
@@ -56,12 +58,12 @@ async function fixture(t, opts = {}) {
     const checkout = createTweedCheckout({
         env: name => env[name] || "", origin: () => host,
         calendar: async () => ({ token: "mock", id: "primary" }),
-        slots: async () => ({ calendarConnected: !opts.calendarOff, slots }),
+        slots: async offer => ({ calendarConnected: !opts.calendarOff, slots: opts.mixed && offer === "full" ? [{...slots[0], end: slots[0].start.replace("19:00","20:00")}] : slots }),
         store: async (path, init = {}) => {
             const body = init.body ? JSON.parse(init.body) : null;
             if (path === "rpc/tweed_booking_reservation_guard_ready") return !opts.noGuard;
             if (init.method === "POST") {
-                assert.equal(body.length, opts.price ? (opts.quantity || 1) : 2);
+                assert.equal(body.length, opts.mixed ? 2 : opts.price ? (opts.quantity || 1) : 2);
                 if (table.some(r => r.status === "confirmed" && body.some(b => b.starts_at === r.starts_at))) throw Object.assign(new Error("duplicate"), { status: 409 });
                 const inserted = body.map((r, i) => ({ ...r, id: i.toString(16).repeat(32) }));
                 table.push(...inserted);
@@ -169,4 +171,16 @@ test("two follow-ups are a single A$180 one-off checkout, while weekly mode cann
     await f.webhook("checkout.session.completed");
     assert.equal(f.notices.size, 1);
     assert.equal([...f.events.values()].filter(e=>e.attendees).length, 2);
+});
+
+test("first full hour plus one 45-minute follow-up is one A$215 checkout", async t => {
+    const f = await fixture(t, {price:"price_Full",mixed:true});
+    const result = await f.checkout.start(request({...goodSelection,offer:"full", starts:[...starts].reverse()}));
+    assert.equal(result.status, 201);
+    assert.deepEqual(f.table.map(row=>(Date.parse(row.ends_at)-Date.parse(row.starts_at))/60000), [75,60]);
+    Object.assign(f.session(), { status:"complete", payment_status:"paid" });
+    await f.webhook("checkout.session.completed");
+    assert.equal(f.notices.size,1);
+    assert.deepEqual([...f.events.values()].filter(e=>e.attendees).map(e=>(Date.parse(e.end.dateTime)-Date.parse(e.start.dateTime))/60000).sort(), [45,60]);
+    assert.equal((await (await f.checkout.status(f.session().client_reference_id)).json()).sessions.length,2);
 });

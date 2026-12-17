@@ -1,7 +1,7 @@
 (() => {
     const byId = id => document.getElementById(id);
     const status = byId("tweed-times-status"), list = byId("tweed-times"), form = byId("tweed-booking");
-    const count = byId("tweed-count"), frequency = byId("tweed-frequency"), total = byId("tweed-total");
+    const addFollowup = byId("tweed-add-followup"), count = byId("tweed-count"), frequency = byId("tweed-frequency"), total = byId("tweed-total");
     const offer = byId("tweed-offer"), firstDay = byId("tweed-first-day"), secondDay = byId("tweed-second-day");
     const first = byId("tweed-first"), second = byId("tweed-second"), secondRow = byId("tweed-second-row");
     const error = byId("tweed-error"), alternative = byId("tweed-email-alternative"), contact = byId("tweed-contact"), note = byId("tweed-checkout-note");
@@ -10,8 +10,8 @@
     const timeFormat = new Intl.DateTimeFormat("en-AU", { timeZone: zone, hour: "numeric", minute: "2-digit", timeZoneName: "short" });
     const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
     const names = { intro: "Tweed South PT intro pack (A$75 total)", full: "first full Tweed South coaching session (A$125)", followup: "Tweed South follow-up PT session (A$90)" };
-    let days = new Map(), sending = false, paymentEnabled = false, fetchNumber = 0;
-    const isPair = () => offer.value === "intro" || (offer.value === "followup" && count.value === "2");
+    let days = new Map(), secondDays = new Map(), sending = false, paymentEnabled = false, fetchNumber = 0;
+    const isPair = () => offer.value === "intro" || (offer.value === "followup" && count.value === "2") || (offer.value === "full" && addFollowup.value === "2");
     const weekly = () => offer.value === "followup" && frequency.value === "weekly";
     const recurAt = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     const keyFor = start => {
@@ -76,18 +76,18 @@
     }
 
     function updateTimePicks() {
-        const fill = (day, time) => {
-            setOptions(time, "Choose a time (NSW)", (days.get(day.value) || []).map(s => new Option(timeFormat.format(new Date(s)), s)));
+        const fill = (day, time, choices) => {
+            setOptions(time, "Choose a time (NSW)", (choices.get(day.value) || []).map(s => new Option(timeFormat.format(new Date(s)), s)));
             time.disabled = !day.value;
         };
-        fill(firstDay, first);
+        fill(firstDay, first, days);
         renderCalendar(firstDay, byId("tweed-first-calendar"));
         secondRow.hidden = !isPair();
         if (isPair()) {
-            const later = [...days.keys()].filter(day => firstDay.value && hasFutureDates(firstDay.value, day));
-            setOptions(secondDay, "Choose a date", later.map(d => new Option(dayFormat.format(new Date(days.get(d)[0])), d)));
+            const later = [...secondDays.keys()].filter(day => firstDay.value && hasFutureDates(firstDay.value, day));
+            setOptions(secondDay, "Choose a date", later.map(d => new Option(dayFormat.format(new Date(secondDays.get(d)[0])), d)));
             secondDay.disabled = !firstDay.value;
-            fill(secondDay, second);
+            fill(secondDay, second, secondDays);
             renderCalendar(secondDay, byId("tweed-second-calendar"));
         } else {
             secondDay.disabled = second.disabled = true;
@@ -107,11 +107,16 @@
         form.hidden = true;
         status.textContent = "Loading live availability…";
         try {
-            const response = await fetch("/api/booking?source=tweed_south_pt&offer=" + encodeURIComponent(selectedOffer), { cache: "no-store", signal: AbortSignal.timeout(15000) });
-            if (!response.ok) throw Error();
-            const { calendarConnected, slots, checkoutEnabled } = await response.json();
+            const get = async key => {
+                const result = await fetch("/api/booking?source=tweed_south_pt&offer=" + encodeURIComponent(key), { cache: "no-store", signal: AbortSignal.timeout(15000) });
+                if (!result.ok) throw Error();
+                return result.json();
+            };
+            const mixed = selectedOffer === "full" && isPair();
+            const [a, b] = await Promise.all([get(selectedOffer), mixed ? get("followup") : Promise.resolve(null)]);
+            const { calendarConnected, slots, checkoutEnabled } = a;
             if (requestNumber !== fetchNumber) return;
-            if (!calendarConnected || !Array.isArray(slots)) throw Error();
+            if (!calendarConnected || !Array.isArray(slots) || (mixed && (!b?.calendarConnected || !Array.isArray(b?.slots)))) throw Error();
             days = new Map();
             const valid = slots.map(s => s.start).filter(s => typeof s === "string" && !Number.isNaN(Date.parse(s)));
             const walls = new Set(weekly() ? valid.map(start => keyFor(start) + "|" + recurAt.format(new Date(start))) : []);
@@ -121,19 +126,29 @@
                 if (!days.has(key)) days.set(key, []);
                 days.get(key).push(start);
             }
+            secondDays = days;
+            if (mixed) {
+                secondDays = new Map();
+                for (const { start } of b.slots) {
+                    if (typeof start !== "string" || Number.isNaN(Date.parse(start))) continue;
+                    const key = keyFor(start);
+                    if (!secondDays.has(key)) secondDays.set(key, []);
+                    secondDays.get(key).push(start);
+                }
+            }
             const keys = [...days.keys()].sort();
-            if (keys.length < (isPair() ? 2 : 1)) {
+            if (!keys.length || (isPair() && !secondDays.size)) {
                 status.textContent = "Not enough times are available right now. Email Shannon to ask about alternatives.";
                 return;
             }
-            paymentEnabled = checkoutEnabled === true && !weekly();
+            paymentEnabled = checkoutEnabled === true && !weekly() && (!mixed || b?.checkoutEnabled === true);
             contact.hidden = !paymentEnabled;
             for (const input of contact.querySelectorAll("input")) input.disabled = !paymentEnabled;
             button.textContent = paymentEnabled ? "Continue to payment" : weekly() ? "Request a weekly spot by email" : isPair() ? "Request these times by email" : "Request this time by email";
             note.textContent = paymentEnabled
                 ? "Your session dates are confirmed after payment, and you’ll receive calendar invitations."
                 : weekly() ? "Shannon will confirm your regular time and payment details. No subscription starts from this request." : "This opens an email to Shannon. Your times aren't held until he confirms them.";
-            const availableFirstDates = isPair() ? keys.filter((d,i) => keys.slice(i+1).some(b=>hasFutureDates(d,b))) : keys;
+            const availableFirstDates = isPair() ? keys.filter(d => [...secondDays.keys()].some(b=>hasFutureDates(d,b))) : keys;
             if (!availableFirstDates.length) {
                 status.textContent = "No matching start dates are available. Email Shannon to find a time.";
                 return;
@@ -156,7 +171,7 @@
         pickPages.clear();
         load();
     }
-    for (const control of [offer, count, frequency]) control.addEventListener("change", reset);
+    for (const control of [offer, count, frequency, addFollowup]) control.addEventListener("change", reset);
 
     form.addEventListener("submit", async event => {
         event.preventDefault();
@@ -164,7 +179,7 @@
         if (sending || !form.reportValidity() || !starts.every(Boolean) || (isPair() && !hasFutureDates(firstDay.value,secondDay.value))) return;
         if (!paymentEnabled) {
             const mail = new URL(alternative.href);
-            const request = offer.value === "followup" ? (weekly() ? "weekly Tweed PT" : "one-off Tweed PT") + " (" + tally() + ")" : names[offer.value];
+            const request = offer.value === "followup" ? (weekly() ? "weekly Tweed PT" : "one-off Tweed PT") + " (" + tally() + ")" : offer.value === "full" && isPair() ? "the first full Tweed PT session plus a follow-up (A$215 total)" : names[offer.value];
             mail.searchParams.set("body", "Hi Shannon, could I book " + request + " for " + (isPair() ? "these times" : "this time") + " (NSW)?\n\n" + starts.map(display).join("\n") + (weekly() ? "\n\nPlease confirm whether the same time works each week." : ""));
             window.location.assign(mail.href);
             return;

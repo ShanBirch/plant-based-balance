@@ -46,6 +46,7 @@ test('expanded booking cards keep all content inside the same padded panel',()=>
 test('clients can select one or two visits, tap date buttons and clearly request a weekly spot',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
  assert.match(h,/id="tweed-count"/);
+ assert.match(h,/First full session \+ one follow-up . A\$215 total/);
  assert.match(h,/id="tweed-frequency"/);
  assert.match(h,/id="tweed-first-calendar"/);
  assert.match(h,/id="tweed-second-calendar"/);
