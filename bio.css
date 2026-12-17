@@ -1576,6 +1576,8 @@ html.reveal-ready .feature-motion-card:not(.is-motion-live) *::after {
 .analytics-insight strong,
 .analytics-insight span {
     display: block;
+    /* The Balance page sets a default fill on its body. Use each label’s own colour. */
+    -webkit-text-fill-color: currentColor;
 }
 
 .analytics-topline strong {
@@ -1639,7 +1641,7 @@ html.reveal-ready .feature-motion-card:not(.is-motion-live) *::after {
     bottom: 18px;
     padding: 11px 14px;
     border-radius: 16px;
-    background: rgba(21, 21, 21, 0.86);
+    background: #151515;
     box-shadow: 0 16px 34px rgba(17, 17, 17, 0.16);
     animation: analyticsInsightPop 4.2s ease-in-out infinite;
 }
@@ -1647,13 +1649,13 @@ html.reveal-ready .feature-motion-card:not(.is-motion-live) *::after {
 .analytics-insight strong {
     color: #fffaf0;
     font-family: "Outfit", sans-serif;
-    font-size: 0.86rem;
+    font-size: 0.95rem;
 }
 
 .analytics-insight span {
     margin-top: 2px;
-    color: rgba(255, 250, 240, 0.72);
-    font-size: 0.68rem;
+    color: #e4daca;
+    font-size: 0.81rem;
     font-weight: 800;
 }
 
