@@ -3,13 +3,13 @@ const read=f=>fs.readFileSync(f,'utf8');
 
 test('one page offers the existing call flow and two separate PT selections',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/A\$75 total/); assert.match(h,/Two 45-minute/); assert.match(h,/4 January 2027/);
+ assert.match(h,/A\$75 total/); assert.match(h,/Two 45-minute/); assert.match(h,/60 minutes · A\$125/); assert.match(h,/45 minutes · A\$90 per session/); assert.match(h,/4 January 2027/);
  assert.match(h,/<details[^>]+id="call"[\s\S]+?id="booking-form"/);
  assert.match(h,/<details[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
  assert.match(h,/<select id="tweed-first"/); assert.match(h,/<select id="tweed-second"/);
  assert.match(h,/href="mailto:shannon@balanceneurosciencefitness\.com/);
  assert.doesNotMatch(h,/choose an example|preview.js|#123e31/i);
- assert.match(js,/\/api\/booking\?source=tweed_south_pt/); assert.match(js,/checkoutEnabled/); assert.match(js,/Australia\/Sydney/);
+ assert.match(js,/\/api\/booking\?source=tweed_south_pt&offer=/); assert.match(js,/checkoutEnabled/); assert.match(js,/Australia\/Sydney/);
  assert.match(js,/https:\/\/checkout\.stripe\.com/); assert.doesNotMatch(js,/innerHTML/);
 });
 
@@ -32,7 +32,7 @@ test('marketing menu has one booking destination',()=>{
 
 test('face-to-face links to the session choice, leaving online prices and call links unchanged',()=>{
  const h=read('coaching.html'), panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
- assert.match(panel,/href="\/book-now#sessions"/); assert.match(panel,/\$75/); assert.doesNotMatch(panel,/\$125|\$90/);
+ assert.match(panel,/href="\/book-now#sessions"/); assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/weekly accountability/);
  assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?offer=zoom"/);
 });
 
@@ -40,5 +40,5 @@ test('expanded booking cards keep all content inside the same padded panel',()=>
  const h=read('tweed-south.html');
  assert.equal((h.match(/class="choice-body"/g)||[]).length,2);
  assert.match(h,/\.choice-body\{padding:1\.1rem var\(--choice-padding\) var\(--choice-padding\)/);
- assert.match(h,/<div class="choice-body"><p>One payment[\s\S]+?id="tweed-booking"[\s\S]+?<\/form>[\s\S]+?Ask about sessions<\/a><\/div><\/details>/);
+ assert.match(h,/<div class="choice-body">[\s\S]+?<div class="tweed-offer-panel">[\s\S]+?id="tweed-booking"[\s\S]+?<\/form>[\s\S]+?Ask about sessions<\/a><\/div><\/details>/);
 });

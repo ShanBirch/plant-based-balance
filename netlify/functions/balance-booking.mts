@@ -585,23 +585,37 @@ function tweedSouthDateWindow(now: Date) {
     return { firstDate, endDate: dateKeyForOffset(firstDate, 35) };
 }
 
-export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now = new Date()) {
+export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now = new Date(), weeklyHours: WeeklyHours = {}, durationMinutes = 45) {
     const { firstDate } = tweedSouthDateWindow(now);
     const cutoff = now.getTime() + Math.max(0, noticeHours) * 60 * 60 * 1000;
+    const minute = 60000;
     const slots: Array<{ start: string; end: string }> = [];
-    for (let offset = 0; offset < 35 && slots.length < 10; offset += 1) {
+    for (let offset = 0; offset < 35; offset += 1) {
         const date = dateKeyForOffset(firstDate, offset);
-        if (["0", "6"].includes(weekdayForDate(date))) continue;
-        const start = dateAtBrisbaneTime(date, "05:00");
-        const end = dateAtBrisbaneTime(date, "05:45");
-        const bufferEnd = dateAtBrisbaneTime(date, "06:00");
-        if (start.getTime() < cutoff || busy.some(range => overlaps(start, bufferEnd, range))) continue;
-        slots.push({ start: start.toISOString(), end: end.toISOString() });
+        const weekday = weekdayForDate(date);
+        if (weekday === "0" || weekday === "6") continue;
+        // Preserve Shannon's existing early PT hour alongside the regular working windows.
+        const dayRanges = [{ start: "05:00", end: "06:00" }, ...(weeklyHours[weekday] || [])];
+        const starts = new Set<number>();
+        for (const range of dayRanges) {
+            const begin = dateAtBrisbaneTime(date, range.start).getTime();
+            const finish = dateAtBrisbaneTime(date, range.end).getTime();
+            for (let t = begin; t + (durationMinutes + 15) * minute <= finish; t += 15 * minute) starts.add(t);
+        }
+        for (const t of [...starts].sort((a, b) => a - b)) {
+            const start = new Date(t);
+            const end = new Date(t + durationMinutes * minute);
+            const bufferEnd = new Date(end.getTime() + 15 * minute);
+            if (t < cutoff || busy.some(range => overlaps(start, bufferEnd, range))) continue;
+            slots.push({ start: start.toISOString(), end: end.toISOString() });
+        }
     }
     return slots;
 }
 
-async function readTweedSouthAvailability(settings: BookingSettings) {
+const tweedOffer = (value: string | null) => value === "full" || value === "followup" ? value : "intro";
+
+async function readTweedSouthAvailability(settings: BookingSettings, offer = "intro") {
     if (!settings.booking_enabled) return { calendarConnected: false, slots: [] };
     const now = new Date();
     const { firstDate, endDate } = tweedSouthDateWindow(now);
@@ -613,13 +627,13 @@ async function readTweedSouthAvailability(settings: BookingSettings) {
     ]);
     return {
         calendarConnected: google.connected,
-        slots: google.connected ? buildTweedSouthSlots([...database, ...google.busy], Math.max(1, settings.minimum_notice_hours), now) : [],
+        slots: google.connected ? buildTweedSouthSlots([...database, ...google.busy], Math.max(1, settings.minimum_notice_hours), now, settings.weekly_hours, offer === "full" ? 60 : 45) : [],
     };
 }
 
 const tweedCheckout = createTweedCheckout({
     env: getEnv, origin: publicOrigin, store: supabaseRequest,
-    slots: async () => readTweedSouthAvailability(await getSettings()),
+    slots: async offer => readTweedSouthAvailability(await getSettings(), offer),
     calendar: async () => ({ token: await getGoogleAccessToken(), id: (await getSettings()).calendar_id || "primary" }),
 });
 export const reconcileTweedCheckouts = tweedCheckout.recover;
@@ -1191,7 +1205,7 @@ export default async function handler(req: Request): Promise<Response> {
         }
         if (req.method === "GET") {
             if (url.searchParams.get("source") === TWEED_SOUTH_AVAILABILITY_SOURCE) {
-                return json(200, { ok: true, checkoutEnabled: tweedCheckout.enabled(), ...(await readTweedSouthAvailability(await getSettings())) });
+                return json(200, { ok: true, checkoutEnabled: await tweedCheckout.enabled(tweedOffer(url.searchParams.get("offer"))), ...(await readTweedSouthAvailability(await getSettings(), tweedOffer(url.searchParams.get("offer")))) });
             }
             const settings = prospectBookingSettings(await getSettings(), url.searchParams.get("source"));
             if (["weekly_checkin_pt", "first_pt_session"].includes(url.searchParams.get("source") || "")) settings.duration_minutes = 30;
