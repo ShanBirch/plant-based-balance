@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#faf7ef">
+    <title>Start Online Coaching | Balance Neuroscience Fitness</title>
+    <meta name="description" content="Sign up for online coaching with Shannon Birch, with a meal plan, weekly training updates and a weekly voice-note check-in in Balance.">
+    <link rel="canonical" href="https://balanceneurosciencefitness.com/online-coaching.html">
+    <link rel="icon" href="/balance_logo_transparent.png">
+    <link rel="stylesheet" href="/public-coaching.css?v=20261217-coaching">
+    <script src="/analytics.js?v=public-funnel-20260922" data-first-party-only="true" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="/lib/supabase.js?v=3" defer></script>
+    <script src="/online-coaching.js?v=20261217" defer></script>
+</head>
+<body class="public-coaching" data-landing-page="online_coaching">
+    <main class="public-shell coaching-signup">
+        <a class="public-cta-secondary" href="/coaching#online">Back to coaching</a>
+        <h1>Start online coaching</h1>
+        <section class="offer-panel coaching-purchase" aria-label="Online coaching membership">
+            <p class="offer-price"><strong>A$75</strong> <span>per week, including GST</span></p>
+            <ul class="offer-inclusions">
+                <li>Personalised meal plan and weekly training updates</li>
+                <li>Weekly voice-note check-in with Shannon</li>
+                <li>Balance app access</li>
+            </ul>
+            <p><strong>13 weekly payments to start (A$975 minimum), with no upfront fee.</strong> After that, billing continues weekly until cancelled. Cancel before your next weekly payment. Requests made during the initial term take effect at the end of that term, with no additional notice period.</p>
+            <p id="coaching-status" role="status">Checking your Balance account…</p>
+            <div id="coaching-account" hidden>
+                <a class="public-cta" href="/login.html?action=signup&amp;redirect=%2Fonline-coaching.html">Create a Balance account</a>
+                <a class="public-cta-secondary" href="/login.html?redirect=%2Fonline-coaching.html">Sign in</a>
+            </div>
+            <a id="coaching-manage" class="public-cta" href="/dashboard.html?membership=manage" hidden>Manage membership</a>
+            <form id="coaching-agreement" hidden>
+                <label class="coaching-agreement">
+                    <input type="checkbox" required>
+                    <span>I agree to A$75 today and weekly under the membership terms above.</span>
+                </label>
+                <button type="submit" class="public-cta">Continue to secure checkout</button>
+            </form>
+            <noscript>Enable JavaScript to sign in and continue to checkout.</noscript>
+        </section>
+    </main>
+    <footer class="public-footer"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/client-agreement.html">Client agreement</a><a href="/cancellation.html">Cancellation</a></footer>
+</body>
+</html>

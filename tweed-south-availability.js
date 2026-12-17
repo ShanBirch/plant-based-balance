@@ -410,8 +410,14 @@
 
     function showStep(next) {
         const training = ["sessions", "recurring", "intro", "member", "receipt"].includes(next);
-        startMenu.hidden = training || next === "call";
-        byId("booking-change").hidden = !startMenu.hidden;
+        const faceToFace = next === "face-to-face";
+        startMenu.hidden = training || next === "call" || faceToFace;
+        byId("face-to-face").hidden = !faceToFace;
+        const back = byId("booking-change");
+        back.hidden = !startMenu.hidden;
+        const fromFaceToFace = next === "sessions" || next === "recurring";
+        back.href = fromFaceToFace ? "#face-to-face" : "#booking";
+        back.textContent = fromFaceToFace ? "Back to face-to-face options" : "Back to booking options";
         byId("call").hidden = next !== "call";
         sessions.hidden = !training;
         if (training) {
@@ -424,7 +430,7 @@
 
     function openChoice(focus = false) {
         const section = location.hash.slice(1);
-        const next = ["call", "sessions", "recurring", "intro"].includes(section) ? section : "";
+        const next = ["face-to-face", "call", "sessions", "recurring", "intro"].includes(section) ? section : "";
         if (route === next) return;
         route = next;
         showStep(next);
@@ -436,7 +442,8 @@
             changeMode(next === "intro" ? "intro" : "full");
         }
         if (focus) {
-            const heading = next === "call" ? byId("call-panel-title") : next ? byId("tweed-panel-title") : byId("booking-start-title");
+            const headingId = { "face-to-face": "face-to-face-title", call: "call-panel-title", "": "booking-start-title" }[next] || "tweed-panel-title";
+            const heading = byId(headingId);
             heading.tabIndex = -1;
             heading.focus({ preventScroll: true });
             byId("booking").scrollIntoView({ block: "start" });

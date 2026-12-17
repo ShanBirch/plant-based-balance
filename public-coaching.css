@@ -76,7 +76,7 @@
 .bio-offer .link-arrow, .learn-row .link-arrow { grid-area: 1 / 2 / 3; color: var(--secondary); font-size: 1.2rem; }
 .learn-row { background: var(--selection); margin-top: 14px; }
 .offer-picker, .public-links, .public-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.offer-picker { margin-bottom: 14px; }
+.offer-picker { margin-top: 20px; margin-bottom: 14px; }
 .offer-picker a, .public-links a {
     display: inline-flex;
     align-items: center;
@@ -116,6 +116,16 @@
     text-decoration: none;
 }
 .public-cta:hover { text-decoration: underline; }
+.public-cta-secondary { display: inline-flex; align-items: center; min-height: 44px; margin-inline: 8px; text-underline-offset: .16em; }
+.coaching-signup { padding-top: calc(20px + var(--safe-top)); }
+.coaching-signup > .public-cta-secondary { margin: 0 0 10px; }
+.coaching-purchase { margin-top: 20px; }
+.coaching-purchase [hidden] { display: none; }
+.coaching-purchase .public-cta { font: inherit; font-weight: 700; cursor: pointer; }
+.coaching-purchase button:disabled { opacity: .65; cursor: default; }
+.coaching-agreement { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; }
+.coaching-agreement input { width: 20px; height: 20px; flex: none; margin: 2px 0 0; accent-color: var(--secondary); }
+.coaching-purchase #coaching-status:empty { display: none; }
 .public-links { margin-top: 14px; }
 .public-links a { font-size: .95rem; }
 .public-footer { padding-bottom: calc(20px + var(--safe-bottom)); color: var(--text-muted); font-size: .875rem; gap: 14px; }

@@ -579,7 +579,7 @@
 
         function signupEntryParams() {
             const params = new URLSearchParams(window.location.search);
-            if(params.get('redirect')==='/text-coaching.html'){
+            if (membershipSignupPaths.includes(params.get('redirect'))) {
                 ['account_first','meta_trial','meta_preview','learn_entry','fresh_preview','guest'].forEach(key=>params.delete(key));
                 return params;
             }
@@ -604,7 +604,7 @@
         function postAuthDestination(fragment = '', signupParams = null) {
             if (hasPendingFreeStarter()) return '/dashboard.html' + fragment;
             const incoming = signupParams || new URLSearchParams(window.location.search);
-            if(incoming.get('redirect')==='/text-coaching.html')return '/text-coaching.html'+fragment;
+            if (membershipSignupPaths.includes(incoming.get('redirect'))) return incoming.get('redirect') + fragment;
             if (!isAccountFirstPreview(incoming)) {
                 return incoming.get('redirect') || '/dashboard.html' + fragment;
             }
@@ -617,6 +617,8 @@
             preserved.set('account_first', '1');
             return '/dashboard.html?' + preserved.toString() + fragment;
         }
+
+        const membershipSignupPaths = ['/text-coaching.html', '/online-coaching.html'];
 
         const dedicatedOnboardingTestEmails = new Set([
             'shannonrhysbirch+arunima-onboarding-test@gmail.com',

@@ -148,7 +148,7 @@
             ? `${requestedPtSessions} live session${requestedPtSessions === '1' ? '' : 's'} each week`
             : '1:1 Zoom PT options';
         byId('booking-intro-title').innerHTML = 'Check your Zoom PT<br><span>availability.</span>';
-        byId('booking-intro-copy').textContent = 'Choose a short fit call so we can check your goals, injury history and recurring session times before you pay anything.';
+        byId('booking-intro-copy').textContent = 'Choose a free call to discuss your goals, any injuries and the Zoom training times that work for you.';
         byId('booking-card-title').textContent = 'Choose your fit call.';
     }
 

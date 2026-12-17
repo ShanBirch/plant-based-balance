@@ -13,3 +13,13 @@ test('Settings has one in-app Manage entry and preserves nested cancellation',()
 test('a shared Stripe customer cannot expose another member subscription or permit a duplicate checkout',async()=>{const h=harness({subscriptions:[{id:'other',status:'active',metadata:{user_id:'another-member'},items:{data:[{price:{unit_amount:12500}}]}}]});const r=JSON.parse((await h.handler({httpMethod:'GET',headers:{authorization:'Bearer fixture'}})).body);assert.deepEqual(r.subscriptions,[]);assert.equal(r.canBuy,false);assert.equal(r.hasBilling,true);assert.equal((await h.handler(event(plans[0]))).statusCode,409);});
 
 test('a completed free month can deliberately buy coaching without an active free grant or duplicate paid billing',async()=>{const h=harness({expiredFree:true,relationship:true});const d=JSON.parse((await h.handler({httpMethod:'GET',headers:{authorization:'Bearer fixture'}})).body);assert.equal(d.current.freeUntil,null);assert.equal(d.canBuy,true);assert.equal((await h.handler(event(plans[1]))).statusCode,200);});
+
+test('a cancelled online coaching signup returns to the public Voice offer', async () => {
+    const h = harness();
+    const response = await h.handler(event(plans[1], { source: 'website_online_coaching' }));
+    assert.equal(response.statusCode, 200);
+    const { checkout } = h.calls.find(call => call.checkout);
+    assert.equal(checkout.cancel_url, 'https://balanceneurosciencefitness.com/online-coaching.html');
+    assert.equal(checkout.metadata.balance_plan, 'standard_voice_coaching_weekly');
+    assert.match(checkout.custom_text.submit.message, /AUD75\.00.*13 weekly payments \(AUD975\.00 including GST\)/);
+});

@@ -59,25 +59,23 @@ test('legal copy preserves legacy teaching and coaching terms', () => {
 
 test('primary entries and menus lead to current packages while campaign evidence is retained', () => {
     for (const offer of ['zoom','online']) assert.ok(read('bio.html').includes('href="/coaching#' + offer + '"'));
-    assert.match(read('bio.html'), /href="\/tweed-south" data-bio-link="face-to-face"/);
-    assert.match(read('balance.html'), /href="\/coaching#starting-packages"/);
+    assert.match(read('bio.html'), /href="\/book-now#intro" data-bio-link="face-to-face"/);
+    assert.match(read('balance.html'), /href="\/online-coaching\.html"/);
     assert.doesNotMatch(read('site-navigation.js'), /textContent = 'Summer Ready Shred'|set\('source', 'plant_based_challenge'\)/);
     assert.match(read('public-offer-links.js'), /utm_source.*utm_medium.*utm_campaign/);
     assert.match(read('public-offer-links.js'), /analytics_test/);
     for (const file of pages) assert.doesNotMatch(read(file), /href="\/plant-based-challenge"[^>]*>Summer Ready Shred/);
 });
 
-test('public coaching separates Zoom and online calls from Tweed South sessions', () => {
+test('public coaching separates Zoom consultations, online signup and Tweed South sessions', () => {
     const html = read('coaching.html');
     const cards = Object.fromEntries([...html.matchAll(/<article id="(zoom|online|face-to-face)"[\s\S]*?<\/article>/g)].map(match=>[match[1],match[0]]));
     assert.deepEqual(Object.keys(cards), ['zoom','online','face-to-face']);
-    assert.match(cards['face-to-face'], /\$75<\/strong>[\s\S]*?first two sessions[\s\S]*?href="\/tweed-south"/);
-    for (const [offer, card] of Object.entries(cards).filter(([offer]) => offer !== 'face-to-face')) {
-        assert.match(card, /weekly workout program[\s\S]*?meal plan[\s\S]*?Weekly accountability check-in/);
-        assert.ok(card.includes('href="/book?offer=' + offer + '"'));
-        if (offer === 'online') assert.match(card, /\$75<\/strong> <span>AUD per week/);
-        else assert.match(card, /\$125<\/strong> <span>AUD for the first session[\s\S]*?\$90 each/);
-    }
+    assert.match(cards['face-to-face'], /\$75<\/strong>[\s\S]*?first two sessions[\s\S]*?href="\/book-now#intro"/);
+    assert.match(cards.zoom, /\$125<\/strong> <span>AUD for the first session[\s\S]*?\$90 each/);
+    assert.match(cards.zoom, /href="\/book\?source=zoom_pt&amp;offer=zoom"/);
+    assert.match(cards.online, /\$75<\/strong> <span>AUD per week/);
+    assert.match(cards.online, /Weekly voice-note check-in[\s\S]*?13 weekly payments[\s\S]*?href="\/online-coaching\.html"/);
     assert.doesNotMatch(html, /free.challenge|four-week|home_pt|\$120/i);
-    assert.match(html, /Included with online and Zoom coaching/);
+    assert.doesNotMatch(html, /Included with online and Zoom coaching/);
 });
