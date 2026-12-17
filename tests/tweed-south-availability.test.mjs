@@ -10,7 +10,7 @@ test("Tweed starts Jan 4, weekday only, with one 45-minute 5 am Queensland slot"
     assert.match(new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Sydney",hour:"numeric",minute:"2-digit"}).format(new Date(slots[0].start)), /6:00/);
 });
 
-test("Tweed excludes busy overlaps but not adjacent entries, and honours minimum notice", () => {
+test("Tweed excludes busy overlaps during the session and 15-minute buffer, and honours minimum notice", () => {
     const busy = [
         {start:"2027-01-03T18:45:00Z",end:"2027-01-03T19:15:00Z"},
         {start:"2027-01-04T18:00:00Z",end:"2027-01-04T19:00:00Z"},
@@ -18,8 +18,8 @@ test("Tweed excludes busy overlaps but not adjacent entries, and honours minimum
         {start:"2027-01-06T19:03:00Z",end:"2027-01-06T19:15:00Z"},
     ];
     const slots = buildTweedSouthSlots(busy, 2, new Date("2027-01-04T18:00:00Z"));
-    assert.equal(slots[0].start,"2027-01-05T19:00:00.000Z");
-    assert.equal(slots[1].start,"2027-01-07T19:00:00.000Z");
+    assert.equal(slots[0].start,"2027-01-07T19:00:00.000Z");
+    assert.equal(slots[1].start,"2027-01-10T19:00:00.000Z");
     assert.equal(buildTweedSouthSlots(busy,0,new Date("2026-12-17T00:00:00Z"))[0].start,"2027-01-04T19:00:00.000Z");
 });
 
@@ -29,4 +29,10 @@ test("Tweed cannot fall through to normal booking POST", async () => {
     }));
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(),{ok:false,error:"booking_not_open"});
+});
+
+test("Tweed 15-minute buffer permits a booking beginning at 6 am exactly", () => {
+    const slots = buildTweedSouthSlots([{start:"2027-01-03T20:00:00Z",end:"2027-01-03T21:00:00Z"}],0,new Date("2026-12-17T00:00:00Z"));
+    assert.equal(slots[0].start,"2027-01-03T19:00:00.000Z");
+    assert.equal(slots[0].end,"2027-01-03T19:45:00.000Z");
 });

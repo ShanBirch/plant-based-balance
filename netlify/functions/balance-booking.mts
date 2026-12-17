@@ -593,7 +593,8 @@ export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now
         if (["0", "6"].includes(weekdayForDate(date))) continue;
         const start = dateAtBrisbaneTime(date, "05:00");
         const end = dateAtBrisbaneTime(date, "05:45");
-        if (start.getTime() < cutoff || busy.some(range => overlaps(start, end, range))) continue;
+        const bufferEnd = dateAtBrisbaneTime(date, "06:00");
+        if (start.getTime() < cutoff || busy.some(range => overlaps(start, bufferEnd, range))) continue;
         slots.push({ start: start.toISOString(), end: end.toISOString() });
     }
     return slots;
