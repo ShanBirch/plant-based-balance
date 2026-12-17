@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import StripeCheckoutClient from "./stripe-checkout-client.js";
+import { normalizeSmsPhone } from "./booking-sms.mts";
 
 type Row = Record<string, any>;
 type Slot = { start: string; end: string };
@@ -134,7 +135,8 @@ export function createTweedCheckout(deps: {
                 },
                 payment_method_collection: "always"
             } : {}),
-            customer_email: email, expires_at: expires, client_reference_id: batch,
+            customer_email: email, phone_number_collection: { enabled: true },
+            expires_at: expires, client_reference_id: batch,
             integration_identifier: "balance_tweed_vpdxqkcm",
             excluded_payment_method_types: ["au_becs_debit"],
             automatic_tax: { enabled: true },
@@ -197,7 +199,11 @@ export function createTweedCheckout(deps: {
             method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "Idempotency-Key": "tweed-owner-" + batch },
             body: JSON.stringify({
                 to: [to], from, subject: "Confirmed booking: " + labelFor(offer, bookings.length),
-                text: labelFor(offer, bookings.length) + " for " + clean(first.name, 120) + (offer === "full" ? "\nArrange the 15-minute accountability check-in with this client." : "") + "\n\n" + bookings.map(b => dateLabel(b.starts_at)).join("\n") + "\nNSW local time. The sessions are in your Google Calendar.\n\n" + LOCATION,
+                text: labelFor(offer, bookings.length) + " for " + clean(first.name, 120)
+                    + (meta.tweed_contact_phone ? "\nPhone: " + meta.tweed_contact_phone : "")
+                    + (offer === "full" ? "\nArrange the 15-minute accountability check-in with this client." : "")
+                    + "\n\n" + bookings.map(b => dateLabel(b.starts_at)).join("\n")
+                    + "\nNSW local time. The sessions are in your Google Calendar.\n\n" + LOCATION,
             }),
         });
         if (!result.ok) throw Error("Tweed booking alert pending");
@@ -239,7 +245,12 @@ export function createTweedCheckout(deps: {
                 if (invoice.status !== "paid" || invoice.amount_paid !== amountFor("full", meta.tweed_weekly_count) || invoice.currency !== "aud" || invoice.customer !== session.customer) throw Error("Weekly initial invoice is not paid");
                 membership = { tweed_subscription: session.subscription, tweed_customer: session.customer, tweed_invoice: invoiceId };
             }
-            const proof = { ...membership, tweed_state: "paid", tweed_paid_at: nowIso() };
+            // Keep PT contact details out of the phone-call reminder queue.
+            const contactPhone = normalizeSmsPhone(session.customer_details?.phone);
+            const proof = {
+                ...membership, tweed_state: "paid", tweed_paid_at: nowIso(),
+                ...(contactPhone ? { tweed_contact_phone: contactPhone } : {}),
+            };
             const paid = weekly ? await rpc("tweed_weekly_patch_signup", { p_batch: batch, p_patch: proof, p_held_only: true }) as Row[] : await patch(path, { metadata: { ...meta, ...proof } });
             if (paid.length !== bookings.length) return { status: "pending" };
             for (const row of bookings) row.metadata = paid.find(updated => updated.id === row.id)?.metadata || { ...row.metadata, ...proof };

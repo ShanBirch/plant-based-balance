@@ -56,6 +56,7 @@ async function fixture(t, opts = {}) {
                     assert.equal(Number(init.body.get("subscription_data[trial_end]")), Date.parse("2031-01-12T13:00:00.000Z") / 1000);
                 }
                 assert.equal(init.body.get("automatic_tax[enabled]"), "true");
+                assert.equal(init.body.get("phone_number_collection[enabled]"), "true");
                 const batch = init.body.get("metadata[tweed_batch]");
                 session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: opts.weekly ? "subscription" : "payment", payment_status: "unpaid", amount_total: opts.weekly ? 48500 : opts.mixed ? 12500 + ((opts.booked || 2) - 1)*9000 : opts.price === "price_Full" ? 12500 : opts.price === "price_Follow" ? 9000 * (opts.quantity || 1) : 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
                 return Response.json(session);
@@ -142,15 +143,19 @@ test("two exclusive holds and one checkout; confirmation requires paid signed ev
     assert.equal((await f.webhook("checkout.session.completed", false)).status, 400);
     await f.webhook("checkout.session.completed");
     assert.equal(f.events.size, 0);
-    Object.assign(f.session(), { status: "complete", payment_status: "paid" });
+    Object.assign(f.session(), { status: "complete", payment_status: "paid", customer_details: { phone: "0491 570 006" } });
     await Promise.all([f.webhook("checkout.session.completed"), f.webhook("checkout.session.completed")]);
     assert.equal(f.events.size, 4);
     assert.equal(f.notices.size, 1);
+    assert(f.table.every(row => row.metadata.tweed_contact_phone === "+61491570006" && !row.phone));
+    assert.match([...f.notices.values()][0].text, /Phone: \+61491570006/);
     assert.equal([...f.events.values()].filter(e => e.attendees).length, 2);
     for (const e of f.events.values()) {
         assert.equal(Date.parse(e.end.dateTime) - Date.parse(e.start.dateTime), (e.attendees ? 45 : 15) * 60000);
     }
-    assert.equal((await (await f.checkout.status(batch)).json()).status, "booked");
+    const receipt = await (await f.checkout.status(batch)).json();
+    assert.equal(receipt.status, "booked");
+    assert.doesNotMatch(JSON.stringify(receipt), /61491570006/);
 });
 
 test("expired Stripe checkout releases the pair without invites", async t => {
