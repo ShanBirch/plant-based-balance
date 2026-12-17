@@ -100,6 +100,7 @@
         const requestNumber = ++fetchNumber;
         const selectedOffer = offer.value;
         total.textContent = tally();
+        byId("tweed-weekly-policy").hidden = !weekly();
         for (const key of Object.keys(names)) byId("tweed-offer-" + key).hidden = selectedOffer !== key;
         byId("tweed-first-day-label").textContent = isPair() ? "First session date" : "Session date";
         byId("tweed-first-label").textContent = isPair() ? "First session time" : "Session time";

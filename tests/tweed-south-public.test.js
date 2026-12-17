@@ -51,5 +51,7 @@ test('clients can select one or two visits, tap date buttons and clearly request
  assert.match(h,/id="tweed-second-calendar"/);
  assert.match(js,/aria-pressed/);
  assert.match(js,/No subscription starts from this request/);
+ assert.match(h,/id="tweed-weekly-policy"[\s\S]+?one month’s notice to cancel/);
+ assert.match(js,/tweed-weekly-policy"\)\.hidden = !weekly\(\)/);
  assert.match(js,/checkoutEnabled === true && !weekly\(\)/);
 });
