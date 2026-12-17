@@ -93,7 +93,8 @@ export function createTweedCheckout(deps: {
         if (slots.some(s => !s)) return json({ error: "slot_taken" }, 409);
         const available = slots as Slot[];
         const dateOnly = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney" });
-        if (new Set(available.map(slot => dateOnly.format(new Date(slot.start)))).size !== count) return json({ error: "separate_dates_required" }, 400);
+        if (offer === "intro" && new Set(available.map(slot => dateOnly.format(new Date(slot.start)))).size !== count) return json({ error: "separate_dates_required" }, 400);
+        if (available.some((slot, index) => index > 0 && slot.start < endBuffer(available[index - 1]))) return json({ error: "slot_taken" }, 409);
         const client = stripe();
         const items = [{ price: priceId(offer), quantity: quantityFor(offer, count), amount: spec.amount, recurring: false }];
         const extraCount = (weekly ? weeklyCount : count) - 1;
@@ -139,7 +140,7 @@ export function createTweedCheckout(deps: {
             automatic_tax: { enabled: true },
             adaptive_pricing: { enabled: false }, metadata: { purpose: MARKER, tweed_batch: batch },
             success_url: origin() + "/tweed-south#receipt=" + batch,
-            cancel_url: origin() + "/tweed-south#cancelled",
+            cancel_url: origin() + "/tweed-south?booking=" + (weekly ? "recurring" : offer === "intro" ? "intro" : "sessions") + "#cancelled",
         }, { idempotencyKey: "tweed-" + batch });
         if (!SID.test(checkout.id) || new URL(checkout.url).origin !== "https://checkout.stripe.com") throw Error("Invalid checkout destination");
         const persisted = weekly ? await rpc("tweed_weekly_bind_checkout", { p_batch: batch, p_session: checkout.id }) as Row[] : await patch(query("tweed_batch", batch) + "&metadata->>tweed_state=eq.held", {

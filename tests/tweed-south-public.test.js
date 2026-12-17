@@ -3,11 +3,11 @@ const read=f=>fs.readFileSync(f,'utf8');
 
 test('one page offers the existing call flow and the in-person PT calendar',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/Weekly coaching/); assert.match(h,/60 min PT \+ 15 min accountability/); assert.match(h,/Extra training session[\s\S]+45 min PT/);
+ assert.match(h,/Book recurring sessions/); assert.match(h,/60 min \+ 15 min check-in/); assert.match(h,/Book extras only/); assert.match(h,/Extras A\$90 each/);
  assert.match(h,/snap-fitness-logo\.svg/); assert.match(h,/A\$125/); assert.match(h,/A\$90/); assert.match(h,/A\$75/);
- assert.match(h,/<details[^>]+id="call"[\s\S]+?id="booking-form"/);
- assert.match(h,/<details[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
- assert.match(h,/id="tweed-first-calendar" class="booking-date-list"/); assert.match(h,/id="tweed-first-slots" class="booking-slots"/);
+ assert.match(h,/<section[^>]+id="call"[\s\S]+?id="booking-form"/);
+ assert.match(h,/<section[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
+ assert.match(h,/id="tweed-dates" class="booking-date-list"/); assert.match(h,/id="tweed-slots" class="booking-slots"/);
  assert.match(h,/href="mailto:shannon@balanceneurosciencefitness\.com/);
  assert.doesNotMatch(h,/choose an example|preview.js|#123e31/i);
  assert.match(js,/\/api\/booking\?source=tweed_south_pt&offer=/); assert.match(js,/checkoutEnabled/); assert.match(js,/Australia\/Sydney/);
@@ -37,28 +37,23 @@ test('face-to-face links to the session choice, leaving online prices and call l
  assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?offer=zoom"/);
 });
 
-test('expanded booking cards keep all content inside the same padded panel',()=>{
+test('the booking home links to the call, one-off, recurring and two-visit intro paths',()=>{
  const h=read('tweed-south.html');
- assert.equal((h.match(/class="choice-body(?: inline-call)?"/g)||[]).length,2);
- assert.match(h,/\.choice-body\{padding:1\.1rem var\(--choice-padding\) var\(--choice-padding\)/);
- assert.match(h,/<div class="choice-body inline-call">[\s\S]+?<fieldset class="tweed-offer-panel">[\s\S]+?id="tweed-booking"[\s\S]+?<\/form>[\s\S]+?Ask about sessions<\/a>\s*<\/div><\/details>/);
+ const menu=h.match(/<section class="booking-start"[^]*?<\/section>/)[0];
+ for (const route of ['call','sessions','recurring','intro']) assert.ok(menu.includes('href="#'+route+'"'));
+ assert.match(menu,/New client coaching special · A\$75/);
+ assert.match(menu,/Book two 45-minute sessions/);
 });
 
-test('weekly coaching uses the full-session calendar and the additional visit uses follow-up availability',()=>{
+test('one calendar supports up to five visits and separate weekly and booking quantities',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/name="tweed-plan" value="weekly"/);
- assert.match(h,/name="tweed-plan" value="full"/);
- assert.match(h,/name="tweed-plan" value="followup"/);
- assert.match(h,/id="tweed-second-calendar"/);
- assert.match(js,/weekly: \{ offer: "full"/);
- assert.match(js,/followup: \{ offer: "followup"/);
- assert.match(js,/aria-pressed/);
- assert.match(js,/Request weekly coaching by email/);
- assert.match(h,/id="tweed-weekly-policy"[\s\S]+?carry unused paid sessions forward[\s\S]+?one month’s notice to cancel/);
- assert.match(js,/plan.recurring \? availability.full.checkoutEnabled === true/);
+ assert.equal((h.match(/id="tweed-calendar"/g)||[]).length,1);
  assert.match(h,/id="tweed-weekly-quantity"/);
  assert.match(h,/id="tweed-quantity"/);
- assert.match(h,/id="tweed-third-picker"/);
+ assert.match(h,/id="tweed-progress"/);
+ assert.match(h,/id="tweed-weekly-policy"[\s\S]+?carry unused paid sessions forward[\s\S]+?one month’s notice to cancel/);
+ assert.match(js,/Request weekly coaching by email/);
+ assert.match(js,/aria-pressed/);
  assert.match(read('booking.js'),/slots.querySelectorAll\('\.booking-slot'\)/);
 });
 
@@ -73,5 +68,5 @@ test('booking track shrinks below its dates and the redundant PT copy is removed
 test('booking page ends after the booking choices',()=>{
  const page=read('tweed-south.html');
  assert.doesNotMatch(page, /Meet Shannon|<footer/);
- assert.match(page, /<\/details><\/section>\s*<\/main>/);
+ assert.match(page, /<\/section><\/section>\s*<\/main>/);
 });

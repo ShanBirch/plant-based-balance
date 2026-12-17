@@ -244,3 +244,16 @@ test("five weekly sessions charge A$485 now, renew one week after the chosen dat
     assert.equal(f.notices.size, 2);
     assert([...f.notices.values()].some(notice => notice.text.includes("/book-now#weekly=")));
 });
+
+test("one-off appointments on the same date can be selected when their buffers do not overlap", async t => {
+    const base = "2031-01-05T";
+    const offered = ["19:00", "19:30", "20:00"].map((time, index) => ({
+        start: base + time + ":00.000Z", end: base + ["19:45", "20:15", "20:45"][index] + ":00.000Z"
+    }));
+    const f = await fixture(t, { price:"price_Follow", quantity:2, offered });
+    const booking = times => request({ ...goodSelection, offer:"followup", starts:times.map(i => offered[i].start) });
+    assert.equal((await f.checkout.start(booking([0, 1]))).status, 409);
+    assert.equal(f.table.length, 0);
+    assert.equal((await f.checkout.start(booking([0, 2]))).status, 201);
+    assert.equal(f.table.length, 2);
+});
