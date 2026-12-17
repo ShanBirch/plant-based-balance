@@ -64,3 +64,9 @@ test('booking track shrinks below its dates and the redundant PT copy is removed
  assert.doesNotMatch(h,/Weekdays from 4 January 2027|Times are shown in NSW local time/);
  assert.doesNotMatch(js,/Times are shown in NSW local time/);
 });
+
+test('booking page ends after the booking choices',()=>{
+ const page=read('tweed-south.html');
+ assert.doesNotMatch(page, /Meet Shannon|<footer/);
+ assert.match(page, /<\/details><\/section>\s*<\/main>/);
+});
