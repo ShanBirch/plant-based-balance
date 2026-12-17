@@ -17,3 +17,7 @@ All under the [Pexels licence](https://www.pexels.com/license/); resized to 800p
 - `sleep-bedroom.jpg`: Bedroom for rest, ready made. [Source](https://www.pexels.com/photo/unmade-bed-with-pillows-and-blanket-in-light-bedroom-3847591/).
 - `weekly-planner.jpg`: Weekly planner, cottonbro studio. [Source](https://www.pexels.com/photo/notebooks-on-a-desk-5124877/).
 - `walking-shoes.jpg`: Walking shoes and water, MART PRODUCTION. [Source](https://www.pexels.com/photo/shoes-on-the-grass-7880188/).
+
+## Public Learn page video
+
+- **brain-mri-slices.mp4**, **brain-mri-slices.webm** and **brain-mri-slices.webp**: [Brain chrischan 600.gif](https://commons.wikimedia.org/wiki/File:Brain_chrischan_600.gif) by Christian R. Linder, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Converted to silent WebM and MP4 videos at twice the original playback speed, with a WebP frame for the poster. These files retain the source licence. The scan shows anatomical slices.

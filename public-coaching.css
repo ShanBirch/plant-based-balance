@@ -130,12 +130,106 @@
 .public-links a { font-size: .95rem; }
 .public-footer { padding-bottom: calc(20px + var(--safe-bottom)); color: var(--text-muted); font-size: .875rem; gap: 14px; }
 .public-footer a { padding-block: 9px; }
-.learn-panel p { max-width: 46ch; }
-.learn-preview { display: flex; gap: clamp(14px, 4vw, 30px); align-items: center; margin-top: 24px; }
-.learn-preview img { width: clamp(90px, 24vw, 145px); height: auto; border-radius: 12px; }
-.learn-preview h2 { margin-bottom: 10px; }
+.learn-page {
+    width: min(100%, 1152px);
+    --learn-anchor-offset: calc(72px + var(--safe-top));
+    padding-block: clamp(26px, 5vw, 64px);
+    scroll-margin-top: var(--learn-anchor-offset);
+}
+.learn-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(24px, 5vw, 68px);
+}
+.learn-series-name {
+    margin: 0 0 12px;
+    color: var(--secondary);
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+}
+.public-coaching .learn-hero h1 {
+    font-size: clamp(2.4rem, 5.6vw, 4.8rem);
+    line-height: 1.04;
+}
+.learn-hero h1 span { color: var(--secondary); }
+.learn-hero .public-lead { margin: 16px 0 24px; max-width: 44ch; }
+.learn-hero .public-cta { gap: 8px; }
+.learn-brain { margin: 0; }
+.learn-brain video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: clamp(16px, 3vw, 26px);
+    background: #000;
+}
+.learn-brain figcaption {
+    margin: 8px 0 0;
+    color: var(--text-muted);
+    font-size: .8rem;
+}
+.learn-brain a { display: inline-block; padding-block: 5px; text-underline-offset: 3px; }
+.learn-curriculum, .learn-delivery {
+    margin-top: clamp(32px, 7vw, 80px);
+    scroll-margin-top: var(--learn-anchor-offset);
+}
+.public-coaching .learn-curriculum h2, .public-coaching .learn-delivery h2 {
+    font-size: clamp(1.85rem, 4vw, 2.8rem);
+}
+.learn-topic-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    list-style: none;
+    counter-reset: learn-topic;
+    margin: 20px 0 0;
+    padding: 0;
+}
+.learn-topic-list li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 5px 12px;
+    align-content: start;
+    padding: clamp(14px, 2.5vw, 24px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    counter-increment: learn-topic;
+}
+.learn-topic-list li::before {
+    content: counter(learn-topic, decimal-leading-zero) / "";
+    grid-row: span 2;
+    align-self: start;
+    min-width: 2.25rem;
+    padding: 4px 5px;
+    border-radius: 8px;
+    background: var(--selection);
+    color: var(--text-main);
+    font-weight: 750;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.learn-topic-list h3 { margin: 0; font: 700 clamp(1.18rem, 2vw, 1.45rem)/1.2 Outfit, Inter, sans-serif; }
+.learn-topic-list p { margin: 0; color: var(--text-muted); }
+.learn-delivery {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(100px, 20%);
+    gap: clamp(16px, 4vw, 48px);
+    align-items: center;
+    padding: clamp(20px, 4vw, 44px);
+}
+.learn-delivery p { max-width: 48ch; color: var(--text-muted); }
+.learn-delivery p strong { color: var(--text-main); }
+.learn-delivery .public-cta { text-align: center; }
+.learn-delivery img { display: block; width: 100%; max-width: 145px; height: auto; border-radius: 12px; justify-self: center; }
 
-.learn-curriculum { margin-top: 20px; }
-.learn-curriculum summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; }
-.learn-curriculum ol { margin: 0; padding-inline-start: 25px; }
-.learn-curriculum li + li { margin-top: 4px; }
+@media (max-width: 720px) {
+    .learn-hero { grid-template-columns: minmax(0, 1fr); }
+    .learn-brain { width: min(100%, 400px); margin-inline: auto; }
+}
+@media (max-width: 560px) {
+    .learn-topic-list, .learn-delivery { grid-template-columns: minmax(0, 1fr); }
+    .learn-delivery img { max-width: 118px; }
+}
