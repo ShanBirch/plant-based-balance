@@ -1,0 +1,141 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { createTweedCheckout } from "../netlify/functions/_lib/tweed-checkout.mts";
+
+const host = "https://balance.example";
+const starts = ["2031-01-05T19:00:00.000Z", "2031-01-07T19:00:00.000Z"];
+const slots = starts.map(start => ({ start, end: start.replace("19:00", "19:45") }));
+const secret = "test_local_webhook";
+const checkoutId = "cs_test_mock123";
+const goodSelection = { name: "Test Person", email: "test@example.invalid", starts };
+const request = (body = goodSelection, origin = host) => new Request(host + "/api/booking/tweed-checkout", { headers: { origin, "Content-Type": "application/json" }, method: "POST", body: JSON.stringify(body) });
+
+async function fixture(t, opts = {}) {
+    const table = [];
+    let session;
+    let checked = 0;
+    const events = new Map();
+    const env = { TWEED_PT_STRIPE_PRICE_ID: "price_Intro", STRIPE_SECRET_KEY: "test_local_secret", STRIPE_WEBHOOK_SECRET: secret };
+    if (opts.disabled) delete env.TWEED_PT_STRIPE_PRICE_ID;
+    const originalFetch = global.fetch;
+    t.after(() => { global.fetch = originalFetch; });
+    global.fetch = async (url, init = {}) => {
+        const target = new URL(url);
+        if (target.hostname === "api.stripe.com") {
+            if (target.pathname === "/v1/prices/price_Intro") return Response.json({ active: true, type: "one_time", currency: "aud", unit_amount: opts.amount || 7500 });
+            if (target.pathname === "/v1/checkout/sessions" && init.method === "POST") {
+                checked++;
+                assert.equal(init.body.get("line_items[0][price]"), "price_Intro");
+                assert.equal(init.body.get("line_items[0][quantity]"), "1");
+                assert.equal(init.body.get("mode"), "payment");
+                const batch = init.body.get("metadata[tweed_batch]");
+                session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: "payment", payment_status: "unpaid", amount_total: 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
+                return Response.json(session);
+            }
+            if (target.pathname.endsWith(checkoutId)) return Response.json(session);
+        }
+        if (target.hostname === "www.googleapis.com") {
+            if (init.method === "GET" || !init.method) return new Response(null, { status: 200 });
+            const info = JSON.parse(init.body);
+            assert.match(info.id, /^[0-9a-v]+$/);
+            if (opts.gcalFailure?.value) return new Response(null, { status: 503 });
+            if (events.has(info.id)) return new Response(null, { status: 409 });
+            events.set(info.id, info);
+            return Response.json({ id: info.id });
+        }
+        throw Error("Unexpected test request: " + target.pathname);
+    };
+    const checkout = createTweedCheckout({
+        env: name => env[name] || "", origin: () => host,
+        calendar: async () => ({ token: "mock", id: "primary" }),
+        slots: async () => ({ calendarConnected: !opts.calendarOff, slots }),
+        store: async (path, init = {}) => {
+            const body = init.body ? JSON.parse(init.body) : null;
+            if (init.method === "POST") {
+                assert.equal(body.length, 2);
+                if (table.some(r => r.status === "confirmed" && body.some(b => b.starts_at === r.starts_at))) throw Object.assign(new Error("duplicate"), { status: 409 });
+                const inserted = body.map((r, i) => ({ ...r, id: i.toString(16).repeat(32) }));
+                table.push(...inserted);
+                return structuredClone(inserted);
+            }
+            let candidates = table;
+            const batch = path.match(/tweed_batch=eq\.([^&]+)/)?.[1];
+            const id = path.match(/\?id=eq\.([^&]+)/)?.[1];
+            if (batch) candidates = candidates.filter(r => r.status === "confirmed" && r.metadata.tweed_batch === batch);
+            if (id) candidates = candidates.filter(r => r.id === id);
+            if (path.includes("tweed_state=eq.held")) candidates = candidates.filter(r => r.metadata.tweed_state === "held");
+            if (init.method === "PATCH") for (const r of candidates) Object.assign(r, structuredClone(body));
+            return structuredClone(candidates);
+        },
+    });
+    const webhook = (type, signed = true) => {
+        const now = Math.floor(Date.now() / 1000);
+        const body = JSON.stringify({ type, data: { object: session } });
+        const sig = createHmac("sha256", signed ? secret : "wrong").update(now + "." + body).digest("hex");
+        return checkout.webhook(new Request(host + "/api/booking/tweed-webhook", { method: "POST", headers: { "stripe-signature": "t=" + now + ",v1=" + sig }, body }));
+    };
+    return { checkout, table, events, webhook, session: () => session, count: () => checked };
+}
+
+test("gates off checkout, rejects unverified calendar, bad price, arbitrary dates and different Origin", async t => {
+    for (const [opts, expected, req] of [[{disabled:true},409,request()], [{calendarOff:true},503,request()], [{amount:100},503,request()], [{},409,request({...goodSelection,starts:[starts[0],"2031-01-03T20:00:00.000Z"]})], [{},400,request(goodSelection,"https://other.example")]]) {
+        await t.test(JSON.stringify(opts) + " status " + expected, async tt => {
+            const f = await fixture(tt, opts);
+            assert.equal((await f.checkout.start(req)).status, expected);
+            assert.equal(f.table.length, 0);
+            assert.equal(f.count(), 0);
+        });
+    }
+});
+
+test("two exclusive holds and one checkout; confirmation requires paid signed event and sends only one 45m invite per booking", async t => {
+    const f = await fixture(t);
+    const results = await Promise.all([f.checkout.start(request()), f.checkout.start(request())]);
+    assert.deepEqual(results.map(r => r.status).sort(), [201,409]);
+    assert.equal(f.count(), 1);
+    assert.equal(f.table.length, 2);
+    assert(f.table.every(r => Date.parse(r.ends_at) - Date.parse(r.starts_at) === 60*60000));
+    const batch = f.session().client_reference_id;
+    assert.equal((await (await f.checkout.status(batch)).json()).status, "pending");
+    assert.equal((await f.webhook("checkout.session.completed", false)).status, 400);
+    await f.webhook("checkout.session.completed");
+    assert.equal(f.events.size, 0);
+    Object.assign(f.session(), { status: "complete", payment_status: "paid" });
+    await Promise.all([f.webhook("checkout.session.completed"), f.webhook("checkout.session.completed")]);
+    assert.equal(f.events.size, 4);
+    assert.equal([...f.events.values()].filter(e => e.attendees).length, 2);
+    for (const e of f.events.values()) {
+        assert.equal(Date.parse(e.end.dateTime) - Date.parse(e.start.dateTime), (e.attendees ? 45 : 15) * 60000);
+    }
+    assert.equal((await (await f.checkout.status(batch)).json()).status, "booked");
+});
+
+test("expired Stripe checkout releases the pair without invites", async t => {
+    const f = await fixture(t);
+    assert.equal((await f.checkout.start(request())).status, 201);
+    f.session().status = "expired";
+    await f.webhook("checkout.session.expired");
+    assert(f.table.every(r => r.status === "cancelled"));
+    assert.equal(f.events.size, 0);
+});
+
+test("payment survives a temporary Calendar error and retries fulfilment", async t => {
+    const gcalFailure = { value: true };
+    const f = await fixture(t, { gcalFailure });
+    await f.checkout.start(request());
+    Object.assign(f.session(), { status: "complete", payment_status: "paid" });
+    await assert.rejects(f.webhook("checkout.session.completed"));
+    assert(f.table.every(r => r.metadata.tweed_state === "paid"));
+    gcalFailure.value = false;
+    await f.checkout.recover();
+    assert(f.table.every(r => r.calendar_event_id));
+});
+
+test("Stripe amount mismatch cannot confirm", async t => {
+    const f = await fixture(t);
+    await f.checkout.start(request());
+    Object.assign(f.session(), { status: "complete", payment_status: "paid", amount_total: 7000 });
+    await assert.rejects(f.webhook("checkout.session.completed"));
+    assert(f.table.every(r => r.metadata.tweed_state === "held"));
+});

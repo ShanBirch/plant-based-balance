@@ -1,33 +1,37 @@
-const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs'); const read=f=>fs.readFileSync(f,'utf8');
-test('homepage and coaching keep call and session links separate',()=>{for(const file of ['balance.html','coaching.html']){const h=read(file);assert.match(h,/href="\/book"[^>]*>Book a call/);assert.match(h,/href="\/tweed-south"[^>]*>Book a session/);assert.doesNotMatch(h,/tweed-south\?option=/)}});
-test('Tweed page shows live enquiry only until session times are available',()=>{const h=read('tweed-south.html');assert.match(h,/A\$75 total/);assert.match(h,/Two 45-minute/);assert.match(h,/4 January 2027/);assert.match(h,/Online session bookings aren.t open yet/);assert.match(h,/href="\/book"/);assert.match(h,/href="mailto:shannon@balanceneurosciencefitness\.com/);assert.doesNotMatch(h,/choose an example|preview.js|<form|stripe|#123e31/i)});
-test('Tweed clean route precedes the login fallback',()=>{const n=read('netlify.toml');assert.match(n,/from = "\/tweed-south"\s+to = "\/tweed-south.html"\s+status = 200/);assert.ok(n.indexOf('from = "/tweed-south"')<n.indexOf('from = "/*"'))});
+const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs');
+const read=f=>fs.readFileSync(f,'utf8');
 
-test('loads read-only availability and renders times in Tweed local time',()=>{
+test('one page offers the existing call flow and two separate PT selections',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/id="tweed-times-status" role="status"/);
- assert.match(h,/tweed-south-availability.js" defer/);
- assert.match(js,/Australia\/Sydney/);
- assert.match(js,/\/api\/booking\?source=tweed_south_pt/);
- assert.match(js,/Live times are unavailable right now/);
- assert.doesNotMatch(js,/innerHTML|POST|stripe/i);
+ assert.match(h,/A\$75 total/); assert.match(h,/Two 45-minute/); assert.match(h,/4 January 2027/);
+ assert.match(h,/<details[^>]+id="call"[\s\S]+?id="booking-form"/);
+ assert.match(h,/<details[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
+ assert.match(h,/<select id="tweed-first"/); assert.match(h,/<select id="tweed-second"/);
+ assert.match(h,/href="mailto:shannon@balanceneurosciencefitness\.com/);
+ assert.doesNotMatch(h,/choose an example|preview.js|#123e31/i);
+ assert.match(js,/\/api\/booking\?source=tweed_south_pt/); assert.match(js,/checkoutEnabled/); assert.match(js,/Australia\/Sydney/);
+ assert.match(js,/https:\/\/checkout\.stripe\.com/); assert.doesNotMatch(js,/innerHTML/);
 });
 
-test('marketing menu keeps both choices on bio, call and session routes', () => {
-    for (const file of ['balance.html','bio.html','book.html','coaching.html','tweed-south.html']) {
-        const menu=read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/);
-        assert.ok(menu, file);
-        assert.match(menu[1], /href="\/book"[^>]*>Book a call/i);
-        assert.match(menu[1], /href="\/tweed-south"[^>]*>Book a session/);
-        assert.match(read(file), /site-navigation\.js\?v=20261217-tweed/);
-    }
+test('both clean routes precede the login fallback',()=>{
+ const n=read('netlify.toml');
+ for(const path of ['book-now','tweed-south']) {
+  assert.match(n,new RegExp('from = "/'+path+'"\\s+to = "/tweed-south.html"\\s+status = 200'));
+  assert.ok(n.indexOf('from = "/'+path+'"') < n.indexOf('from = "/*"'));
+ }
 });
-test('face-to-face offer routes to Tweed South without changing Zoom or online prices', () => {
-    const h=read('coaching.html');
-    const panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
-    assert.match(panel,/Snap Fitness Tweed South/);
-    assert.match(panel,/href="\/tweed-south"/);
-    assert.doesNotMatch(panel,/\$125|\$90|offer=face-to-face/);
-    assert.match(h,/Zoom coaching[\s\S]*?\$125/);
-    assert.match(h,/Online coaching[\s\S]*?\$75/);
+
+test('marketing menu has one booking destination',()=>{
+ for(const file of ['balance.html','bio.html','book.html','coaching.html','tweed-south.html']){
+  const nav=read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
+  assert.equal((nav.match(/href="\/book-now"[^>]*>Book now/g)||[]).length,1);
+  assert.doesNotMatch(nav,/Book a call|Book a session/i);
+  assert.match(read(file),/site-navigation\.js\?v=20261217-book-now/);
+ }
+});
+
+test('face-to-face links to the session choice, leaving online prices and call links unchanged',()=>{
+ const h=read('coaching.html'), panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
+ assert.match(panel,/href="\/book-now#sessions"/); assert.match(panel,/\$75/); assert.doesNotMatch(panel,/\$125|\$90/);
+ assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?offer=zoom"/);
 });

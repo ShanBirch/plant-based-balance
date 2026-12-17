@@ -12,22 +12,16 @@
         if (coaching) coaching.textContent = 'Coaching';
         const story = findDestination('/journey');
         if (story) story.textContent = "Shannon's Story";
-        const book = findDestination('/book');
-        if (book) {
-            const url = new URL(book.href, location.origin);
-            if (url.searchParams.get('source') === 'plant_based_challenge') url.searchParams.delete('source');
-            book.href = url.pathname + url.search;
-            book.textContent = 'Book a call';
-        }
-        if (!findDestination('/tweed-south')) {
-            const session = document.createElement('a');
-            session.href = '/tweed-south';
-            session.textContent = 'Book a session';
-            if (book) book.after(session);
-            else nav.append(session);
-        }
+        const books = [...nav.querySelectorAll('a[href]')].filter(link =>
+            ['/book', '/tweed-south', '/book-now'].includes(new URL(link.href, location.origin).pathname.replace(/\.html$/, '')));
+        const book = books.shift() || document.createElement('a');
+        book.href = '/book-now';
+        book.textContent = 'Book now';
+        if (!book.parentNode) nav.append(book);
+        books.forEach(link => link.remove());
         const current = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
-        const destination = current === '/plant-based-fitness' ? '/founders'
+        const destination = ['/book', '/tweed-south', '/book-now'].includes(current) ? '/book-now'
+            : current === '/plant-based-fitness' ? '/founders'
             : ['/fitness', '/fitness-coaching'].includes(current) ? '/coaching'
             : current === '/balance' ? '/' : current;
         for (const link of nav.querySelectorAll('a')) {

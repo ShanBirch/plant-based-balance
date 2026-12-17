@@ -1,3 +1,4 @@
+import { createTweedCheckout } from "./_lib/tweed-checkout.mts";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { normalizeSmsPhone, sendBookingSms, smsConfigured } from "./_lib/booking-sms.mts";
 import previewRefs from "./_lib/meta-app-preview-ref.js";
@@ -600,8 +601,8 @@ export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now
     return slots;
 }
 
-async function tweedSouthAvailability(settings: BookingSettings) {
-    if (!settings.booking_enabled) return json(200, { ok: true, calendarConnected: false, slots: [] });
+async function readTweedSouthAvailability(settings: BookingSettings) {
+    if (!settings.booking_enabled) return { calendarConnected: false, slots: [] };
     const now = new Date();
     const { firstDate, endDate } = tweedSouthDateWindow(now);
     const timeMin = dateAtBrisbaneTime(firstDate, "00:00").toISOString();
@@ -610,12 +611,29 @@ async function tweedSouthAvailability(settings: BookingSettings) {
         databaseBusyRanges(timeMin, timeMax),
         googleBusyRanges(settings, timeMin, timeMax),
     ]);
-    return json(200, {
-        ok: true,
+    return {
         calendarConnected: google.connected,
-        slots: google.connected ? buildTweedSouthSlots([...database, ...google.busy], settings.minimum_notice_hours, now) : [],
-    });
+        slots: google.connected ? buildTweedSouthSlots([...database, ...google.busy], Math.max(1, settings.minimum_notice_hours), now) : [],
+    };
 }
+
+const tweedCheckout = createTweedCheckout({
+    env: getEnv, origin: publicOrigin, store: supabaseRequest,
+    slots: async () => readTweedSouthAvailability(await getSettings()),
+    calendar: async () => ({ token: await getGoogleAccessToken(), id: (await getSettings()).calendar_id || "primary" }),
+});
+export const reconcileTweedCheckouts = tweedCheckout.recover;
+export async function handleTweedCheckout(req: Request) {
+    try {
+        if (req.method === "POST") return await tweedCheckout.start(req);
+        if (req.method === "GET") return await tweedCheckout.status(new URL(req.url).searchParams.get("receipt") || "");
+        return json(405, { ok: false, error: "method_not_allowed" });
+    } catch {
+        console.error("[tweed] checkout request failed");
+        return json(503, { ok: false, error: "checkout_unavailable" });
+    }
+}
+
 
 async function getAvailability(_fromDate: string, settings: BookingSettings): Promise<{
     dates: Array<{ date: string; label: string; slots: Array<{ start: string; end: string; label: string }> }>;
@@ -1153,6 +1171,7 @@ export default async function handler(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     try {
+        if (path === "/api/booking/tweed-webhook" && req.method === "POST") return await tweedCheckout.webhook(req);
         if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { Allow: "GET, POST, OPTIONS" } });
         if (path.endsWith("/google/connect")) return startGoogleConnect(req);
         if (path.endsWith("/google/callback")) return completeGoogleConnect(url);
@@ -1172,7 +1191,7 @@ export default async function handler(req: Request): Promise<Response> {
         }
         if (req.method === "GET") {
             if (url.searchParams.get("source") === TWEED_SOUTH_AVAILABILITY_SOURCE) {
-                return await tweedSouthAvailability(await getSettings());
+                return json(200, { ok: true, checkoutEnabled: tweedCheckout.enabled(), ...(await readTweedSouthAvailability(await getSettings())) });
             }
             const settings = prospectBookingSettings(await getSettings(), url.searchParams.get("source"));
             if (["weekly_checkin_pt", "first_pt_session"].includes(url.searchParams.get("source") || "")) settings.duration_minutes = 30;
@@ -1200,5 +1219,5 @@ export default async function handler(req: Request): Promise<Response> {
 }
 
 export const config = {
-    path: ["/api/booking", "/api/booking/google/connect", "/api/booking/google/callback", "/api/booking/google/disconnect"],
+    path: ["/api/booking", "/api/booking/google/connect", "/api/booking/google/callback", "/api/booking/google/disconnect", "/api/booking/tweed-webhook"],
 };

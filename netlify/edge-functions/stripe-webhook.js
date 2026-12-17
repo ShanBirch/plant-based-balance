@@ -1227,6 +1227,17 @@ export default async (request, context) => {
         return new Response(`Webhook Error: ${err.message}`, { status: 400 });
     }
 
+    // The Tweed handler re-verifies the original signature, and owns fulfilment of this SKU only.
+    if (stripeEvent.type.startsWith("checkout.session.") && stripeEvent.data.object?.metadata?.purpose === "balance_tweed_intro_v1") {
+        try {
+            const result = await fetch("https://balanceneurosciencefitness.com/api/booking/tweed-webhook", {
+                method: "POST", headers: { "stripe-signature": signature, "content-type": "application/json" }, body: bodyText,
+            });
+            return new Response(result.ok ? "OK" : "Tweed reconciliation pending", { status: result.ok ? 200 : 500 });
+        } catch {
+            return new Response("Tweed reconciliation pending", { status: 500 });
+        }
+    }
     // Process Event
     try {
         if (['invoice.payment_failed','charge.refunded','charge.dispute.created','radar.early_fraud_warning.created'].includes(stripeEvent.type)) {
