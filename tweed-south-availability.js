@@ -1,209 +1,231 @@
 (() => {
     const byId = id => document.getElementById(id);
-    const status = byId("tweed-times-status"), list = byId("tweed-times"), form = byId("tweed-booking");
-    const addFollowup = byId("tweed-add-followup"), count = byId("tweed-count"), frequency = byId("tweed-frequency"), total = byId("tweed-total");
-    const offer = byId("tweed-offer"), firstDay = byId("tweed-first-day"), secondDay = byId("tweed-second-day");
-    const first = byId("tweed-first"), second = byId("tweed-second"), secondRow = byId("tweed-second-row");
-    const error = byId("tweed-error"), alternative = byId("tweed-email-alternative"), contact = byId("tweed-contact"), note = byId("tweed-checkout-note");
-    const button = form.querySelector("button"), url = "/api/booking/tweed-checkout", zone = "Australia/Sydney";
-    const dayFormat = new Intl.DateTimeFormat("en-AU", { timeZone: zone, weekday: "short", day: "numeric", month: "short" });
-    const timeFormat = new Intl.DateTimeFormat("en-AU", { timeZone: zone, hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-    const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
-    const names = { intro: "Tweed South PT intro pack (A$75 total)", full: "first full Tweed South coaching session (A$125)", followup: "Tweed South follow-up PT session (A$90)" };
-    let days = new Map(), secondDays = new Map(), sending = false, paymentEnabled = false, fetchNumber = 0;
-    const isPair = () => offer.value === "intro" || (offer.value === "followup" && count.value === "2") || (offer.value === "full" && addFollowup.value === "2");
-    const weekly = () => offer.value === "followup" && frequency.value === "weekly";
-    const recurAt = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-    const keyFor = start => {
-        const parts = Object.fromEntries(dayKey.formatToParts(new Date(start)).map(({type,value}) => [type,value]));
-        return parts.year + "-" + parts.month + "-" + parts.day;
+    const status = byId("tweed-times-status");
+    const list = byId("tweed-times");
+    const form = byId("tweed-booking");
+    const choices = document.querySelectorAll('input[name="tweed-plan"]');
+    const error = byId("tweed-error");
+    const alternative = byId("tweed-email-alternative");
+    const contact = byId("tweed-contact");
+    const review = byId("tweed-review");
+    const note = byId("tweed-checkout-note");
+    const policy = byId("tweed-weekly-policy");
+    const submit = byId("tweed-submit");
+    const sessions = byId("sessions");
+    const zone = "Australia/Sydney";
+    const checkoutUrl = "/api/booking/tweed-checkout";
+    const datesPerPage = 5;
+    const plans = {
+        weekly: { offer: "full", name: "weekly coaching (A$125 per week)", recurring: true },
+        full: { offer: "full", name: "a single coaching session (A$125)" },
+        followup: { offer: "followup", name: "an extra training session (A$90)" },
+        intro: { offer: "intro", name: "the two-session intro offer (A$75 total)", pair: true }
     };
-    const addDays = (day, offset) => new Date(Date.parse(day + "T12:00:00Z") + offset * 86400000).toISOString().slice(0,10);
-    const hasFutureDates = (a, b) => b > a && (!weekly() || b < addDays(a, 7));
-    const tally = () => "A$" + (isPair() ? 180 : 90) + (weekly() ? " per week" : " total");
-    const pickPages = new Map();
+    const dayFormat = new Intl.DateTimeFormat("en-AU", { timeZone: zone, weekday: "short", day: "numeric", month: "short" });
+    const timeFormat = new Intl.DateTimeFormat("en-AU", { timeZone: zone, hour: "numeric", minute: "2-digit" });
+    const dayKey = new Intl.DateTimeFormat("en-AU", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
     const display = start => dayFormat.format(new Date(start)) + ", " + timeFormat.format(new Date(start));
+    let days = new Map();
+    let selectedPlan, request, requestNumber = 0, sending = false, paymentEnabled = false;
 
-    function setOptions(node, label, options) {
-        const current = node.value;
-        node.replaceChildren(new Option(label, ""), ...options);
-        if (options.some(o => o.value === current)) node.value = current;
+    function track(event, details = {}) {
+        window.trackBalanceEvent?.(event, { source: "tweed_south_pt", offer: selectedPlan, ...details });
     }
 
-    function renderCalendar(day, box) {
-        const available = [...day.options].filter(o => o.value);
-        if (!available.length) {
-            box.replaceChildren();
-            if (day === secondDay && !firstDay.value) {
-                const hint = document.createElement("small");
-                hint.className = "tweed-weekly-note";
-                hint.textContent = "Choose your first day to see dates for the second visit.";
-                box.append(hint);
-            }
-            return;
-        }
-        const size = 5, active = Math.max(0, available.findIndex(o => o.value === day.value));
-        const page = Math.max(0, Math.min(pickPages.get(day) ?? Math.floor(active / size), Math.ceil(available.length / size) - 1));
-        pickPages.set(day, page);
-        const nav = (step, label, symbol, disabled) => {
-            const b = document.createElement("button");
-            b.className = "tweed-calendar-nav";
-            b.type = "button"; b.textContent = symbol; b.disabled = disabled;
-            b.setAttribute("aria-label", label);
-            b.addEventListener("click", () => {
-                pickPages.set(day, page + step);
-                renderCalendar(day, box);
-                (box.querySelector("button[aria-label='" + label + "']:not([disabled])") || box.querySelector(".tweed-calendar-days button"))?.focus();
+    function newPicker(which) {
+        const root = byId("tweed-" + which + "-picker");
+        const calendar = byId("tweed-" + which + "-calendar");
+        const slots = byId("tweed-" + which + "-slots");
+        const nav = root.querySelector(".tweed-date-nav");
+        const picker = { root, calendar, slots, nav, dates: [], date: "", page: 0, start: "" };
+        for (const button of nav.querySelectorAll("button")) {
+            button.addEventListener("click", () => {
+                picker.page += Number(button.dataset.step);
+                renderDates(picker);
+                if (button.disabled) picker.calendar.querySelector("button")?.focus();
             });
-            return b;
-        };
-        const chips = document.createElement("div");
-        chips.className = "tweed-calendar-days";
-        for (const date of available.slice(page * size, (page + 1) * size)) {
-            const b = document.createElement("button");
-            b.type = "button"; b.textContent = date.textContent;
-            b.dataset.date = date.value;
-            b.setAttribute("aria-pressed", String(date.value === day.value));
-            b.addEventListener("click", () => {
-                day.value = date.value;
-                if (day === firstDay) pickPages.delete(secondDay);
-                updateTimePicks();
-                box.querySelector("button[data-date='" + date.value + "']")?.focus();
-            });
-            chips.append(b);
         }
-        box.replaceChildren(nav(-1, "Earlier dates", "‹", page === 0), chips, nav(1, "Later dates", "›", (page+1)*size >= available.length));
+        return picker;
     }
 
-    function updateTimePicks() {
-        const fill = (day, time, choices) => {
-            setOptions(time, "Choose a time", (choices.get(day.value) || []).map(s => new Option(timeFormat.format(new Date(s)), s)));
-            time.disabled = !day.value;
-        };
-        fill(firstDay, first, days);
-        renderCalendar(firstDay, byId("tweed-first-calendar"));
-        secondRow.hidden = !isPair();
-        if (isPair()) {
-            const later = [...secondDays.keys()].filter(day => firstDay.value && hasFutureDates(firstDay.value, day));
-            setOptions(secondDay, "Choose a date", later.map(d => new Option(dayFormat.format(new Date(secondDays.get(d)[0])), d)));
-            secondDay.disabled = !firstDay.value;
-            fill(secondDay, second, secondDays);
-            renderCalendar(secondDay, byId("tweed-second-calendar"));
-        } else {
-            secondDay.disabled = second.disabled = true;
-        }
-        button.disabled = sending || !first.value || (isPair() && !second.value);
+    const first = newPicker("first");
+    const second = newPicker("second");
+
+    function renderDates(picker) {
+        const { calendar, nav, dates, date, page } = picker;
+        const pageStart = page * datesPerPage;
+        calendar.replaceChildren(...dates.slice(pageStart, pageStart + datesPerPage).map(key => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "booking-date-button";
+            button.textContent = dayFormat.format(new Date(days.get(key)[0]));
+            button.classList.toggle("active", key === date);
+            button.setAttribute("aria-pressed", String(key === date));
+            button.addEventListener("click", () => {
+                if (picker.date === key) return;
+                picker.date = key;
+                picker.start = "";
+                for (const other of calendar.children) {
+                    other.classList.toggle("active", other === button);
+                    other.setAttribute("aria-pressed", String(other === button));
+                }
+                renderTimes(picker);
+                if (picker === first) second.root.hidden = true;
+                updateReview();
+            });
+            return button;
+        }));
+        nav.hidden = dates.length <= datesPerPage;
+        nav.children[0].disabled = page === 0 || sending;
+        nav.children[1].disabled = pageStart + datesPerPage >= dates.length || sending;
     }
-    for (const pick of [firstDay, first, secondDay, second]) pick.addEventListener("change", updateTimePicks);
+
+    function renderTimes(picker) {
+        picker.slots.replaceChildren(...(days.get(picker.date) || []).map(start => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "booking-slot";
+            button.textContent = timeFormat.format(new Date(start));
+            button.classList.toggle("active", start === picker.start);
+            button.setAttribute("aria-pressed", String(start === picker.start));
+            button.addEventListener("click", () => {
+                if (picker.start === start) return;
+                picker.start = start;
+                for (const other of picker.slots.children) {
+                    other.classList.toggle("active", other === button);
+                    other.setAttribute("aria-pressed", String(other === button));
+                }
+                track("booking_slot_selected", { visit: picker === first ? 1 : 2 });
+                if (picker === first && plans[selectedPlan].pair) {
+                    setDates(second, [...days.keys()].filter(key => key > first.date));
+                    second.root.hidden = false;
+                }
+                updateReview();
+            });
+            return button;
+        }));
+    }
+
+    function setDates(picker, dates) {
+        Object.assign(picker, { dates, date: dates[0] || "", start: "", page: 0 });
+        renderDates(picker);
+        renderTimes(picker);
+    }
+
+    function updateReview() {
+        const pair = plans[selectedPlan].pair;
+        review.hidden = !first.start || (pair && (second.root.hidden || !second.start));
+        if (review.hidden) return;
+        const starts = pair ? [first.start, second.start] : [first.start];
+        byId("tweed-selected-slot").textContent = starts.map(display).join(" · ") + " NSW";
+    }
 
     async function load() {
-        const requestNumber = ++fetchNumber;
-        const selectedOffer = offer.value;
-        total.textContent = tally();
-        byId("tweed-weekly-policy").hidden = !weekly();
-        for (const key of Object.keys(names)) byId("tweed-offer-" + key).hidden = selectedOffer !== key;
-        byId("tweed-first-day-label").textContent = isPair() ? "First session date" : "Session date";
-        byId("tweed-first-label").textContent = isPair() ? "First session time" : "Session time";
-        form.hidden = true;
-        status.textContent = "Loading live availability…";
+        const current = ++requestNumber;
+        request?.abort();
+        request = new AbortController();
+        const plan = plans[selectedPlan];
+        form.hidden = review.hidden = second.root.hidden = true;
+        status.textContent = "Loading available times…";
         try {
-            const get = async key => {
-                const result = await fetch("/api/booking?source=tweed_south_pt&offer=" + encodeURIComponent(key), { cache: "no-store", signal: AbortSignal.timeout(15000) });
-                if (!result.ok) throw Error();
-                return result.json();
-            };
-            const mixed = selectedOffer === "full" && isPair();
-            const [a, b] = await Promise.all([get(selectedOffer), mixed ? get("followup") : Promise.resolve(null)]);
-            const { calendarConnected, slots, checkoutEnabled } = a;
-            if (requestNumber !== fetchNumber) return;
-            if (!calendarConnected || !Array.isArray(slots) || (mixed && (!b?.calendarConnected || !Array.isArray(b?.slots)))) throw Error();
+            const response = await fetch("/api/booking?source=tweed_south_pt&offer=" + plan.offer, {
+                cache: "no-store", signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)])
+            });
+            if (!response.ok) throw Error();
+            const { calendarConnected, slots, checkoutEnabled } = await response.json();
+            if (current !== requestNumber) return;
+            if (!calendarConnected || !Array.isArray(slots)) throw Error();
+
             days = new Map();
-            const valid = slots.map(s => s.start).filter(s => typeof s === "string" && !Number.isNaN(Date.parse(s)));
-            const walls = new Set(weekly() ? valid.map(start => keyFor(start) + "|" + recurAt.format(new Date(start))) : []);
-            for (const start of valid) {
-                const key = keyFor(start);
-                if (weekly() && ![7,14,21].every(offset => walls.has(addDays(key, offset) + "|" + recurAt.format(new Date(start))))) continue;
+            const starts = [...new Set(slots.map(slot => slot.start).filter(start => typeof start === "string" && Number.isFinite(Date.parse(start))))];
+            starts.sort((a, b) => Date.parse(a) - Date.parse(b));
+            for (const start of starts) {
+                const parts = dayKey.formatToParts(new Date(start));
+                const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+                const key = fields.year + "-" + fields.month + "-" + fields.day;
                 if (!days.has(key)) days.set(key, []);
                 days.get(key).push(start);
             }
-            secondDays = days;
-            if (mixed) {
-                secondDays = new Map();
-                for (const { start } of b.slots) {
-                    if (typeof start !== "string" || Number.isNaN(Date.parse(start))) continue;
-                    const key = keyFor(start);
-                    if (!secondDays.has(key)) secondDays.set(key, []);
-                    secondDays.get(key).push(start);
-                }
-            }
-            const keys = [...days.keys()].sort();
-            if (!keys.length || (isPair() && !secondDays.size)) {
-                status.textContent = "Not enough times are available right now. Email Shannon to ask about alternatives.";
+
+            const dates = [...days.keys()];
+            const firstDates = plan.pair ? dates.slice(0, -1) : dates;
+            if (!firstDates.length) {
+                status.textContent = "No matching dates are available. Email Shannon to find a time.";
+                track("booking_unavailable", { reason: "no_available_times" });
                 return;
             }
-            paymentEnabled = checkoutEnabled === true && !weekly() && (!mixed || b?.checkoutEnabled === true);
+
+            paymentEnabled = checkoutEnabled === true && !plan.recurring;
             contact.hidden = !paymentEnabled;
             for (const input of contact.querySelectorAll("input")) input.disabled = !paymentEnabled;
-            button.textContent = paymentEnabled ? "Continue to payment" : weekly() ? "Request a weekly spot by email" : isPair() ? "Request these times by email" : "Request this time by email";
+            policy.hidden = !plan.recurring;
+            submit.textContent = paymentEnabled ? "Continue to payment" : plan.recurring ? "Request weekly coaching by email" : plan.pair ? "Request these times by email" : "Request this time by email";
             note.textContent = paymentEnabled
-                ? "Your session dates are confirmed after payment, and you’ll receive calendar invitations."
-                : weekly() ? "Shannon will confirm your regular time and payment details. No subscription starts from this request." : "This opens an email to Shannon. Your times aren't held until he confirms them.";
-            const availableFirstDates = isPair() ? keys.filter(d => [...secondDays.keys()].some(b=>hasFutureDates(d,b))) : keys;
-            if (!availableFirstDates.length) {
-                status.textContent = "No matching start dates are available. Email Shannon to find a time.";
-                return;
-            }
-            setOptions(firstDay, "Choose a date", availableFirstDates.map(d => new Option(dayFormat.format(new Date(days.get(d)[0])), d)));
-            updateTimePicks();
+                ? "We’ll email your calendar invitation after payment."
+                : plan.recurring ? "Choose your first visit. Shannon will confirm that visit, payment and how to choose future times." : "Shannon will confirm your time and payment by email.";
+            byId("tweed-first-day-label").textContent = plan.pair ? "First session" : "Session date";
+            setDates(first, firstDates);
             form.hidden = false;
-            alternative.className = "email-alternative";
             status.textContent = "";
+            track("booking_available", { checkout_available: paymentEnabled });
         } catch {
-            if (requestNumber === fetchNumber) status.textContent = "Live times are unavailable right now. Email Shannon to ask about sessions.";
+            if (current !== requestNumber) return;
+            status.textContent = "Live times are unavailable right now. Email Shannon to ask about sessions.";
+            track("booking_unavailable", { reason: "availability_request_failed" });
         }
     }
 
-    function reset() {
-        firstDay.value = secondDay.value = first.value = second.value = "";
+    function selectPlan(choice) {
+        if (selectedPlan === choice.value) return;
+        selectedPlan = choice.value;
         error.textContent = "";
-        pickPages.clear();
+        track("cta_click", { cta: "tweed_select_session" });
         load();
     }
-    for (const control of [offer, count, frequency, addFollowup]) control.addEventListener("change", reset);
+
+    for (const choice of choices) choice.addEventListener("change", () => selectPlan(choice));
 
     form.addEventListener("submit", async event => {
         event.preventDefault();
-        const starts = isPair() ? [first.value, second.value] : [first.value];
-        if (sending || !form.reportValidity() || !starts.every(Boolean) || (isPair() && !hasFutureDates(firstDay.value,secondDay.value))) return;
+        if (sending || form.hidden || review.hidden || !form.reportValidity()) return;
+        const plan = plans[selectedPlan];
+        const starts = plan.pair ? [first.start, second.start] : [first.start];
         if (!paymentEnabled) {
             const mail = new URL(alternative.href);
-            const request = offer.value === "followup" ? (weekly() ? "weekly Tweed PT" : "one-off Tweed PT") + " (" + tally() + ")" : offer.value === "full" && isPair() ? "the first full Tweed PT session plus a follow-up (A$215 total)" : names[offer.value];
-            mail.searchParams.set("body", "Hi Shannon, could I book " + request + " for " + (isPair() ? "these times" : "this time") + " (NSW)?\n\n" + starts.map(display).join("\n") + (weekly() ? "\n\nPlease confirm whether the same time works each week." : ""));
+            const visit = starts.length === 1 ? "this time" : "these times";
+            mail.searchParams.set("body", "Hi Shannon, could I book " + plan.name + " for " + visit + " (NSW)?\n\n" + starts.map(display).join("\n"));
+            track("cta_click", { cta: "tweed_request_session_email" });
             window.location.assign(mail.href);
             return;
         }
+
         sending = true;
-        offer.disabled = true;
-        button.disabled = true;
+        const locked = [...choices, ...form.querySelectorAll("button:not(:disabled), #tweed-contact input")];
+        const data = new FormData(form);
+        for (const control of locked) control.disabled = true;
         error.textContent = "";
+        track("booking_started");
         try {
-            const data = new FormData(form);
-            const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: data.get("name"), email: data.get("email"), website: data.get("website"), starts, offer: offer.value, frequency: "once" }) });
+            const response = await fetch(checkoutUrl, {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: data.get("name"), email: data.get("email"), website: data.get("website"), starts, offer: plan.offer, frequency: "once" })
+            });
             const result = await response.json();
             if (response.status === 409 && result.error === "slot_taken") {
                 error.textContent = "A time just became unavailable. Please choose again.";
+                track("booking_error", { reason: "slot_no_longer_available" });
+                sending = false;
                 await load();
                 return;
             }
             if (!response.ok || new URL(result.checkoutUrl).origin !== "https://checkout.stripe.com") throw Error();
             window.location.assign(result.checkoutUrl);
         } catch {
-            error.textContent = "Couldn't open payment. You haven't been charged on this page. Refresh or email Shannon for help.";
+            error.textContent = "Couldn’t open payment. Refresh or email Shannon for help.";
+            track("booking_error", { reason: "checkout_failed" });
         } finally {
             sending = false;
-            offer.disabled = false;
-            updateTimePicks();
+            for (const control of locked) control.disabled = false;
         }
     });
 
@@ -212,39 +234,42 @@
         status.textContent = "Checking your payment and reservations…";
         for (let attempt = 0; attempt < 7; attempt++) {
             try {
-                const response = await fetch(url + "?receipt=" + encodeURIComponent(receipt), { cache: "no-store", signal: AbortSignal.timeout(6000) });
+                const response = await fetch(checkoutUrl + "?receipt=" + encodeURIComponent(receipt), { cache: "no-store", signal: AbortSignal.timeout(6000) });
                 const result = await response.json();
                 if (response.ok && result.status === "booked" && Array.isArray(result.sessions)) {
-                    status.textContent = "You're booked in. Check your email for your calendar invitations (NSW time).";
+                    status.textContent = "You’re booked. Check your email for your calendar invitations (NSW time).";
                     list.replaceChildren(...result.sessions.map(when => {
-                        const item = document.createElement("li"); item.textContent = when; return item;
+                        const item = document.createElement("li");
+                        item.textContent = when;
+                        return item;
                     }));
                     list.hidden = false;
                     return;
                 }
-            } catch { /* Webhook/worker confirmation still runs. */ }
+            } catch { /* Webhook confirmation still runs. */ }
             await new Promise(resolve => setTimeout(resolve, 2000));
         }
-        status.textContent = "Your booking isn't confirmed here yet. Check for your calendar invitations, or email Shannon before trying to pay again.";
+        status.textContent = "Your booking isn’t confirmed here yet. Check for your calendar invitations or email Shannon before trying to pay again.";
     }
 
     function openChoice() {
         const id = location.hash.slice(1);
         if (id === "call" || id === "sessions") byId(id).open = true;
     }
-    const receipt = new URLSearchParams(location.hash.slice(1)).get("receipt");
     window.addEventListener("hashchange", openChoice);
+    const receipt = new URLSearchParams(location.hash.slice(1)).get("receipt");
     if (receipt) {
-        byId("sessions").open = true;
-        offer.disabled = true;
+        sessions.open = true;
+        document.querySelector(".tweed-offer-panel").hidden = true;
         checkReceipt(receipt);
     } else {
         openChoice();
-        if (location.pathname === "/tweed-south" && !location.hash) byId("sessions").open = true;
+        if (location.pathname === "/tweed-south" && !location.hash) sessions.open = true;
         if (location.hash === "#cancelled") {
-            byId("sessions").open = true;
-            error.textContent = "Checkout was cancelled. Unpaid times will be released when the hold expires.";
+            sessions.open = true;
+            status.textContent = "Checkout was cancelled. Any unpaid times will be released when the hold expires.";
         }
-        load();
+        const restoredChoice = [...choices].find(choice => choice.checked);
+        if (restoredChoice) selectPlan(restoredChoice);
     }
 })();

@@ -322,7 +322,7 @@
         if (!slot) return;
         state.selectedSlot = slot;
         trackChallengeBooking('booking_slot_selected');
-        document.querySelectorAll('.booking-slot').forEach((button, buttonIndex) => button.classList.toggle('active', buttonIndex === index));
+        slots.querySelectorAll('.booking-slot').forEach((button, buttonIndex) => button.classList.toggle('active', buttonIndex === index));
         selectedSlot.textContent = `${dateTimeLabel(slot.start)} (${friendlyTimeZone()})`;
         show(form, true);
         clearError();

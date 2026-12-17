@@ -1,12 +1,13 @@
 const test=require('node:test'), assert=require('node:assert/strict'), fs=require('node:fs');
 const read=f=>fs.readFileSync(f,'utf8');
 
-test('one page offers the existing call flow and two separate PT selections',()=>{
+test('one page offers the existing call flow and the in-person PT calendar',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/A\$75 total/); assert.match(h,/Two 45-minute/); assert.match(h,/60 minutes · A\$125/); assert.match(h,/45 minutes · A\$90 per session/); assert.doesNotMatch(h,/Weekdays from 4 January 2027/);
+ assert.match(h,/Weekly coaching/); assert.match(h,/60 min PT \+ 15 min accountability/); assert.match(h,/Extra training session[\s\S]+45 min PT/);
+ assert.match(h,/snap-fitness-logo\.svg/); assert.match(h,/A\$125/); assert.match(h,/A\$90/); assert.match(h,/A\$75/);
  assert.match(h,/<details[^>]+id="call"[\s\S]+?id="booking-form"/);
  assert.match(h,/<details[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
- assert.match(h,/<select id="tweed-first"/); assert.match(h,/<select id="tweed-second"/);
+ assert.match(h,/id="tweed-first-calendar" class="booking-date-list"/); assert.match(h,/id="tweed-first-slots" class="booking-slots"/);
  assert.match(h,/href="mailto:shannon@balanceneurosciencefitness\.com/);
  assert.doesNotMatch(h,/choose an example|preview.js|#123e31/i);
  assert.match(js,/\/api\/booking\?source=tweed_south_pt&offer=/); assert.match(js,/checkoutEnabled/); assert.match(js,/Australia\/Sydney/);
@@ -32,29 +33,30 @@ test('marketing menu has one booking destination',()=>{
 
 test('face-to-face links to the session choice, leaving online prices and call links unchanged',()=>{
  const h=read('coaching.html'), panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
- assert.match(panel,/href="\/book-now#sessions"/); assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/weekly accountability/);
+ assert.match(panel,/href="\/book-now#sessions"/); assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/15-minute accountability check-in/);
  assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?offer=zoom"/);
 });
 
 test('expanded booking cards keep all content inside the same padded panel',()=>{
  const h=read('tweed-south.html');
- assert.equal((h.match(/class="choice-body"/g)||[]).length,2);
+ assert.equal((h.match(/class="choice-body(?: inline-call)?"/g)||[]).length,2);
  assert.match(h,/\.choice-body\{padding:1\.1rem var\(--choice-padding\) var\(--choice-padding\)/);
- assert.match(h,/<div class="choice-body">[\s\S]+?<div class="tweed-offer-panel">[\s\S]+?id="tweed-booking"[\s\S]+?<\/form>[\s\S]+?Ask about sessions<\/a><\/div><\/details>/);
+ assert.match(h,/<div class="choice-body inline-call">[\s\S]+?<fieldset class="tweed-offer-panel">[\s\S]+?id="tweed-booking"[\s\S]+?<\/form>[\s\S]+?Ask about sessions<\/a>\s*<\/div><\/details>/);
 });
 
-test('clients can select one or two visits, tap date buttons and clearly request a weekly spot',()=>{
+test('weekly coaching uses the full-session calendar and the additional visit uses follow-up availability',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/id="tweed-count"/);
- assert.match(h,/First full session \+ one follow-up . A\$215 total/);
- assert.match(h,/id="tweed-frequency"/);
- assert.match(h,/id="tweed-first-calendar"/);
+ assert.match(h,/name="tweed-plan" value="weekly"/);
+ assert.match(h,/name="tweed-plan" value="full"/);
+ assert.match(h,/name="tweed-plan" value="followup"/);
  assert.match(h,/id="tweed-second-calendar"/);
+ assert.match(js,/weekly: \{ offer: "full"/);
+ assert.match(js,/followup: \{ offer: "followup"/);
  assert.match(js,/aria-pressed/);
- assert.match(js,/No subscription starts from this request/);
+ assert.match(js,/Request weekly coaching by email/);
  assert.match(h,/id="tweed-weekly-policy"[\s\S]+?one month’s notice to cancel/);
- assert.match(js,/tweed-weekly-policy"\)\.hidden = !weekly\(\)/);
- assert.match(js,/checkoutEnabled === true && !weekly\(\)/);
+ assert.match(js,/checkoutEnabled === true && !plan.recurring/);
+ assert.match(read('booking.js'),/slots.querySelectorAll\('\.booking-slot'\)/);
 });
 
 test('booking track shrinks below its dates and the redundant PT copy is removed',()=>{
