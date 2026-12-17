@@ -9,7 +9,7 @@ const SOURCE = "tweed_south_pt";
 const MARKER = "balance_tweed_intro_v1";
 const OFFERS = {
     intro: { amount: 7500, count: 2, minutes: 45, key: "TWEED_PT_STRIPE_PRICE_ID", title: "Tweed South PT intro pack" },
-    full: { amount: 12500, count: 1, minutes: 60, key: "TWEED_PT_FULL_PRICE_ID", title: "First full Tweed South coaching session" },
+    full: { amount: 12500, count: 1, minutes: 60, key: "TWEED_PT_FULL_PRICE_ID", title: "Tweed South coaching session" },
     followup: { amount: 9000, count: 1, minutes: 45, key: "TWEED_PT_FOLLOWUP_PRICE_ID", title: "Tweed South follow-up PT" },
 } as const;
 type Offer = keyof typeof OFFERS;
@@ -129,13 +129,14 @@ export function createTweedCheckout(deps: {
         const sessionMinutes = Math.round((Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60000) - 15;
         const spec = OFFERS[plan === "full" && sessionMinutes === 45 ? "followup" : plan];
         const sessionEnd = new Date(Date.parse(row.ends_at) - 15 * 60000).toISOString();
-        // The private buffer is a separate event, so the customer receives a 45-minute invitation.
+        // Keep the private transition buffer outside the customer’s training invitation.
         for (const [buffer, id] of [[true, eventId + "b"], [false, eventId]] as const) {
             const response = await fetch(endpoint + "?sendUpdates=" + (buffer ? "none" : "all"), {
                 method: "POST", headers,
                 body: JSON.stringify({
                     id, summary: buffer ? "PT buffer" : "Tweed South PT with " + clean(row.name, 120), location: LOCATION,
-                    description: buffer ? "" : spec.title + " (" + spec.minutes + " minutes).\nMeet Shannon at the gym reception.",
+                    description: buffer ? "" : spec.title + " (" + spec.minutes + " minutes).\nMeet Shannon at the gym reception."
+                        + (spec === OFFERS.full ? "\nShannon will arrange your separate 15-minute accountability check-in." : ""),
                     ...(buffer ? {} : { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } }),
                     start: { dateTime: buffer ? sessionEnd : row.starts_at, timeZone: "Australia/Sydney" },
                     end: { dateTime: buffer ? row.ends_at : sessionEnd, timeZone: "Australia/Sydney" },
@@ -164,7 +165,7 @@ export function createTweedCheckout(deps: {
             method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "Idempotency-Key": "tweed-owner-" + batch },
             body: JSON.stringify({
                 to: [to], from, subject: "Confirmed booking: " + labelFor(offer, bookings.length),
-                text: labelFor(offer, bookings.length) + " for " + clean(first.name, 120) + "\n\n" + bookings.map(b => dateLabel(b.starts_at)).join("\n") + "\nNSW local time. The sessions are in your Google Calendar.\n\n" + LOCATION,
+                text: labelFor(offer, bookings.length) + " for " + clean(first.name, 120) + (offer === "full" ? "\nArrange the 15-minute accountability check-in with this client." : "") + "\n\n" + bookings.map(b => dateLabel(b.starts_at)).join("\n") + "\nNSW local time. The sessions are in your Google Calendar.\n\n" + LOCATION,
             }),
         });
         if (!result.ok) throw Error("Tweed booking alert pending");

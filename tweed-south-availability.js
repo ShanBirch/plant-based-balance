@@ -161,7 +161,7 @@
             policy.hidden = !plan.recurring;
             submit.textContent = paymentEnabled ? "Continue to payment" : plan.recurring ? "Request weekly coaching by email" : plan.pair ? "Request these times by email" : "Request this time by email";
             note.textContent = paymentEnabled
-                ? "We’ll email your calendar invitation after payment."
+                ? plan.offer === "full" ? "We’ll email your training invitation after payment. Shannon will arrange your accountability check-in." : "We’ll email your calendar invitation after payment."
                 : plan.recurring ? "Choose your first visit. Shannon will confirm that visit, payment and how to choose future times." : "Shannon will confirm your time and payment by email.";
             byId("tweed-first-day-label").textContent = plan.pair ? "First session" : "Session date";
             setDates(first, firstDates);
