@@ -509,7 +509,7 @@ async function googleBusyRanges(settings: BookingSettings, timeMin: string, time
         if (response.status === 401 || response.status === 403) {
             throw new GoogleCalendarReconnectRequired("Google Calendar permission needs to be renewed");
         }
-        if (!response.ok || calendar?.errors?.length) throw new Error("Google Calendar availability could not be read");
+        if (!response.ok || !Array.isArray(calendar?.busy) || calendar.errors?.length || calendar.busy.some(range => !range || !Number.isFinite(Date.parse(range.start)) || !Number.isFinite(Date.parse(range.end)) || Date.parse(range.start) >= Date.parse(range.end))) throw new Error("Google Calendar availability could not be read");
         return {
             connected: true,
             busy: Array.isArray(calendar?.busy) ? calendar.busy : [],
@@ -573,6 +573,47 @@ export function buildAvailableDates(settings: BookingSettings, busy: BusyRange[]
         if (slots.length) dates.push({ date, label: dateLabel(date), slots });
     }
     return dates;
+}
+
+const TWEED_SOUTH_AVAILABILITY_SOURCE = "tweed_south_pt";
+const TWEED_SOUTH_START_DATE = "2027-01-04";
+
+function tweedSouthDateWindow(now: Date) {
+    const today = brisbaneDateKey(now);
+    const firstDate = today < TWEED_SOUTH_START_DATE ? TWEED_SOUTH_START_DATE : today;
+    return { firstDate, endDate: dateKeyForOffset(firstDate, 35) };
+}
+
+export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now = new Date()) {
+    const { firstDate } = tweedSouthDateWindow(now);
+    const cutoff = now.getTime() + Math.max(0, noticeHours) * 60 * 60 * 1000;
+    const slots: Array<{ start: string; end: string }> = [];
+    for (let offset = 0; offset < 35 && slots.length < 10; offset += 1) {
+        const date = dateKeyForOffset(firstDate, offset);
+        if (["0", "6"].includes(weekdayForDate(date))) continue;
+        const start = dateAtBrisbaneTime(date, "05:00");
+        const end = dateAtBrisbaneTime(date, "05:45");
+        if (start.getTime() < cutoff || busy.some(range => overlaps(start, end, range))) continue;
+        slots.push({ start: start.toISOString(), end: end.toISOString() });
+    }
+    return slots;
+}
+
+async function tweedSouthAvailability(settings: BookingSettings) {
+    if (!settings.booking_enabled) return json(200, { ok: true, calendarConnected: false, slots: [] });
+    const now = new Date();
+    const { firstDate, endDate } = tweedSouthDateWindow(now);
+    const timeMin = dateAtBrisbaneTime(firstDate, "00:00").toISOString();
+    const timeMax = dateAtBrisbaneTime(endDate, "00:00").toISOString();
+    const [database, google] = await Promise.all([
+        databaseBusyRanges(timeMin, timeMax),
+        googleBusyRanges(settings, timeMin, timeMax),
+    ]);
+    return json(200, {
+        ok: true,
+        calendarConnected: google.connected,
+        slots: google.connected ? buildTweedSouthSlots([...database, ...google.busy], settings.minimum_notice_hours, now) : [],
+    });
 }
 
 async function getAvailability(_fromDate: string, settings: BookingSettings): Promise<{
@@ -890,6 +931,9 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
     catch { return json(400, { ok: false, error: "invalid_json" }); }
 
     if (trimText(body.company || body.website, 200)) return json(400, { ok: false, error: "invalid_request" });
+    if (trimText(body.source, 80).toLowerCase() === TWEED_SOUTH_AVAILABILITY_SOURCE) {
+        return json(409, { ok: false, error: "booking_not_open" });
+    }
     const settings = prospectBookingSettings(await getSettings(), body.source);
     if (["weekly_checkin_pt", "first_pt_session"].includes(normalizeBookingSource(body.source))) settings.duration_minutes = 30;
     if (normalizeBookingSource(body.source) === "client_coaching") {
@@ -1126,6 +1170,9 @@ export default async function handler(req: Request): Promise<Response> {
             return createBooking(req, true);
         }
         if (req.method === "GET") {
+            if (url.searchParams.get("source") === TWEED_SOUTH_AVAILABILITY_SOURCE) {
+                return await tweedSouthAvailability(await getSettings());
+            }
             const settings = prospectBookingSettings(await getSettings(), url.searchParams.get("source"));
             if (["weekly_checkin_pt", "first_pt_session"].includes(url.searchParams.get("source") || "")) settings.duration_minutes = 30;
             if (normalizeBookingSource(url.searchParams.get("source")) === "client_coaching") {
