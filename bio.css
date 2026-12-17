@@ -1043,6 +1043,22 @@ body.bio-page[data-bio-theme="light"] .hub-logo-ring-track {
     object-fit: cover;
 }
 
+.timeline-photo-compact {
+    width: min(100%, 200px);
+}
+
+.timeline-photo-compact img {
+    aspect-ratio: auto;
+    height: auto;
+}
+
+.timeline-photo-compact figcaption {
+    padding: 8px 10px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
 .tag-row {
     display: flex;
     flex-wrap: wrap;
