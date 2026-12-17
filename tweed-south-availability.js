@@ -10,6 +10,7 @@
     const note = byId("tweed-checkout-note");
     const policy = byId("tweed-weekly-policy");
     const submit = byId("tweed-submit");
+    const paymentNext = byId("tweed-payment-next");
     const sessions = byId("sessions");
     const quantity = byId("tweed-quantity");
     const fewer = byId("tweed-fewer");
@@ -43,7 +44,7 @@
     const datesPerPage = 5;
     const previewTimes = 9;
     let mode = "full", membership, request, availability, activeDay, page = 0, showAll = false;
-    let selected = [], sending = false, paymentEnabled = false, cancelled = false, fewerDates = false, route;
+    let selected = [], sending = false, paymentEnabled = false, paymentOpen = false, cancelled = false, fewerDates = false, route;
 
     const count = () => mode === "intro" ? 2 : recurring() && !fewerDates ? weeklyCount() : Number(quantity.querySelector(":checked").value);
     const weeklyCount = () => Number(weeklyQuantity.value);
@@ -151,7 +152,10 @@
             item.append(button);
             return item;
         }));
-        review.hidden = selected.length !== count() || !sessionsFit(selected);
+        const ready = selected.length === count() && sessionsFit(selected);
+        if (!ready) paymentOpen = false;
+        paymentNext.hidden = !ready || !paymentEnabled || paymentOpen;
+        review.hidden = !ready || (paymentEnabled && !paymentOpen);
     }
 
     function render(focus) {
@@ -197,7 +201,7 @@
         for (const input of contact.querySelectorAll("input")) input.disabled = !paymentEnabled;
         policy.hidden = !repeat;
         submit.textContent = memberKey ? "Book selected times"
-            : paymentEnabled ? "Book now" : repeat ? "Request weekly coaching by email" : count() === 1 ? "Request this time by email" : "Request these times by email";
+            : paymentEnabled ? "Pay A$" + total(repeat ? weeklyCount() : count()) : repeat ? "Request weekly coaching by email" : count() === 1 ? "Request this time by email" : "Request these times by email";
         note.textContent = memberKey ? "Paid credits are used first. Future sessions are confirmed when their weekly payment clears."
             : repeat ? paymentEnabled ? "Pay the first week now. The next payment is one week after your first visit." : "Shannon will confirm your booking and set up weekly billing with you."
             : paymentEnabled ? "Your calendar invitations arrive after payment." : "Shannon will confirm your booking by email.";
@@ -208,6 +212,8 @@
         const controller = new AbortController();
         request = controller;
         availability = undefined;
+        paymentOpen = false;
+        paymentNext.hidden = true;
         calendar.hidden = review.hidden = true;
         updateOptions();
         status.textContent = "Loading available times…";
@@ -263,11 +269,13 @@
     }
 
     quantity.addEventListener("change", () => {
+        paymentOpen = false;
         selected = selected.slice(0, count());
         updateOptions();
         render();
     });
     fewer.addEventListener("click", () => {
+        paymentOpen = false;
         if (!fewerDates) quantity.querySelector('[value="' + (weeklyCount() - 1) + '"]').checked = true;
         fewerDates = !fewerDates;
         updateOptions();
@@ -275,6 +283,7 @@
         render();
     });
     weeklyQuantity.addEventListener("change", () => {
+        paymentOpen = false;
         if (weeklyCount() === 1) fewerDates = false;
         updateOptions();
         selected = selected.slice(0, count());
@@ -317,6 +326,14 @@
         if (!start) return;
         const next = selected.find(visit => visit.start !== start);
         removeVisit(start, next ? '[data-remove="' + next.start + '"]' : '[data-day="' + activeDay + '"]');
+    });
+
+    paymentNext.addEventListener("click", () => {
+        if (!paymentEnabled || sending || selected.length !== count() || !sessionsFit(selected)) return;
+        paymentOpen = true;
+        renderSelected();
+        review.scrollIntoView({ block: "nearest" });
+        contact.querySelector("input").focus({ preventScroll: true });
     });
 
     function bookableControls() {
@@ -419,7 +436,7 @@
             changeMode(next === "intro" ? "intro" : "full");
         }
         if (focus) {
-            const heading = next === "call" ? byId("booking-card-title") : next ? byId("tweed-panel-title") : byId("booking-start-title");
+            const heading = next === "call" ? byId("call-panel-title") : next ? byId("tweed-panel-title") : byId("booking-start-title");
             heading.tabIndex = -1;
             heading.focus({ preventScroll: true });
             byId("booking").scrollIntoView({ block: "start" });

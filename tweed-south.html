@@ -68,25 +68,27 @@ if (location.hash.startsWith('#weekly=')) {
 .tweed-more { margin:.65rem 0 }
 .tweed-picker { border-top:1px solid var(--line); margin-top:.85rem; padding-top:.85rem; min-width:0 }
 .tweed-calendar-heading,.tweed-date-heading { display:flex; justify-content:space-between; align-items:center; gap:.5rem }
-.tweed-calendar-heading h2 { font-size:1.32rem; margin:0 }
-#tweed-progress { color:var(--gold); font-size:.78rem; font-weight:750; white-space:nowrap }
+.tweed-calendar-heading :is(h2,h3) { font-family:Outfit,Inter,sans-serif; font-size:1.32rem; margin:0 }
+.booking-calendar-progress { color:var(--gold); font-size:.78rem; font-weight:750; white-space:nowrap }
 .tweed-date-heading { margin-top:.35rem; color:var(--muted); font-size:.79rem; font-weight:650 }
 .tweed-date-nav { display:flex; gap:.25rem }
 .tweed-date-nav .booking-date-button { min-width:44px; min-height:44px; padding:0; font-size:1.35rem; line-height:1 }
-.choice-body #tweed-dates { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); overflow:visible; margin:.4rem 0 0; padding:0; gap:.3rem }
-#tweed-dates .booking-date-button { display:grid; gap:.15rem; min-width:0; min-height:51px; padding:.4rem .15rem }
-#tweed-dates strong { font-size:.95rem }
-#tweed-dates .active:not(.has-session) { background:var(--surface); box-shadow:inset 0 0 0 1px var(--gold); border-color:var(--gold) }
-#tweed-dates .has-session { background:var(--selection); border-color:var(--gold) }
-#tweed-dates .active.has-session { background:var(--action) }
-.tweed-form .booking-slots { grid-template-columns:repeat(3,minmax(0,1fr)); padding:0 }
-.tweed-form :is(.booking-date-button,.booking-slot) { border:1px solid var(--line) }
+.choice-body .shared-booking-dates { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); overflow:visible; margin:.4rem 0 0; padding:0; gap:.3rem }
+.shared-booking-dates .booking-date-button { display:grid; gap:.15rem; min-width:0; min-height:51px; padding:.4rem .15rem }
+.shared-booking-dates strong { font-size:.95rem }
+.shared-booking-dates .active:not(.has-session) { background:var(--surface); box-shadow:inset 0 0 0 1px var(--gold); border-color:var(--gold) }
+.shared-booking-dates .has-session { background:var(--selection); border-color:var(--gold) }
+.shared-booking-dates .active.has-session { background:var(--action) }
+.inline-call .shared-booking-times { grid-template-columns:repeat(3,minmax(0,1fr)); padding:0 }
+.inline-call :is(.shared-booking-dates button,.shared-booking-times button,.tweed-date-nav button) { border:1px solid var(--line) }
 .tweed-form .booking-slot[aria-disabled="true"] { opacity:.45; cursor:default; transform:none }
-.card .tweed-form .tweed-time-heading { padding:0; margin:.65rem 0 .45rem; font-size:.79rem }
+.card .inline-call .tweed-time-heading { padding:0; margin:.65rem 0 .45rem; font-size:.79rem }
 .tweed-selected { display:flex; flex-wrap:wrap; gap:.35rem; padding:0; margin:.65rem 0 0; list-style:none }
 .tweed-selected button { min-height:44px; padding:.35rem .55rem; color:var(--text); background:var(--selection); border:1px solid var(--line); border-radius:.6rem; font:600 .76rem/1.25 Inter,system-ui,sans-serif; cursor:pointer }
 .tweed-selected button span { margin-left:.3rem; color:var(--gold) }
-#tweed-review { margin-top:.85rem }
+#tweed-review, .card #tweed-payment-next { margin-top:.85rem }
+#tweed-payment-title { font-size:1.3rem; margin-bottom:.7rem }
+.booking-call-meta { display:flex; flex-wrap:wrap; gap:.2rem .75rem; margin:.45rem 0; color:var(--muted); font-size:.78rem }
 .tweed-form :focus-visible,.tweed-footer :focus-visible { outline:2px solid var(--gold); outline-offset:2px }
 .tweed-status { font-size:.85rem }
 main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bottom,env(safe-area-inset-bottom,0px))) }
@@ -120,18 +122,19 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
 </section>
 <a class="booking-change" id="booking-change" href="#booking" hidden>Change booking type</a>
 
-<section class="card choice" id="call" aria-label="Book a call" hidden>
+<section class="card choice" id="call" aria-labelledby="call-panel-title" hidden>
+<header class="booking-panel-heading"><h2 id="call-panel-title" tabindex="-1">Book a call</h2></header>
 <div class="choice-body"><h2 id="booking-intro-title" hidden>Book a call with Shannon</h2>
 <p id="booking-intro-kicker" hidden></p><p id="booking-intro-copy" hidden></p>
 <section class="booking-card inline-call" aria-labelledby="booking-card-title">
-                <div class="booking-card-heading">
-                    <div>
-                        <p class="booking-kicker">Choose your time</p>
-                        <h2 id="booking-card-title">Find a spot that suits.</h2>
-                    </div>
-                    <span class="booking-duration" id="booking-duration">Loading</span>
+                <div class="tweed-calendar-heading">
+                    <h3 id="booking-card-title">Pick your time</h3>
+                    <output id="booking-calendar-progress" class="booking-calendar-progress" aria-live="polite">0 of 1 selected</output>
                 </div>
-                <p class="booking-timezone-note" id="booking-timezone-note">Times adjust to your local timezone.</p>
+                <div class="booking-call-meta">
+                    <span id="booking-duration"></span>
+                    <span id="booking-timezone-note">Your local time</span>
+                </div>
 
                 <div class="booking-loading" id="booking-loading" role="status">
                     <span class="booking-spinner" aria-hidden="true"></span>
@@ -146,8 +149,17 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
                 </div>
 
                 <div id="booking-flow" hidden>
-                    <div class="booking-date-list" id="booking-date-list" aria-label="Available dates"></div>
-                    <div class="booking-slots" id="booking-slots" aria-live="polite"></div>
+                    <div class="tweed-date-heading">
+                        <span id="booking-calendar-month"></span>
+                        <div class="tweed-date-nav">
+                            <button type="button" id="booking-calendar-earlier" class="booking-date-button" aria-label="Earlier dates">‹</button>
+                            <button type="button" id="booking-calendar-later" class="booking-date-button" aria-label="Later dates">›</button>
+                        </div>
+                    </div>
+                    <div class="booking-date-list shared-booking-dates" id="booking-date-list" role="group" aria-label="Available dates"></div>
+                    <p id="booking-calendar-time-label" class="tweed-time-heading">Choose a date to see available times.</p>
+                    <div class="booking-slots shared-booking-times" id="booking-slots" role="group" aria-labelledby="booking-calendar-time-label"></div>
+                    <button type="button" id="booking-calendar-more" class="tweed-text-button" aria-expanded="false" hidden>Show all times</button>
 
                     <form id="booking-form" class="booking-form" novalidate hidden>
                         <div class="booking-selected-slot" id="booking-selected-slot"></div>
@@ -246,7 +258,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
     <section id="tweed-calendar" class="tweed-picker" aria-labelledby="tweed-calendar-title" hidden>
       <div class="tweed-calendar-heading">
         <h2 id="tweed-calendar-title">Pick your times</h2>
-        <output id="tweed-progress" aria-live="polite">0 of 1 selected</output>
+        <output id="tweed-progress" class="booking-calendar-progress" aria-live="polite">0 of 1 selected</output>
       </div>
       <div class="tweed-date-heading">
         <span id="tweed-date-range"></span>
@@ -255,18 +267,20 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
           <button type="button" class="booking-date-button" id="tweed-later" aria-label="Later dates">›</button>
         </div>
       </div>
-      <div id="tweed-dates" class="booking-date-list" role="group" aria-label="Available dates"></div>
+      <div id="tweed-dates" class="booking-date-list shared-booking-dates" role="group" aria-label="Available dates"></div>
       <label id="tweed-session-type-label" hidden>Session type
         <select id="tweed-session-type"><option value="full">Coaching · 60 min + check-in</option><option value="followup">Extra PT · 45 min</option></select>
       </label>
       <p id="tweed-time-heading" class="tweed-time-heading">Select a date to see times.</p>
-      <div id="tweed-slots" class="booking-slots" role="group" aria-labelledby="tweed-time-heading"></div>
+      <div id="tweed-slots" class="booking-slots shared-booking-times" role="group" aria-labelledby="tweed-time-heading"></div>
       <button type="button" id="tweed-more-times" class="tweed-text-button" aria-expanded="false" hidden>Show all times</button>
       <ul id="tweed-selected" class="tweed-selected" aria-label="Selected sessions" hidden></ul>
+      <button type="button" id="tweed-payment-next" class="pill" aria-controls="tweed-review" hidden>Continue to payment</button>
     </section>
     <p id="tweed-error" role="alert"></p>
     <div id="tweed-review" hidden>
       <div id="tweed-contact" hidden>
+        <h2 id="tweed-payment-title">Booking details</h2>
         <label for="tweed-name">Your name</label><input id="tweed-name" name="name" maxlength="120" autocomplete="name" required>
         <label for="tweed-email">Email for your booking</label><input id="tweed-email" type="email" name="email" maxlength="320" autocomplete="email" required>
       </div>
@@ -283,4 +297,4 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
     <a id="tweed-email-alternative" class="email-alternative" href="mailto:shannon@balanceneurosciencefitness.com?subject=Tweed%20South%20PT%20enquiry">Ask about sessions</a>
   </div>
 </div></section></section>
-</main><script src="/booking.js?v=20261217-pt-calendar" defer></script><script src="/tweed-south-availability.js?v=20261217-tweed-booking-menu" defer></script></body></html>
+</main><script src="/booking.js?v=20261217-shared-calendar" defer></script><script src="/tweed-south-availability.js?v=20261217-shared-calendar-payment" defer></script></body></html>

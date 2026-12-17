@@ -17,6 +17,20 @@
     const flow = byId('booking-flow');
     const dateList = byId('booking-date-list');
     const slots = byId('booking-slots');
+    const calendarMonth = byId('booking-calendar-month');
+    const calendarEarlier = byId('booking-calendar-earlier');
+    const calendarLater = byId('booking-calendar-later');
+    const calendarProgress = byId('booking-calendar-progress');
+    const calendarTimeLabel = byId('booking-calendar-time-label');
+    const calendarMore = byId('booking-calendar-more');
+    const datesPerPage = 5;
+    const previewTimes = 9;
+    const weekdayFormat = new Intl.DateTimeFormat('en-AU', { weekday: 'short' });
+    const dayFormat = new Intl.DateTimeFormat('en-AU', { day: 'numeric' });
+    const monthFormat = new Intl.DateTimeFormat('en-AU', { month: 'long', year: 'numeric' });
+    let calendarPage = 0;
+    let showAllTimes = false;
+    if (calendarMonth) state.selectedDateIndex = -1;
     const form = byId('booking-form');
     const outsideForm = byId('booking-outside-form');
     const selectedSlot = byId('booking-selected-slot');
@@ -291,29 +305,59 @@
         const label = byId('booking-timezone-label');
         const note = byId('booking-timezone-note');
         if (label) label.textContent = `Your time: ${display}`;
-        if (note) note.textContent = `Times are shown in your timezone: ${display}`;
+        if (note) note.textContent = calendarMonth ? display : `Times are shown in your timezone: ${display}`;
     }
 
     function renderDates() {
         if (!dateList) return;
-        dateList.innerHTML = state.dates.map((date, index) => `
-            <button class="booking-date-button ${index === state.selectedDateIndex ? 'active' : ''}" type="button" data-date-index="${index}">${escapeHtml(date.label)}</button>
-        `).join('');
+        const pageStart = calendarMonth ? calendarPage * datesPerPage : 0;
+        const visible = calendarMonth ? state.dates.slice(pageStart, pageStart + datesPerPage) : state.dates;
+        if (calendarMonth) {
+            const first = visible[0]?.slots[0]?.start;
+            const last = visible.at(-1)?.slots[0]?.start;
+            const from = first ? monthFormat.format(new Date(first)) : '';
+            const to = last ? monthFormat.format(new Date(last)) : '';
+            calendarMonth.textContent = from === to ? from : from + ' – ' + to;
+            calendarEarlier.disabled = calendarPage === 0;
+            calendarLater.disabled = pageStart + datesPerPage >= state.dates.length;
+        }
+        dateList.innerHTML = visible.map((date, index) => {
+            const dateIndex = pageStart + index;
+            const active = dateIndex === state.selectedDateIndex;
+            const timePicked = active && Boolean(state.selectedSlot);
+            const localStart = new Date(date.slots[0].start);
+            const label = calendarMonth
+                ? escapeHtml(weekdayFormat.format(localStart)) + '<strong>' + escapeHtml(dayFormat.format(localStart)) + '</strong>'
+                : escapeHtml(date.label);
+            return `<button class="booking-date-button${active ? ' active' : ''}${timePicked ? ' has-session' : ''}" type="button" data-date-index="${dateIndex}" aria-pressed="${active}" aria-label="${escapeHtml(date.label)}${timePicked ? ', time selected' : ''}">${label}</button>`;
+        }).join('');
     }
 
-    function renderSlots() {
+    function renderSlots(reset = true) {
         const date = selectedDate();
-        state.selectedSlot = null;
-        show(form, false);
-        clearError();
+        if (reset) {
+            state.selectedSlot = null;
+            showAllTimes = false;
+            show(form, false);
+            clearError();
+        }
         if (!slots) return;
+        if (calendarTimeLabel) {
+            calendarTimeLabel.textContent = date ? date.label : 'Choose a date to see available times.';
+            calendarProgress.textContent = state.selectedSlot ? '1 of 1 selected' : '0 of 1 selected';
+            calendarMore.hidden = !date || date.slots.length <= previewTimes;
+            calendarMore.textContent = showAllTimes ? 'Show fewer times' : 'Show all times';
+            calendarMore.setAttribute('aria-expanded', String(showAllTimes));
+        }
         if (!date) {
             slots.innerHTML = '';
             return;
         }
-        slots.innerHTML = date.slots.map((slot, index) => `
-            <button class="booking-slot" type="button" data-slot-index="${index}">${escapeHtml(slot.label)}</button>
-        `).join('');
+        slots.innerHTML = date.slots.map((slot, index) => {
+            const active = state.selectedSlot === slot;
+            if (calendarMore && !showAllTimes && index >= previewTimes && !active) return '';
+            return `<button class="booking-slot${active ? ' active' : ''}" type="button" data-slot-index="${index}" aria-pressed="${active}">${escapeHtml(slot.label)}</button>`;
+        }).join('');
     }
 
     function selectSlot(index) {
@@ -322,7 +366,15 @@
         if (!slot) return;
         state.selectedSlot = slot;
         trackChallengeBooking('booking_slot_selected');
-        slots.querySelectorAll('.booking-slot').forEach((button, buttonIndex) => button.classList.toggle('active', buttonIndex === index));
+        slots.querySelectorAll('.booking-slot').forEach(button => {
+            const active = Number(button.dataset.slotIndex) === index;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+        if (calendarMonth) {
+            calendarProgress.textContent = '1 of 1 selected';
+            renderDates();
+        }
         selectedSlot.textContent = `${dateTimeLabel(slot.start)} (${friendlyTimeZone()})`;
         show(form, true);
         clearError();
@@ -508,8 +560,23 @@
         const button = event.target.closest('[data-date-index]');
         if (!button) return;
         state.selectedDateIndex = Number(button.dataset.dateIndex || 0);
-        renderDates();
         renderSlots();
+        renderDates();
+        if (calendarMonth) dateList.querySelector('[data-date-index="' + state.selectedDateIndex + '"]')?.focus({ preventScroll: true });
+    });
+
+    for (const [button, offset] of [[calendarEarlier, -1], [calendarLater, 1]]) {
+        button?.addEventListener('click', () => {
+            calendarPage += offset;
+            state.selectedDateIndex = -1;
+            renderSlots();
+            renderDates();
+            if (button.disabled) dateList.querySelector('button')?.focus({ preventScroll: true });
+        });
+    }
+    calendarMore?.addEventListener('click', () => {
+        showAllTimes = !showAllTimes;
+        renderSlots(false);
     });
 
     slots?.addEventListener('click', (event) => {

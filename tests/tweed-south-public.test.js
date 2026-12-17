@@ -7,7 +7,7 @@ test('one page offers the existing call flow and the in-person PT calendar',()=>
  assert.match(h,/snap-fitness-logo\.svg/); assert.match(h,/A\$125/); assert.match(h,/A\$90/); assert.match(h,/A\$75/);
  assert.match(h,/<section[^>]+id="call"[\s\S]+?id="booking-form"/);
  assert.match(h,/<section[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
- assert.match(h,/id="tweed-dates" class="booking-date-list"/); assert.match(h,/id="tweed-slots" class="booking-slots"/);
+ assert.match(h,/id="tweed-dates" class="booking-date-list shared-booking-dates"/); assert.match(h,/id="tweed-slots" class="booking-slots shared-booking-times"/);
  assert.match(h,/href="mailto:shannon@balanceneurosciencefitness\.com/);
  assert.doesNotMatch(h,/choose an example|preview.js|#123e31/i);
  assert.match(js,/\/api\/booking\?source=tweed_south_pt&offer=/); assert.match(js,/checkoutEnabled/); assert.match(js,/Australia\/Sydney/);
@@ -51,6 +51,9 @@ test('one calendar supports up to five visits and separate weekly and booking qu
  assert.match(h,/id="tweed-weekly-quantity"/);
  assert.match(h,/id="tweed-quantity"/);
  assert.match(h,/id="tweed-progress"/);
+ assert.match(h,/class="booking-date-list shared-booking-dates" id="booking-date-list"/);
+ assert.match(h,/class="booking-slots shared-booking-times" id="booking-slots"/);
+ assert.match(h,/id="tweed-payment-next"[^>]*aria-controls="tweed-review"[^>]*>Continue to payment/);
  assert.match(h,/id="tweed-weekly-policy"[\s\S]+?carry unused paid sessions forward[\s\S]+?one month’s notice to cancel/);
  assert.match(js,/Request weekly coaching by email/);
  assert.match(js,/aria-pressed/);
