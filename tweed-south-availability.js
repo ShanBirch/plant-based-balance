@@ -77,7 +77,7 @@
 
     function updateTimePicks() {
         const fill = (day, time, choices) => {
-            setOptions(time, "Choose a time (NSW)", (choices.get(day.value) || []).map(s => new Option(timeFormat.format(new Date(s)), s)));
+            setOptions(time, "Choose a time", (choices.get(day.value) || []).map(s => new Option(timeFormat.format(new Date(s)), s)));
             time.disabled = !day.value;
         };
         fill(firstDay, first, days);
@@ -157,9 +157,7 @@
             updateTimePicks();
             form.hidden = false;
             alternative.className = "email-alternative";
-            status.textContent = weekly()
-                ? "Pick the day and time you’d like to repeat each week. Times are NSW local."
-                : "Choose " + (isPair() ? "two dates and times" : "a date and time") + ". Times are shown in NSW local time.";
+            status.textContent = "";
         } catch {
             if (requestNumber === fetchNumber) status.textContent = "Live times are unavailable right now. Email Shannon to ask about sessions.";
         }

@@ -3,7 +3,7 @@ const read=f=>fs.readFileSync(f,'utf8');
 
 test('one page offers the existing call flow and two separate PT selections',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/A\$75 total/); assert.match(h,/Two 45-minute/); assert.match(h,/60 minutes · A\$125/); assert.match(h,/45 minutes · A\$90 per session/); assert.match(h,/4 January 2027/);
+ assert.match(h,/A\$75 total/); assert.match(h,/Two 45-minute/); assert.match(h,/60 minutes · A\$125/); assert.match(h,/45 minutes · A\$90 per session/); assert.doesNotMatch(h,/Weekdays from 4 January 2027/);
  assert.match(h,/<details[^>]+id="call"[\s\S]+?id="booking-form"/);
  assert.match(h,/<details[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
  assert.match(h,/<select id="tweed-first"/); assert.match(h,/<select id="tweed-second"/);
@@ -55,4 +55,12 @@ test('clients can select one or two visits, tap date buttons and clearly request
  assert.match(h,/id="tweed-weekly-policy"[\s\S]+?one month’s notice to cancel/);
  assert.match(js,/tweed-weekly-policy"\)\.hidden = !weekly\(\)/);
  assert.match(js,/checkoutEnabled === true && !weekly\(\)/);
+});
+
+test('booking track shrinks below its dates and the redundant PT copy is removed',()=>{
+ const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
+ assert.match(h,/\.cards\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(h,/\.inline-call \.booking-date-list\{display:grid;grid-template-columns:repeat\(auto-fit/);
+ assert.doesNotMatch(h,/Weekdays from 4 January 2027|Times are shown in NSW local time/);
+ assert.doesNotMatch(js,/Times are shown in NSW local time/);
 });
