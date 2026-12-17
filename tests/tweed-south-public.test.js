@@ -35,3 +35,10 @@ test('face-to-face links to the session choice, leaving online prices and call l
  assert.match(panel,/href="\/book-now#sessions"/); assert.match(panel,/\$75/); assert.doesNotMatch(panel,/\$125|\$90/);
  assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?offer=zoom"/);
 });
+
+test('expanded booking cards keep all content inside the same padded panel',()=>{
+ const h=read('tweed-south.html');
+ assert.equal((h.match(/class="choice-body"/g)||[]).length,2);
+ assert.match(h,/\.choice-body\{padding:1\.1rem var\(--choice-padding\) var\(--choice-padding\)/);
+ assert.match(h,/<div class="choice-body"><p>One payment[\s\S]+?id="tweed-booking"[\s\S]+?<\/form>[\s\S]+?Ask about sessions<\/a><\/div><\/details>/);
+});
