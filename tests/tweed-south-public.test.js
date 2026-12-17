@@ -12,3 +12,22 @@ test('loads read-only availability and renders times in Tweed local time',()=>{
  assert.match(js,/Live times are unavailable right now/);
  assert.doesNotMatch(js,/innerHTML|POST|stripe/i);
 });
+
+test('marketing menu keeps both choices on bio, call and session routes', () => {
+    for (const file of ['balance.html','bio.html','book.html','coaching.html','tweed-south.html']) {
+        const menu=read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/);
+        assert.ok(menu, file);
+        assert.match(menu[1], /href="\/book"[^>]*>Book a call/i);
+        assert.match(menu[1], /href="\/tweed-south"[^>]*>Book a session/);
+        assert.match(read(file), /site-navigation\.js\?v=20261217-tweed/);
+    }
+});
+test('face-to-face offer routes to Tweed South without changing Zoom or online prices', () => {
+    const h=read('coaching.html');
+    const panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
+    assert.match(panel,/Snap Fitness Tweed South/);
+    assert.match(panel,/href="\/tweed-south"/);
+    assert.doesNotMatch(panel,/\$125|\$90|offer=face-to-face/);
+    assert.match(h,/Zoom coaching[\s\S]*?\$125/);
+    assert.match(h,/Online coaching[\s\S]*?\$75/);
+});

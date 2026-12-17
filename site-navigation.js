@@ -17,6 +17,14 @@
             const url = new URL(book.href, location.origin);
             if (url.searchParams.get('source') === 'plant_based_challenge') url.searchParams.delete('source');
             book.href = url.pathname + url.search;
+            book.textContent = 'Book a call';
+        }
+        if (!findDestination('/tweed-south')) {
+            const session = document.createElement('a');
+            session.href = '/tweed-south';
+            session.textContent = 'Book a session';
+            if (book) book.after(session);
+            else nav.append(session);
         }
         const current = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
         const destination = current === '/plant-based-fitness' ? '/founders'
