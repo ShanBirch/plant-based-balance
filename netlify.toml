@@ -2014,6 +2014,11 @@
   force = true
 
 [[redirects]]
+  from = "/tweed-south"
+  to = "/tweed-south.html"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/login.html"
   status = 200
