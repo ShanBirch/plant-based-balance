@@ -1227,13 +1227,18 @@ export default async (request, context) => {
         return new Response(`Webhook Error: ${err.message}`, { status: 400 });
     }
 
-    // The Tweed handler re-verifies the original signature, and owns fulfilment of this SKU only.
-    if (stripeEvent.type.startsWith("checkout.session.") && stripeEvent.data.object?.metadata?.purpose === "balance_tweed_intro_v1") {
+    // Tweed training uses its own billing and calendar records.
+    const tweedData = stripeEvent.data.object;
+    const tweedCheckoutEvent = stripeEvent.type.startsWith("checkout.session.") && tweedData?.metadata?.purpose === "balance_tweed_intro_v1";
+    const tweedSubscriptionEvent = stripeEvent.type.startsWith("customer.subscription.") && tweedData?.metadata?.purpose === "balance_tweed_weekly_v1";
+    const tweedInvoiceEvent = stripeEvent.type.startsWith("invoice.") && tweedData?.parent?.subscription_details?.metadata?.purpose === "balance_tweed_weekly_v1";
+    const riskEvent = ["charge.refunded","charge.dispute.created","radar.early_fraud_warning.created"].includes(stripeEvent.type);
+    if (tweedCheckoutEvent || tweedSubscriptionEvent || tweedInvoiceEvent || (riskEvent && Deno.env.get("TWEED_PT_WEEKLY_ENABLED") === "true")) {
         try {
             const result = await fetch("https://balanceneurosciencefitness.com/api/booking/tweed-webhook", {
                 method: "POST", headers: { "stripe-signature": signature, "content-type": "application/json" }, body: bodyText,
             });
-            return new Response(result.ok ? "OK" : "Tweed reconciliation pending", { status: result.ok ? 200 : 500 });
+            if (!riskEvent || !result.ok) return new Response(result.ok ? "OK" : "Tweed reconciliation pending", { status: result.ok ? 200 : 500 });
         } catch {
             return new Response("Tweed reconciliation pending", { status: 500 });
         }

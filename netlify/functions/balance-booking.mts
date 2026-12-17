@@ -613,7 +613,7 @@ export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now
     return slots;
 }
 
-const tweedOffer = (value: string | null) => value === "full" || value === "followup" ? value : "intro";
+const tweedOffer = (value: string | null) => value === "weekly" ? "full" : value === "full" || value === "followup" ? value : "intro";
 
 async function readTweedSouthAvailability(settings: BookingSettings, offer = "intro") {
     if (!settings.booking_enabled) return { calendarConnected: false, slots: [] };
@@ -639,6 +639,7 @@ const tweedCheckout = createTweedCheckout({
 export const reconcileTweedCheckouts = tweedCheckout.recover;
 export async function handleTweedCheckout(req: Request) {
     try {
+        if (new URL(req.url).searchParams.get("action") === "weekly") return await tweedCheckout.memberBooking(req);
         if (req.method === "POST") return await tweedCheckout.start(req);
         if (req.method === "GET") return await tweedCheckout.status(new URL(req.url).searchParams.get("receipt") || "");
         return json(405, { ok: false, error: "method_not_allowed" });
@@ -1205,7 +1206,7 @@ export default async function handler(req: Request): Promise<Response> {
         }
         if (req.method === "GET") {
             if (url.searchParams.get("source") === TWEED_SOUTH_AVAILABILITY_SOURCE) {
-                return json(200, { ok: true, checkoutEnabled: await tweedCheckout.enabled(tweedOffer(url.searchParams.get("offer"))), ...(await readTweedSouthAvailability(await getSettings(), tweedOffer(url.searchParams.get("offer")))) });
+                return json(200, { ok: true, checkoutEnabled: url.searchParams.get("offer") === "weekly" ? await tweedCheckout.weeklyEnabled() : await tweedCheckout.enabled(tweedOffer(url.searchParams.get("offer"))), ...(await readTweedSouthAvailability(await getSettings(), tweedOffer(url.searchParams.get("offer")))) });
             }
             const settings = prospectBookingSettings(await getSettings(), url.searchParams.get("source"));
             if (["weekly_checkin_pt", "first_pt_session"].includes(url.searchParams.get("source") || "")) settings.duration_minutes = 30;

@@ -23,7 +23,10 @@ class StripeCheckoutClient {
   this.prices={retrieve:id=>request('prices/'+encodeURIComponent(id))};
   this.checkout={sessions:{create:(params,options)=>request('checkout/sessions','POST',params,options),retrieve:id=>request('checkout/sessions/'+encodeURIComponent(id)),expire:id=>request('checkout/sessions/'+encodeURIComponent(id)+'/expire','POST',{})}};
   this.subscriptionSchedules={retrieve:id=>request('subscription_schedules/'+encodeURIComponent(id))};
-  this.subscriptions={list:customer=>request('subscriptions?customer='+encodeURIComponent(customer)+'&status=all&limit=100')};
+  this.charges={retrieve:id=>request('charges/'+encodeURIComponent(id))};
+  this.invoicePayments={list:intent=>request('invoice_payments?limit=20&payment%5Btype%5D=payment_intent&payment%5Bpayment_intent%5D='+encodeURIComponent(intent))};
+  this.invoices={retrieve:id=>request('invoices/'+encodeURIComponent(id)+'?expand%5B%5D=payments')};
+  this.subscriptions={retrieve:id=>request('subscriptions/'+encodeURIComponent(id)),list:customer=>request('subscriptions?customer='+encodeURIComponent(customer)+'&status=all&limit=100')};
  }
 }
 module.exports=StripeCheckoutClient;
