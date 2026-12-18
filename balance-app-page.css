@@ -68,8 +68,8 @@ html[data-bio-theme] body.balance-app-page .section-kicker, html[data-bio-theme]
 .meal-camera-reticle i:nth-child(3) { bottom:0; right:0; border-width:0 2px 2px 0; border-bottom-right-radius:7px; }
 .meal-camera-reticle i:nth-child(4) { bottom:0; left:0; border-width:0 0 2px 2px; border-bottom-left-radius:7px; }
 .meal-camera-flash { position:absolute; inset:0; opacity:0; background:#fffae7; pointer-events:none; }
-.meal-camera-photo-pill { position:absolute; inset:auto auto 28px 50%; transform:translateX(-50%); border-radius:99px; padding:8px 16px; white-space:nowrap; background:#fffdf8; color:#253124; -webkit-text-fill-color:#253124; box-shadow:0 5px 18px #1d241b33; font-weight:800; font-size:.83rem; }
-.meal-camera-estimate { position:relative; z-index:2; margin:-18px 10px 0; padding:16px 16px 14px; border:1px solid #ddd2b6; border-radius:18px; background:#fffdf8; box-shadow:0 10px 25px #24312414; text-align:left; }
+.meal-camera-photo-caption { margin:8px 0; padding:2px 4px; color:#253124; -webkit-text-fill-color:#253124; font-weight:800; font-size:.83rem; line-height:1.4; text-align:center; }
+.meal-camera-estimate { position:relative; z-index:2; margin:0; padding:16px 16px 14px; border:1px solid #ddd2b6; border-radius:18px; background:#fffdf8; box-shadow:0 10px 25px #24312414; text-align:left; }
 .meal-camera-estimate-top { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; align-items:center; }
 .meal-camera-estimate-top div>span { display:block; font-size:.72rem; color:#615b50; -webkit-text-fill-color:#615b50; }
 .meal-camera-estimate-top strong { display:block; margin-top:2px; font-size:clamp(1.65rem,3vw,2rem); line-height:1.1; }
@@ -87,6 +87,9 @@ html[data-bio-theme] body.balance-app-page .section-kicker, html[data-bio-theme]
 @keyframes mealCameraShutter { 0%,100% { opacity:0; } 18% { opacity:.88; } }
 @keyframes mealCameraResult { 0%,48% { opacity:0; transform:translateY(15px); } 78%,100% { opacity:1; transform:translateY(0); } }
 @media(max-width:720px) {
+ .balance-app-page .meal-camera-panel { gap:20px; }
+}
+@media(max-width:560px) {
  .balance-app-page .meal-camera-panel { grid-template-columns:1fr; gap:22px; }
  .meal-camera-demo { width:min(100%,310px); }
 }
