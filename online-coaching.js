@@ -5,6 +5,7 @@
     const status = document.getElementById('coaching-status');
     const account = document.getElementById('coaching-account');
     const manage = document.getElementById('coaching-manage');
+    const switchAccount = document.getElementById('coaching-switch');
     const form = document.getElementById('coaching-agreement');
     const button = form.querySelector('button');
     const agreement = form.querySelector('input');
@@ -48,11 +49,22 @@
             const plan = membership.catalog.find(item => item.key === 'voice');
             if (membership.hasBilling) {
                 manage.hidden = false;
+                switchAccount.hidden = false;
                 status.textContent = 'You already have a membership. Open it to review your coaching options.';
                 return;
             }
-            if (!membership.canBuy || !plan?.ready || plan.termsVersion !== termsVersion) {
-                status.textContent = 'Checkout is unavailable for this account. Contact Shannon at shannon@balanceneurosciencefitness.com for help.';
+            if (membership.isTest) {
+                switchAccount.hidden = false;
+                status.textContent = 'You are signed in with a test account. You can review the offer here. Use a regular Balance account to complete a purchase.';
+                return;
+            }
+            if (!plan?.ready || plan.termsVersion !== termsVersion) {
+                status.textContent = 'Checkout is temporarily unavailable. Contact Shannon at shannon@balanceneurosciencefitness.com for help.';
+                return;
+            }
+            if (!membership.canBuy) {
+                switchAccount.hidden = false;
+                status.textContent = 'You already have coaching arranged with Shannon. Contact Shannon to review your coaching or use a different account.';
                 return;
             }
             form.hidden = false;
@@ -95,6 +107,7 @@
         form.hidden = true;
         account.hidden = true;
         manage.hidden = true;
+        switchAccount.hidden = true;
         load();
     });
 

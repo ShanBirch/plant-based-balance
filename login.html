@@ -634,8 +634,10 @@
         }
 
         function authReturnUrl(newSignup = false) {
-            const search = newSignup ? '?' + signupEntryParams().toString() : window.location.search;
-            return window.location.origin + window.location.pathname + search;
+            const params = newSignup ? signupEntryParams() : new URLSearchParams(window.location.search);
+            if (membershipSignupPaths.includes(params.get('redirect'))) params.delete('switch_account');
+            const search = params.toString();
+            return window.location.origin + window.location.pathname + (search ? '?' + search : '');
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -832,7 +834,10 @@
                     const { data, error } = await supabase.auth.signInWithOAuth({
                         provider: 'google',
                         options: {
-                            redirectTo: authReturnUrl()
+                            redirectTo: authReturnUrl(),
+                            ...(new URLSearchParams(location.search).get('switch_account') === '1'
+                                ? { queryParams: { prompt: 'select_account' } }
+                                : {})
                         }
                     });
                     if (error) throw error;

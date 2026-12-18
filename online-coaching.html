@@ -13,7 +13,7 @@
     <script src="/analytics.js?v=public-funnel-20260922" data-first-party-only="true" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="/lib/supabase.js?v=3" defer></script>
-    <script src="/online-coaching.js?v=20261217" defer></script>
+    <script src="/online-coaching.js?v=20261218-account-status" defer></script>
 </head>
 <body class="public-coaching" data-landing-page="online_coaching">
     <main class="public-shell coaching-signup">
@@ -34,6 +34,9 @@
                 <a class="public-cta-secondary" href="/login.html?redirect=%2Fonline-coaching.html">Sign in</a>
             </div>
             <a id="coaching-manage" class="public-cta" href="/dashboard.html?membership=manage" hidden>Manage membership</a>
+            <div id="coaching-switch" hidden>
+                <a class="public-cta-secondary" href="/login.html?switch_account=1&amp;redirect=%2Fonline-coaching.html">Use a different account</a>
+            </div>
             <form id="coaching-agreement" hidden>
                 <label class="coaching-agreement">
                     <input type="checkbox" required>
