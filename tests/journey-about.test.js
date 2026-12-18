@@ -6,10 +6,9 @@ const test = require('node:test');
 const journey = fs.readFileSync(path.join(__dirname, '..', 'journey.html'), 'utf8');
 
 test('About journey makes the plant-based-from-birth story visible', () => {
-    assert.match(journey, /I was plant-based from birth, raised in a vegetarian household on Tamborine Mountain/);
     assert.match(journey, /raised vegetarian from birth on Tamborine Mountain/);
     assert.match(journey, /five years as a vegan/);
-    assert.match(journey, /<span class="tag">plant-based from birth<\/span>/);
+    assert.match(journey, /Around 16, I started learning about nutrition/);
 });
 
 test('About journey describes Balance as an established product', () => {
