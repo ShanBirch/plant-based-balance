@@ -2987,14 +2987,10 @@ function renderWeeklyCalendar() {
                 .catch(e => console.warn('Completion-gated history preload failed:', e));
         }
 
-        // Check if program is still within its duration. Completion-gated
-        // programs stay active until their scheduled sessions are actually done.
-        const startDate = new Date(activeCustomProgram.start_date);
-        const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-        const weeksElapsed = Math.floor((today - startDate) / msPerWeek);
-        const currentWeek = Math.max(1, weeksElapsed + 1);
+        // Keep the assigned schedule available until the coach replaces or deactivates it.
+        const currentWeek = getDateBasedCustomProgramWeekNumber(activeCustomProgram, today);
 
-        if (customProgramUsesCompletionGating(activeCustomProgram) || currentWeek <= activeCustomProgram.duration_weeks) {
+        if (currentWeek !== null) {
             // Use custom program schedule
             const schedule = activeCustomProgram.weekly_schedule || [];
             WEEKLY_SCHEDULE = schedule.map((item, idx) => {
@@ -3587,11 +3583,9 @@ function getMonthlyCustomProgramContext(dayIndex, date = new Date()) {
     const startKey = String(program.start_date).slice(0, 10);
     if (!startKey || targetKey < startKey) return null;
 
-    const startDate = new Date(`${startKey}T12:00:00`);
     const targetDay = new Date(`${targetKey}T12:00:00`);
-    const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-    const currentWeek = Math.max(1, Math.floor((targetDay - startDate) / msPerWeek) + 1);
-    if (!customProgramUsesCompletionGating(program) && currentWeek > Number(program.duration_weeks || 0)) return null;
+    const currentWeek = getDateBasedCustomProgramWeekNumber(program, targetDay);
+    if (currentWeek === null) return null;
 
     const sourceDayIndex = getWorkoutSourceDayIndex(dayIndex, date);
     const scheduleEntry = (program.weekly_schedule || [])[sourceDayIndex];
@@ -3844,15 +3838,12 @@ window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate)
     // the Cycle calendar.
     const activeCustomProgram = window.activeCustomProgramCache;
     if (activeCustomProgram && activeCustomProgram.is_active && activeCustomProgram.start_date) {
-        const startDate = new Date(activeCustomProgram.start_date);
         const previewDate = window.isAdminViewing && replacementDate
             ? new Date(`${replacementDate}T12:00:00`)
             : new Date();
-        const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-        const weeksElapsed = Math.floor((previewDate - startDate) / msPerWeek);
-        const currentWeek = Math.max(1, weeksElapsed + 1);
+        const currentWeek = getDateBasedCustomProgramWeekNumber(activeCustomProgram, previewDate);
 
-        if (customProgramUsesCompletionGating(activeCustomProgram) || currentWeek <= activeCustomProgram.duration_weeks) {
+        if (currentWeek !== null) {
             const scheduleEntry = (activeCustomProgram.weekly_schedule || [])[sourceDayIndexFromMonday];
             const dayWorkout = scheduleEntry?.workout;
             if (dayWorkout) {
@@ -16218,15 +16209,10 @@ async function renderMovementView() {
     // Check for active custom program first
     const activeCustomProgram = window.activeCustomProgramCache;
     if (activeCustomProgram && activeCustomProgram.is_active && activeCustomProgram.start_date) {
-        // Check if program is still within its duration. Completion-gated
-        // programs stay active until their scheduled sessions are actually done.
-        const today = new Date();
-        const startDate = new Date(activeCustomProgram.start_date);
-        const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-        const weeksElapsed = Math.floor((today - startDate) / msPerWeek);
-        const currentWeek = Math.max(1, weeksElapsed + 1);
+        // Keep the final programmed week available when the block has elapsed.
+        const currentWeek = getDateBasedCustomProgramWeekNumber(activeCustomProgram);
 
-        if (customProgramUsesCompletionGating(activeCustomProgram) || currentWeek <= activeCustomProgram.duration_weeks) {
+        if (currentWeek !== null) {
             // Use custom program schedule
             const schedule = activeCustomProgram.weekly_schedule || [];
             WEEKLY_SCHEDULE = schedule.map((item, idx) => {
@@ -21784,15 +21770,22 @@ function mergeSetPrefill(previousSet, prescribedSet) {
     };
 }
 
-function getDateBasedCustomProgramWeekNumber(program = window.activeCustomProgramCache) {
+function getDateBasedCustomProgramWeekNumber(program = window.activeCustomProgramCache, date = new Date()) {
     if (!program || !program.start_date) return null;
 
     const startDate = new Date(program.start_date);
-    if (Number.isNaN(startDate.getTime())) return null;
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(date.getTime())) return null;
 
     const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-    const weeksElapsed = Math.floor((new Date() - startDate) / msPerWeek);
-    return Math.max(1, weeksElapsed + 1);
+    const weeksElapsed = Math.floor((date - startDate) / msPerWeek);
+    const currentWeek = Math.max(1, weeksElapsed + 1);
+    const totalWeeks = Number(program.duration_weeks);
+
+    // An active program can outlive its coaching block. Repeat its final
+    // prescription rather than falling back to a generic workout or base targets.
+    return Number.isFinite(totalWeeks) && totalWeeks > 0
+        ? Math.min(currentWeek, totalWeeks)
+        : currentWeek;
 }
 
 function workoutUsesCompletionGating(workout, program = window.activeCustomProgramCache) {
