@@ -7,7 +7,8 @@ test('bio puts the three coaching formats before Learn and keeps the public link
  for(const href of ['/founders','/','/journey','/clients','/book-now'])assert.ok(html.includes('href="'+href+'"'));
  assert.match(html,/<dialog id="balance-menu"/);
  assert.match(html,/viewport-fit=cover/);
- assert.doesNotMatch(html,/free challenge|four-week|ten-week/i);
+ assert.match(html,/A ten-week course on habit and lifestyle change, focusing on neuroscience\./);
+ assert.doesNotMatch(html,/free challenge|four-week|six-week lifestyle course/i);
 });
 test('first-touch attribution and measured link navigation work without intercepting links',()=>{
  const store=new Map([['balance_first_touch','{"utm_source":"original"}']]);let clicked;const events=[];
