@@ -122,9 +122,9 @@ test('dashboard private chooser, auth upload and download work with mocked brows
     const r = rig();
     const button = { disabled: false, dataset: { dmPdfId: key } };
     const notices = [], clicked = [];
-    let allowing = false, current = owner, photo = 0, refreshed = 0;
+    let current = owner, photo = 0, refreshed = 0;
     const sandbox = {
-        window: { currentUser: { id: owner }, supabaseClient: { auth: { getSession: async () => ({ data: { session: { access_token: current } } }) } }, confirm: () => allowing },
+        window: { currentUser: { id: owner }, supabaseClient: { auth: { getSession: async () => ({ data: { session: { access_token: current, user: { id: current } } } }) } } },
         currentDMRecipient: { id: recipient, name: 'Fixture client' },
         document: {
             getElementById: () => button, body: { appendChild() {} },
@@ -144,8 +144,11 @@ test('dashboard private chooser, auth upload and download work with mocked brows
     const file = new File([pdf], 'Certificate.pdf', { type: 'application/pdf' });
     await sandbox.window.handleDmAttachment({ files: [file], value: 'selected' });
     assert.equal(r.rows.length, 0);
-    allowing = true;
+    sandbox.window.clearPendingDmPdf();
+    await sandbox.window.sendPendingDmPdf();
+    assert.equal(r.rows.length, 0);
     await sandbox.window.handleDmAttachment({ files: [file], value: 'selected' });
+    await sandbox.window.sendPendingDmPdf();
     assert.equal(r.rows.length, 1);
     assert.equal(refreshed, 1);
     await sandbox.window.handleDmAttachment({ files: [new File(['photo'], 'photo.jpg', { type: 'image/jpeg' })] });

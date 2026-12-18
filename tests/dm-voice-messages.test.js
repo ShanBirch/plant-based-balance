@@ -26,7 +26,7 @@ assert.match(messaging, /`🎤 Voice message \(\$\{formatDmVoiceDuration\(pendin
 assert.match(messaging, /audioMatch[\s\S]*<audio\b[^>]*\bcontrols\s+preload="metadata"/);
 assert.match(messaging, /function getDmAudioPlaybackUrl[\s\S]*\/api\/chat-audio\?url=/);
 assert.match(messaging, /const playbackUrl = getDmAudioPlaybackUrl\(audioUrl\)/);
-assert.match(messaging, /function closeDirectMessageModal\(\) \{\s*cancelDmVoiceRecording\(\)/);
+assert.match(messaging, /function closeDirectMessageModal\(\) \{\s*(?:clearPendingDmPdf\(\);\s*)?cancelDmVoiceRecording\(\)/);
 assert.match(messaging, /Couldn’t send\. Tap send to retry\./);
 assert.match(messaging, /navigator\.wakeLock\.request\('screen'\)/);
 assert.match(messaging, /startsWith\('audio\/mp4'\)\) dmVoiceRecorder\.start\(\)/);

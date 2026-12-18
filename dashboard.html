@@ -10572,6 +10572,13 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 <!-- Messages will be loaded here -->
             </div>
             <!-- Input -->
+                <div id="dm-pdf-review" hidden style="padding:8px 12px;background:#fff8e7;color:#30250f;-webkit-text-fill-color:#30250f;border-top:1px solid #b78a2e;">
+                    <div id="dm-pdf-review-label" aria-live="polite" style="overflow-wrap:anywhere;font-size:.83rem;"></div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px;">
+                        <button id="dm-pdf-cancel" type="button" onclick="window.clearPendingDmPdf()" style="min-height:44px;border:1px solid #a78546;background:white;color:#30250f;border-radius:10px;padding:0 12px;">Cancel</button>
+                        <button id="dm-pdf-send" type="button" onclick="window.sendPendingDmPdf()" style="min-height:44px;border:1px solid #8e6822;background:#f2d791;color:#30250f;border-radius:10px;padding:0 12px;font-weight:700;">Send PDF</button>
+                    </div>
+                </div>
             <div id="dm-composer" style="padding: 15px; border-top: 1px solid #f1f5f9; display: flex; gap: 10px; align-items: center;">
                 <input type="file" id="dm-photo-input" accept="image/*,application/pdf,.pdf" style="display: none;" onchange="handleDmAttachment(this)">
                 <button id="dm-photo-btn" type="button" onclick="document.getElementById('dm-photo-input').click()" style="width: 44px; height: 44px; background: #f1f5f9; border: none; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Attach photo or PDF" aria-label="Attach photo or PDF">
@@ -19279,13 +19286,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v1';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v2';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v1"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v2"><\/script>');
 }
 </script>
 

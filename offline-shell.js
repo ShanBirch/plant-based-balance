@@ -73,7 +73,7 @@ self.PBB_OFFLINE_ASSETS = [
   "./js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261216-repeat-workout-sets&cohort_diets=1&video_health=2",
   "./js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261216-repeat-workout-sets&cohort_diets=1&video_health=2&meta_retry=",
   "./js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js",
-  "./js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v1",
+  "./js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v2",
   "./js/dashboard/dashboard-script-7-video_logic.js",
   "./js/dashboard/dashboard-script-7-video_logic.js?v=20261204-catalog-guard",
   "./js/dashboard/dashboard-script-8-progress_analytics_view.js",

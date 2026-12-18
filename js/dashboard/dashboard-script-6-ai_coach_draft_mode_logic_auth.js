@@ -8106,6 +8106,7 @@ async function sendCheers(userId, activityType) {
 
 // Open direct message modal
 function openDirectMessage(userId, userName, userPhoto) {
+    clearPendingDmPdf();
     currentDMRecipient = { id: userId, name: userName, photo: userPhoto };
 
     // Clear unread state for this specific sender (badge count updated inside clearUnreadSender)
@@ -8140,6 +8141,7 @@ function openDirectMessage(userId, userName, userPhoto) {
 
 // Close direct message modal
 function closeDirectMessageModal() {
+    clearPendingDmPdf();
     cancelDmVoiceRecording();
     const modal = document.getElementById('direct-message-modal');
     if (modal && window.VoiceFeedbackPlayback) window.VoiceFeedbackPlayback.dispose(modal);
@@ -9344,30 +9346,57 @@ async function prepareChatPhoto(file) {
 
 // Send original documents in private DMs; never use the public photo upload.
 let dmPdfSending = false;
+let dmPdfPending = null;
+
+function clearPendingDmPdf() {
+    dmPdfPending = null;
+    const review = document.getElementById('dm-pdf-review');
+    if (review) review.hidden = true;
+    const label = document.getElementById('dm-pdf-review-label');
+    if (label) label.textContent = '';
+}
+window.clearPendingDmPdf = clearPendingDmPdf;
+
 async function handleDmAttachment(input) {
     const file = input.files?.[0];
     if (!file) return;
+    if (dmPdfSending) { input.value = ''; return; }
+    clearPendingDmPdf();
     if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return sendChatPhoto('dm', input);
     input.value = '';
-    if (dmPdfSending) return;
     const recipient = currentDMRecipient?.id;
-    if (!recipient || !window.currentUser?.id) return;
+    const sender = window.currentUser?.id;
+    if (!recipient || !sender) return;
     if (!/\.pdf$/i.test(file.name) || !file.size || file.size > 2 * 1024 * 1024 || file.name.length > 130) {
         showToast('Choose a PDF under 2 MB.', 'error');
         return;
     }
-    const recipientName = String(currentDMRecipient.name || 'this person');
-    if (!window.confirm('Send ' + file.name + ' to ' + recipientName + '?')) return;
+    const review = document.getElementById('dm-pdf-review');
+    const label = document.getElementById('dm-pdf-review-label');
+    if (!review || !label) return;
+    dmPdfPending = { file, recipient, sender };
+    label.textContent = file.name + ' to ' + String(currentDMRecipient.name || 'this person');
+    review.hidden = false;
+}
+window.handleDmAttachment = handleDmAttachment;
+
+async function sendPendingDmPdf() {
+    if (dmPdfSending || !dmPdfPending) return;
+    const { file, recipient, sender } = dmPdfPending;
+    clearPendingDmPdf();
+    if (currentDMRecipient?.id !== recipient || window.currentUser?.id !== sender) return;
     dmPdfSending = true;
     const button = document.getElementById('dm-photo-btn');
     if (button) button.disabled = true;
     try {
         const { data } = await window.supabaseClient.auth.getSession();
-        const token = data?.session?.access_token;
-        if (!token || currentDMRecipient?.id !== recipient) throw new Error('Sign in and reopen this conversation.');
+        const session = data?.session;
+        if (!session?.access_token || session.user?.id !== sender || currentDMRecipient?.id !== recipient) {
+            throw new Error('Sign in and reopen this conversation.');
+        }
         const response = await fetch('/api/private-dm-pdf?recipient=' + encodeURIComponent(recipient), {
             method: 'POST',
-            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/pdf', 'X-Balance-PDF-Name': encodeURIComponent(file.name) },
+            headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/pdf', 'X-Balance-PDF-Name': encodeURIComponent(file.name) },
             body: file,
             cache: 'no-store'
         });
@@ -9382,7 +9411,7 @@ async function handleDmAttachment(input) {
         dmPdfSending = false;
     }
 }
-window.handleDmAttachment = handleDmAttachment;
+window.sendPendingDmPdf = sendPendingDmPdf;
 
 async function downloadDmPdf(button) {
     const id = button?.dataset?.dmPdfId;
