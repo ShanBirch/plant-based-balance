@@ -106,7 +106,7 @@ test('a denied insert removes the unpublished object and sends nothing', async (
 test('dashboard private chooser, auth upload and download work with mocked browser controls', async () => {
     const html = readFileSync(new URL('../dashboard.html', import.meta.url), 'utf8');
     const source = readFileSync(new URL('../js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js', import.meta.url), 'utf8');
-    assert.match(html, /id="dm-photo-input" accept="image\/\*,application\/pdf,.pdf"[^>]*handleDmAttachment/);
+    assert.match(html, /id="dm-photo-input" multiple accept="image\/\*,application\/pdf,.pdf"[^>]*handleDmAttachment/);
     assert.match(html, /id="gc-photo-input" accept="image\/\*"/);
     assert.equal((html.match(/Share PDFs in Inbox/g) || []).length, 2);
     assert.match(source, /data-dm-pdf-id="\$\{pdfMatch\[1\]\}"/);
@@ -124,7 +124,7 @@ test('dashboard private chooser, auth upload and download work with mocked brows
     const notices = [], clicked = [];
     let current = owner, photo = 0, refreshed = 0;
     const sandbox = {
-        window: { currentUser: { id: owner }, supabaseClient: { auth: { getSession: async () => ({ data: { session: { access_token: current, user: { id: current } } } }) } } },
+        window: { openBalancePdf: async (blob, name) => { assert.equal(await blob.text(), pdf); clicked.push(name); }, currentUser: { id: owner }, supabaseClient: { auth: { getSession: async () => ({ data: { session: { access_token: current, user: { id: current } } } }) } } },
         currentDMRecipient: { id: recipient, name: 'Fixture client' },
         document: {
             getElementById: () => button, body: { appendChild() {} },

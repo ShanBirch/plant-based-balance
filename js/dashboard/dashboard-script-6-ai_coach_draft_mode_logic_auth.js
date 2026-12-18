@@ -8165,6 +8165,50 @@ function closeCoachChatModal() {
 }
 
 // Load direct messages between current user and recipient
+function dmRemoveButton(msg, isSent) {
+    if (!isSent || !/^[0-9a-f-]{36}$/.test(String(msg.id))) return '';
+    return `<button type="button" data-remove-dm="${msg.id}" onclick="window.removeOwnBalanceDm(this)" style="min-height:32px;border:0;color:#5a411c;background:#fff8e7;border-radius:8px;padding:4px 8px;font-size:.75rem;cursor:pointer">Remove</button>`;
+}
+async function removeOwnBalanceDm(button) {
+    const messageId = button.dataset.removeDm;
+    const sender = window.currentUser?.id, recipient = currentDMRecipient?.id;
+    if (!sender || !recipient || !/^[0-9a-f-]{36}$/.test(messageId || '')) return;
+    if (button.dataset.confirmRemove !== 'yes') {
+        button.dataset.confirmRemove = 'yes';
+        button.textContent = 'Confirm remove';
+        button.onblur = () => { delete button.dataset.confirmRemove; button.textContent = 'Remove'; };
+        return;
+    }
+    button.disabled = true;
+    try {
+        const { data, error } = await window.supabaseClient.from('nudges')
+            .delete().eq('id', messageId).eq('sender_id', sender).eq('receiver_id', recipient).select('id');
+        if (error || data?.length !== 1 || data[0].id !== messageId) throw new Error('Could not remove this message.');
+        if (currentDMRecipient?.id === recipient) await loadDirectMessages(recipient);
+    } catch (error) { showToast(error.message, 'error'); button.disabled = false; }
+}
+window.removeOwnBalanceDm = removeOwnBalanceDm;
+
+async function labelBalancePdfCards(container) {
+    const cards = Array.from(container.querySelectorAll('[data-dm-pdf-id]')).slice(-20);
+    if (!cards.length) return;
+    try {
+        const { data } = await window.supabaseClient.auth.getSession();
+        const token = data?.session?.access_token;
+        if (!token) return;
+        for (let i=0; i<cards.length; i+=4) {
+            await Promise.allSettled(cards.slice(i,i+4).map(async button => {
+                const response = await fetch('/api/private-dm-pdf?id=' + encodeURIComponent(button.dataset.dmPdfId), {
+                    method:'HEAD', headers:{Authorization:'Bearer '+token}, cache:'no-store'
+                });
+                const label = button.querySelector('[data-dm-pdf-label]');
+                const name = response.ok && response.headers.get('x-balance-pdf-name');
+                if (name && label && label.isConnected) label.textContent = name;
+            }));
+        }
+    } catch { /* Generic Open PDF remains available. */ }
+}
+
 async function loadDirectMessages(recipientId) {
     const container = document.getElementById('dm-messages-container');
     if (!container) return;
@@ -8250,7 +8294,8 @@ async function loadDirectMessages(recipientId) {
             if (pdfMatch) {
                 return `
                     <div style="display:flex;justify-content:${isSent ? 'flex-end' : 'flex-start'};margin-bottom:12px;">
-                        <button type="button" data-dm-pdf-id="${pdfMatch[1]}" onclick="window.downloadDmPdf(this)" style="max-width:88%;min-height:44px;border:1px solid #b78a2e;border-radius:14px;padding:10px 14px;background:#fff8e7;color:#30250f;-webkit-text-fill-color:#30250f;font-weight:700;cursor:pointer;">Download PDF <span style="font-weight:400;margin-left:5px;">${time}</span></button>
+                        <button type="button" data-dm-pdf-id="${pdfMatch[1]}" onclick="window.downloadDmPdf(this)" style="max-width:88%;min-height:44px;border:1px solid #b78a2e;border-radius:14px;padding:10px 14px;background:#fff8e7;color:#30250f;-webkit-text-fill-color:#30250f;font-weight:700;cursor:pointer;"><span data-dm-pdf-label>Open PDF</span> <span style="font-weight:400;margin-left:5px;">${time}</span></button>
+                        ${dmRemoveButton(msg, isSent)}
                     </div>
                 `;
             }
@@ -8360,10 +8405,12 @@ async function loadDirectMessages(recipientId) {
                         <div style="font-size: 0.7rem; opacity: 0.7; margin-top: 4px; text-align: right;">${time}</div>
                     </div>
                     ${reactionsHtml}
+                    ${dmRemoveButton(msg, isSent)}
                 </div>
             `;
         }).join('');
 
+        labelBalancePdfCards(container);
         if (window.VoiceFeedbackPlayback) window.VoiceFeedbackPlayback.attach(container, messages, userId, window.supabaseClient);
         if (window.balanceWeeklyProgress) window.balanceWeeklyProgress.mount(container, messages, recipientId);
 
@@ -9358,31 +9405,33 @@ function clearPendingDmPdf() {
 window.clearPendingDmPdf = clearPendingDmPdf;
 
 async function handleDmAttachment(input) {
-    const file = input.files?.[0];
+    const files = Array.from(input.files || []);
+    const file = files[0];
     if (!file) return;
     if (dmPdfSending) { input.value = ''; return; }
     clearPendingDmPdf();
-    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return sendChatPhoto('dm', input);
+    const isPdf = file => /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+    if (files.length === 1 && !isPdf(file)) return sendChatPhoto('dm', input);
     input.value = '';
     const recipient = currentDMRecipient?.id;
     const sender = window.currentUser?.id;
     if (!recipient || !sender) return;
-    if (!/\.pdf$/i.test(file.name) || !file.size || file.size > 2 * 1024 * 1024 || file.name.length > 130) {
-        showToast('Choose a PDF under 2 MB.', 'error');
+    if (files.length > 12 || files.some(file => !/\.pdf$/i.test(file.name) || !file.size || file.size > 4 * 1024 * 1024 || file.name.length > 130)) {
+        showToast('Choose one photo or up to 12 PDFs, each under 4 MB.', 'error');
         return;
     }
     const review = document.getElementById('dm-pdf-review');
     const label = document.getElementById('dm-pdf-review-label');
     if (!review || !label) return;
-    dmPdfPending = { file, recipient, sender };
-    label.textContent = file.name + ' to ' + String(currentDMRecipient.name || 'this person');
+    dmPdfPending = { files, recipient, sender };
+    label.textContent = (files.length===1 ? file.name : files.length + ' PDFs: ' + files.map(file=>file.name).join(', ')) + ' to ' + String(currentDMRecipient.name || 'this person');
     review.hidden = false;
 }
 window.handleDmAttachment = handleDmAttachment;
 
 async function sendPendingDmPdf() {
     if (dmPdfSending || !dmPdfPending) return;
-    const { file, recipient, sender } = dmPdfPending;
+    const { files, recipient, sender } = dmPdfPending;
     clearPendingDmPdf();
     if (currentDMRecipient?.id !== recipient || window.currentUser?.id !== sender) return;
     dmPdfSending = true;
@@ -9394,15 +9443,24 @@ async function sendPendingDmPdf() {
         if (!session?.access_token || session.user?.id !== sender || currentDMRecipient?.id !== recipient) {
             throw new Error('Sign in and reopen this conversation.');
         }
-        const response = await fetch('/api/private-dm-pdf?recipient=' + encodeURIComponent(recipient), {
-            method: 'POST',
-            headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/pdf', 'X-Balance-PDF-Name': encodeURIComponent(file.name) },
-            body: file,
-            cache: 'no-store'
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.id) throw new Error(result.error || 'Could not confirm the send. Check the conversation before trying again.');
-        showToast('PDF sent.');
+        let sent = 0;
+        try {
+            for (const file of files) {
+                if (currentDMRecipient?.id !== recipient || window.currentUser?.id !== sender) throw new Error('The conversation changed.');
+                const response = await fetch('/api/private-dm-pdf?recipient=' + encodeURIComponent(recipient), {
+                    method: 'POST',
+                    headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/pdf', 'X-Balance-PDF-Name': encodeURIComponent(file.name) },
+                    body: file,
+                    cache: 'no-store'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.id) throw new Error(result.error || 'Could not confirm the send.');
+                sent++;
+            }
+            showToast(sent===1 ? 'PDF sent.' : sent + ' PDFs sent.');
+        } catch (error) {
+            showToast((sent ? sent + ' of ' + files.length + ' sent. ' : '') + (error.message || 'Could not send the PDF.') + ' Check the chat before retrying.', 'error');
+        }
         if (currentDMRecipient?.id === recipient) await loadDirectMessages(recipient);
     } catch (error) {
         showToast(error.message || 'Could not send the PDF.', 'error');
@@ -9426,14 +9484,8 @@ async function downloadDmPdf(button) {
         });
         if (!response.ok || response.headers.get('content-type') !== 'application/pdf') throw new Error('Could not open this PDF.');
         const blob = await response.blob();
-        const objectUrl = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = objectUrl;
-        anchor.download = response.headers.get('x-balance-pdf-name') || 'Balance-document.pdf';
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+        if (!window.openBalancePdf) throw new Error('Refresh Balance to open the PDF.');
+        await window.openBalancePdf(blob, response.headers.get('x-balance-pdf-name') || 'Balance-document.pdf');
     } catch (error) {
         showToast(error.message || 'Could not open this PDF.', 'error');
     } finally {

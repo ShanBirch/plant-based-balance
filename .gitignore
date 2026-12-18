@@ -48,3 +48,5 @@ images/meals/prepared-v1/*.png
 android/capacitor-cordova-android-plugins/
 ios/capacitor-cordova-ios-plugins/
 ios/App/App/public/
+
+/vendor/balance-pdf-6.5.438/

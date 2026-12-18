@@ -3,6 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<script src="/js/dashboard/balance-private-pdf-viewer.js?v=1" defer></script>
 <meta name="balance-build" content="development"/>
 <!-- Capture startup errors before the app scripts execute. -->
 <script src="/lib/telemetry-privacy.js?v=1"></script>
@@ -10580,7 +10581,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                     </div>
                 </div>
             <div id="dm-composer" style="padding: 15px; border-top: 1px solid #f1f5f9; display: flex; gap: 10px; align-items: center;">
-                <input type="file" id="dm-photo-input" accept="image/*,application/pdf,.pdf" style="display: none;" onchange="handleDmAttachment(this)">
+                <input type="file" id="dm-photo-input" multiple accept="image/*,application/pdf,.pdf" style="display: none;" onchange="handleDmAttachment(this)">
                 <button id="dm-photo-btn" type="button" onclick="document.getElementById('dm-photo-input').click()" style="width: 44px; height: 44px; background: #f1f5f9; border: none; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" title="Attach photo or PDF" aria-label="Attach photo or PDF">
                     <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: #64748b;"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
                 </button>
@@ -19286,13 +19287,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v2';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v3';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v2"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v3"><\/script>');
 }
 </script>
 

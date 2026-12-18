@@ -1,5 +1,5 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const MAX_BYTES = 2 * 1024 * 1024;
+export const MAX_BYTES = 4 * 1024 * 1024;
 export const marker = id => '[PDF:' + id + ']';
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
 const fail = (status, error) => Response.json({ error }, { status, headers });
@@ -37,7 +37,7 @@ export function createPdfHandler({ supabaseUrl, apiKey, getStore, fetcher = fetc
     return async request => {
         const url = new URL(request.url);
         if (!allowedHosts.has(url.hostname)) return fail(404, 'Not found.');
-        if (request.method !== 'GET' && request.method !== 'POST') return fail(405, 'Method not allowed.');
+        if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') return fail(405, 'Method not allowed.');
         if (request.method === 'POST' && request.headers.has('origin') && request.headers.get('origin') !== url.origin) {
             return fail(403, 'Request must come from Balance.');
         }
@@ -50,7 +50,7 @@ export function createPdfHandler({ supabaseUrl, apiKey, getStore, fetcher = fetc
             if (!auth.ok) return fail(auth.status >= 500 || auth.status === 429 ? 503 : 401, 'Could not verify your sign-in.');
             const user = await auth.json();
             if (!UUID.test(user?.id) || user.is_anonymous === true) return fail(401, 'Sign in to Balance first.');
-            if (request.method === 'GET') {
+            if (request.method === 'GET' || request.method === 'HEAD') {
                 const id = url.searchParams.get('id') || '';
                 if (!UUID.test(id)) return fail(404, 'PDF not found.');
                 const lookup = new URL(supabaseUrl + '/rest/v1/nudges');
@@ -71,8 +71,8 @@ export function createPdfHandler({ supabaseUrl, apiKey, getStore, fetcher = fetc
                     !rows.some(row => row.sender_id === info.sender && row.receiver_id === info.receiver)) {
                     return fail(404, 'PDF not found.');
                 }
-                const bytes = await store.get(id, { type: 'arrayBuffer' });
-                if (!bytes) return fail(404, 'PDF not found.');
+                const bytes = request.method === 'HEAD' ? null : await store.get(id, { type: 'arrayBuffer' });
+                if (request.method !== 'HEAD' && !bytes) return fail(404, 'PDF not found.');
                 const filename = pdfName(encodeURIComponent(info.filename || '')) || 'Balance-document.pdf';
                 return new Response(bytes, { headers: {
                     ...headers, 'Content-Type': 'application/pdf', 'Content-Security-Policy': 'sandbox',
@@ -86,7 +86,7 @@ export function createPdfHandler({ supabaseUrl, apiKey, getStore, fetcher = fetc
             const filename = pdfName(request.headers.get('x-balance-pdf-name'));
             if (!filename) return fail(400, 'Choose a file with a .pdf name.');
             const bytes = await readPdf(request);
-            if (!bytes) return fail(422, 'Choose a valid PDF under 2 MB.');
+            if (!bytes) return fail(422, 'Choose a valid PDF under 4 MB.');
             const id = uuid();
             const store = getStore();
             const saved = await store.set(id, bytes.buffer, { onlyIfNew: true, metadata: { sender: user.id, receiver: recipient, filename } });
