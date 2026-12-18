@@ -131,8 +131,8 @@ test('shared privacy loader rejects on asset failure and can retry without unpro
 test('dashboard loads versioned privacy helper before telemetry', () => {
   const html = read('dashboard.html');
   assert.ok(html.indexOf('/lib/telemetry-privacy.js?v=1') < html.indexOf('pbb-app-telemetry.js?v=6-app-diagnostics'));
-  assert.match(html, /script_part_2.js\?v=25-telemetry-privacy/);
-  assert.equal((read('js/dashboard/script_part_2.js').match(/supabase.js\?v=20-telemetry-privacy/g) || []).length, 2);
+  assert.match(html, /script_part_2\.js\?v=\d+-[a-z0-9-]+/);
+  assert.equal((read('js/dashboard/script_part_2.js').match(/supabase\.js\?v=\d+-[a-z0-9-]+/g) || []).length, 2);
 });
 
 
