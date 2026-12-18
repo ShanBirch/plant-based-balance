@@ -23,3 +23,5 @@
 .client-story-card .client-story-content > .section-kicker + p { margin-top: 0; }
 /* The Christy and Beck photo contains narrow dark borders in its source. */
 .client-story-card > .client-photo-trim { clip-path: inset(0.23% 0 0.52%); }
+
+.landing-page .client-bottom-cta .button-row { justify-content: center; margin-top: 0; }
