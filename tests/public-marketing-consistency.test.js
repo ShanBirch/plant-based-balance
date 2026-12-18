@@ -70,7 +70,8 @@ test('primary entries and menus lead to current packages while campaign evidence
 test('public coaching separates Zoom consultations, online signup and Tweed South sessions', () => {
     const html = read('coaching.html');
     const cards = Object.fromEntries([...html.matchAll(/<article id="(zoom|online|face-to-face)"[\s\S]*?<\/article>/g)].map(match=>[match[1],match[0]]));
-    assert.deepEqual(Object.keys(cards), ['zoom','online','face-to-face']);
+    assert.deepEqual(Object.keys(cards), ['face-to-face','online','zoom']);
+    assert.deepEqual([...html.matchAll(/data-offer="(zoom|online|face-to-face)"/g)].map(match => match[1]), Object.keys(cards));
     assert.match(cards['face-to-face'], /\$75<\/strong>[\s\S]*?first two sessions[\s\S]*?href="\/book-now#intro"/);
     assert.match(cards.zoom, /\$125<\/strong> <span>AUD for the first session[\s\S]*?\$90 each/);
     assert.match(cards.zoom, /href="\/book\?source=zoom_pt&amp;offer=zoom"/);
