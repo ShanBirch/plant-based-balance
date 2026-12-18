@@ -1,6 +1,7 @@
 import { ensureLearnBillingSchedule } from "./lib/learn-billing-schedule.js";
 import { handoffPurchasedCustomer } from "./lib/customer-dm-handoff.js";
 import Stripe from "stripe";
+import { sendWebsiteCoachingHandoff } from "./lib/website-coaching-handoff.js";
 import { isOrganicContinuation, verifyOrganicContinuation, organicBillingSubscriptions } from "./lib/organic-continuation-billing.js";
 import {isSelfServeCoachingSubscription,verifySelfServeCoachingSubscription,ensureSelfServeCoachingRelationship} from "./lib/selfserve-coaching-billing.js";
 const isManagedCoachingSubscription=s=>isOrganicContinuation(s)||isSelfServeCoachingSubscription(s);
@@ -128,6 +129,7 @@ function createStripeRestClient(secretKey) {
         },
         subscriptions: {
             retrieve: subscriptionId => stripeRestRequest(secretKey, "GET", `subscriptions/${encodeURIComponent(subscriptionId)}`),
+            update: (subscriptionId, body) => stripeRestRequest(secretKey, "POST", `subscriptions/${encodeURIComponent(subscriptionId)}`, body),
             cancel: subscriptionId => stripeRestRequest(secretKey, "DELETE", `subscriptions/${encodeURIComponent(subscriptionId)}`),
         },
         invoices: { retrieve: invoiceId => stripeRestRequest(secretKey,"GET",`invoices/${encodeURIComponent(invoiceId)}`) },
@@ -1263,6 +1265,12 @@ export default async (request, context) => {
             } else {
                 const syncResult = await syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscription, invoice });
                 await createSaleAlertAndNotify(context, { syncResult, stripeEvent, subscription, invoice });
+                try {
+                    await sendWebsiteCoachingHandoff({ stripe, subscription, invoice, syncResult, env: Deno.env });
+                } catch (error) {
+                    error.websiteCoachingEmailFailure = true;
+                    throw error;
+                }
             }
 
             const amount = invoice.amount_paid / 100;
@@ -1460,6 +1468,7 @@ export default async (request, context) => {
         }
     } catch (logicErr) {
         console.error("Webhook Logic Error:", logicErr);
+        if (logicErr.websiteCoachingEmailFailure) return new Response("Coaching email delivery needs retry", { status: 500 });
         if (logicErr.balanceScheduleFailure) return new Response("Billing schedule setup needs retry", { status: 500 });
         if (logicErr.organicContinuation||logicErr.standardTextMembership||isManagedCoachingSubscription(stripeEvent.data?.object)||['invoice.payment_failed','charge.refunded','charge.dispute.created','radar.early_fraud_warning.created'].includes(stripeEvent.type)) return new Response('Billing review needs retry',{status:500});
         // Do not fail the webhook request if logic fails, to avoid retries

@@ -46,6 +46,7 @@ test('booking home offers training formats, a general call and the two-visit int
  const menu=h.match(/<section class="booking-start"[^]*?<\/section>/)[0];
  for (const route of ['call','face-to-face','intro']) assert.ok(menu.includes('href="#'+route+'"'));
  assert.match(menu,/href="\/book\?source=zoom_pt&amp;offer=zoom"/);
+ assert.match(menu,/href="\/online-coaching\.html"[^>]*><strong>Sign up for online coaching/);
  const faceToFace=h.match(/<section class="booking-start" id="face-to-face"[^]*?<\/section>/)[0];
  for (const route of ['sessions','recurring']) assert.ok(faceToFace.includes('href="#'+route+'"'));
  assert.match(menu,/New client coaching special · A\$75/);
