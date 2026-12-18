@@ -45,3 +45,51 @@ html[data-bio-theme] body.balance-app-page .section-kicker, html[data-bio-theme]
 @media (pointer:coarse), (max-width:900px) {
  .balance-app-page .balance-menu-drawer { top:max(env(safe-area-inset-top, 0px), 24px); height:calc(100dvh - max(env(safe-area-inset-top, 0px), 24px)); padding-top:14px; }
 }
+
+/* A still photograph and a one-time shutter animation keep this demo lightweight. */
+.balance-app-page .meal-camera-panel {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) minmax(0,0.88fr);
+ gap:clamp(20px,5vw,56px);
+ align-items:center;
+ padding:clamp(20px,4vw,40px);
+ border-radius:28px;
+}
+.balance-app-page .meal-camera-copy .section-kicker { margin-bottom:12px; }
+.balance-app-page .meal-camera-copy .section-text { margin-top:16px; max-width:460px; }
+.balance-app-page .meal-camera-promise { margin:14px 0 0; color:#805f1e; -webkit-text-fill-color:#805f1e; font-weight:800; font-size:clamp(1rem,2vw,1.2rem); }
+.meal-camera-demo { width:min(100%,380px); margin-inline:auto; text-align:center; }
+.meal-camera-photo-frame { position:relative; overflow:hidden; aspect-ratio:1; border:2px solid #b38c46; border-radius:22px; background:#eee2c5; isolation:isolate; }
+.meal-camera-photo-frame img { display:block; width:100%; height:100%; object-fit:cover; }
+.meal-camera-reticle { position:absolute; inset:18px; pointer-events:none; }
+.meal-camera-reticle i { position:absolute; width:23px; height:23px; border-color:#fff3bc; border-style:solid; box-shadow:none; }
+.meal-camera-reticle i:nth-child(1) { top:0; left:0; border-width:2px 0 0 2px; border-top-left-radius:7px; }
+.meal-camera-reticle i:nth-child(2) { top:0; right:0; border-width:2px 2px 0 0; border-top-right-radius:7px; }
+.meal-camera-reticle i:nth-child(3) { bottom:0; right:0; border-width:0 2px 2px 0; border-bottom-right-radius:7px; }
+.meal-camera-reticle i:nth-child(4) { bottom:0; left:0; border-width:0 0 2px 2px; border-bottom-left-radius:7px; }
+.meal-camera-flash { position:absolute; inset:0; opacity:0; background:#fffae7; pointer-events:none; }
+.meal-camera-photo-pill { position:absolute; inset:auto auto 28px 50%; transform:translateX(-50%); border-radius:99px; padding:8px 16px; white-space:nowrap; background:#fffdf8; color:#253124; -webkit-text-fill-color:#253124; box-shadow:0 5px 18px #1d241b33; font-weight:800; font-size:.83rem; }
+.meal-camera-estimate { position:relative; z-index:2; margin:-18px 10px 0; padding:16px 16px 14px; border:1px solid #ddd2b6; border-radius:18px; background:#fffdf8; box-shadow:0 10px 25px #24312414; text-align:left; }
+.meal-camera-estimate-top { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; align-items:center; }
+.meal-camera-estimate-top div>span { display:block; font-size:.72rem; color:#615b50; -webkit-text-fill-color:#615b50; }
+.meal-camera-estimate-top strong { display:block; margin-top:2px; font-size:clamp(1.65rem,3vw,2rem); line-height:1.1; }
+.meal-camera-estimate-top small { font-size:.7rem; font-weight:700; }
+.meal-camera-logged { display:inline-flex; gap:4px; align-items:center; color:#2d633e; -webkit-text-fill-color:#2d633e; font-size:.72rem; font-weight:800; }
+.meal-camera-logged svg { width:16px; height:16px; }
+.meal-camera-macros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0 0; padding:12px 0 0; border-top:1px solid #e7deca; }
+.meal-camera-macros dt { font-size:.69rem; color:#615b50; -webkit-text-fill-color:#615b50; }
+.meal-camera-macros dd { margin:2px 0 0; font-size:.95rem; font-weight:800; }
+.meal-camera-replay { border:0; min-height:44px; padding:8px 14px 0; background:transparent; color:#805f1e; -webkit-text-fill-color:#805f1e; font:inherit; font-size:.8rem; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.meal-camera-demo.is-playing .meal-camera-reticle { animation:mealCameraFocus .8s ease-out both; }
+.meal-camera-demo.is-playing .meal-camera-flash { animation:mealCameraShutter .42s 1.05s ease-out both; }
+.meal-camera-demo.is-playing .meal-camera-estimate { animation:mealCameraResult 2.7s ease both; }
+@keyframes mealCameraFocus { from { transform:scale(1.12); opacity:0; } to { transform:scale(1); opacity:1; } }
+@keyframes mealCameraShutter { 0%,100% { opacity:0; } 18% { opacity:.88; } }
+@keyframes mealCameraResult { 0%,48% { opacity:0; transform:translateY(15px); } 78%,100% { opacity:1; transform:translateY(0); } }
+@media(max-width:720px) {
+ .balance-app-page .meal-camera-panel { grid-template-columns:1fr; gap:22px; }
+ .meal-camera-demo { width:min(100%,310px); }
+}
+@media(prefers-reduced-motion:reduce) {
+ .meal-camera-demo.is-playing .meal-camera-reticle,.meal-camera-demo.is-playing .meal-camera-flash,.meal-camera-demo.is-playing .meal-camera-estimate { animation:none; }
+}

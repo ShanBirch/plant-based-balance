@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="/site-navigation.css?v=20261201">
 <link rel="stylesheet" href="/learn-intro-price.css?v=20260909">
 <link rel="stylesheet" href="/learn-phone-gallery.css?v=20260911">
-<link rel="stylesheet" href="/balance-app-page.css?v=20261218-character-evolutions">
+<link rel="stylesheet" href="/balance-app-page.css?v=20261218-meal-camera">
 <script src="/learn-phone-gallery.js?v=20260911" defer></script>
 <link rel="stylesheet" href="/course-journey.css?v=20260910">
 <link rel="stylesheet" href="/learn-plan-details.css?v=20260911">
@@ -36,6 +36,7 @@
 <script src="/analytics.js?v=public-funnel-20260922" data-first-party-only="true" defer></script>
 <script src="/public-offer-links.js?v=20261217-coaching" defer></script>
 <script src="/balance-app-download.js?v=1" defer></script>
+<script src="/meal-camera-demo.js?v=1" defer></script>
 </head>
 <body data-landing-page="balance" class="bio-page landing-page balance-app-page">
     <div class="page-shell">
@@ -104,6 +105,37 @@
                             <span>Consistent</span>
                         </li>
                     </ol>
+                </div>
+            </section>
+
+            <section class="section meal-camera-showcase reveal" aria-labelledby="meal-camera-title">
+                <div class="surface meal-camera-panel">
+                    <div class="meal-camera-copy">
+                        <span class="section-kicker">Meal Camera</span>
+                        <h2 class="section-title" id="meal-camera-title">One shot. One click.<br>Calorie tracker.</h2>
+                        <p class="section-text">Open Meal Camera straight from your phone with a shortcut. Snap your meal, tap <strong>Log Meal</strong>, and Balance estimates your calories and macros.</p>
+                        <p class="meal-camera-promise">Skip typing every ingredient, every time.</p>
+                    </div>
+                    <div class="meal-camera-demo" id="meal-camera-demo">
+                        <div class="meal-camera-photo-frame">
+                            <img src="/photos/meal-camera-story-photo.webp" alt="A bowl of glazed tempeh, rice and vegetables" width="720" height="720" loading="lazy" decoding="async">
+                            <div class="meal-camera-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                            <div class="meal-camera-flash" aria-hidden="true"></div>
+                            <span class="meal-camera-photo-pill">Snap your meal</span>
+                        </div>
+                        <div class="meal-camera-estimate">
+                            <div class="meal-camera-estimate-top">
+                                <div><span>Example estimate</span><strong>620 <small>kcal</small></strong></div>
+                                <span class="meal-camera-logged"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Meal logged</span>
+                            </div>
+                            <dl class="meal-camera-macros">
+                                <div><dt>Protein</dt><dd>36 g</dd></div>
+                                <div><dt>Carbs</dt><dd>70 g</dd></div>
+                                <div><dt>Fat</dt><dd>18 g</dd></div>
+                            </dl>
+                        </div>
+                        <button class="meal-camera-replay" type="button" aria-controls="meal-camera-demo" data-meal-camera-replay hidden>Replay demo <span aria-hidden="true">↻</span></button>
+                    </div>
                 </div>
             </section>
 
