@@ -15,7 +15,7 @@ html body.balance-app-page { --bg:#faf7ef; --text-main:#243124; --text-muted:#50
 .balance-app-page .app-learn-offer .learn-intro-price { margin:0 0 16px; }
 .balance-app-page .character-live-copy .section-text { max-width:540px; }
 .balance-app-page .character-showcase { padding-top:48px; }
-.balance-app-page .character-preview { display:block; width:min(100%, 250px); height:auto; margin-inline:auto; border-radius:22px; }
+.balance-app-page .character-preview { display:block; width:100%; height:auto; margin-inline:auto; border-radius:26px; }
 @media(max-width:600px) {
  .balance-app-page .feature-motion-grid,.balance-app-page .app-learn-card { grid-template-columns:1fr; }
  .balance-app-page .app-learn-card { padding:24px; gap:24px; }
