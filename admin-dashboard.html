@@ -3687,7 +3687,7 @@
         </div>
     </div>
 
-    <script src="/lib/supabase.js?v=4"></script>
+    <script src="/lib/supabase.js?v=20261219-coach-access"></script>
     <script src="/lib/voice-feedback-playback.js?v=20261011-playback"></script>
     <script>
         let allUsers = [], currentView = 'needs-you', analyticsData = null, currentConvoUserId = null, currentConvoTarget = null, convoTargetsCache = [], selectedDirectoryUserId = null;
@@ -3808,7 +3808,7 @@
                 redirectToAdminLogin();
                 return false;
             }
-            if (!window.isBalanceAdminEmail?.(user?.email)) {
+            if (!window.isBalanceAdminEmail?.(user?.email, user?.id)) {
                 window.location.replace('/dashboard.html');
                 return false;
             }
@@ -13468,7 +13468,7 @@
         async function loadYourCallProgramRenewals() {
             try {
                 const session = await authHelpers.getSession();
-                const coachId = session?.session?.user?.id;
+                const coachId = window.getBalanceCoachOwnerId(session?.session?.user || session?.user);
                 if (!coachId) return [];
                 const { data: assignments, error: assignmentError } = await window.supabaseClient
                     .from('coach_clients')
@@ -23170,7 +23170,7 @@
         async function assignClient(userId, userName) {
             try {
                 const coachUser = await window.supabaseClient.auth.getUser();
-                const coachId = coachUser?.data?.user?.id;
+                const coachId = window.getBalanceCoachOwnerId(coachUser?.data?.user);
                 if (!coachId) throw new Error('Not logged in');
 
                 const { error } = await window.supabaseClient.from('coach_clients').insert({

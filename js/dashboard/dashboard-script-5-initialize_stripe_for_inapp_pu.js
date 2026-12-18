@@ -1885,7 +1885,7 @@ try {
     if (window.NativePermissions && typeof window.NativePermissions.getPendingShortcutAction === 'function') {
         var _shortcutAction = window.NativePermissions.getPendingShortcutAction();
         if (_shortcutAction === 'admin-dashboard') {
-            if (window.isBalanceAdminEmail && window.isBalanceAdminEmail(window.currentUser && window.currentUser.email)) {
+            if (window.isBalanceAdminEmail && window.isBalanceAdminEmail(window.currentUser?.email, window.currentUser?.id)) {
                 window.location.href = '/admin-dashboard.html';
             } else {
                 console.warn('Admin dashboard shortcut ignored for non-admin user');
