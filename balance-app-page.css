@@ -13,9 +13,19 @@ html body.balance-app-page { --bg:#faf7ef; --text-main:#243124; --text-muted:#50
 .balance-app-page .app-text-link { display:inline-block; margin-top:24px; padding-block:10px; color:#795719; -webkit-text-fill-color:#795719; font-weight:800; text-underline-offset:5px; }
 .balance-app-page .app-learn-offer { border-left:1px solid #dfd5be; padding-left:32px; }
 .balance-app-page .app-learn-offer .learn-intro-price { margin:0 0 16px; }
-.balance-app-page .character-live-copy .section-text { max-width:540px; }
 .balance-app-page .character-showcase { padding-top:48px; }
-.balance-app-page .character-preview { display:block; width:100%; height:auto; margin-inline:auto; border-radius:26px; }
+.balance-app-page .character-evolution-panel { padding:clamp(18px,3vw,30px); border-radius:28px; }
+.balance-app-page .character-evolution-panel .section-text { margin-top:10px; }
+.balance-app-page .character-evolution-list { display:flex; flex-wrap:wrap; justify-content:center; gap:14px; margin:24px 0 0; padding:0; list-style:none; }
+.balance-app-page .character-evolution { flex:0 1 calc((100% - 56px)/5); min-width:88px; text-align:center; }
+.balance-app-page .character-evolution img { display:block; width:100%; height:auto; border-radius:14px; margin-bottom:10px; }
+.balance-app-page .character-evolution strong,.balance-app-page .character-evolution span { display:block; }
+.balance-app-page .character-evolution strong { font-size:clamp(.84rem,1.5vw,1.1rem); }
+.balance-app-page .character-evolution span { margin-top:2px; color:var(--text-muted); -webkit-text-fill-color:var(--text-muted); font-size:.79rem; }
+@media(max-width:720px) {
+ .balance-app-page .character-evolution-list { gap:12px; }
+ .balance-app-page .character-evolution { flex-basis:calc((100% - 24px)/3); }
+}
 @media(max-width:600px) {
  .balance-app-page .feature-motion-grid,.balance-app-page .app-learn-card { grid-template-columns:1fr; }
  .balance-app-page .app-learn-card { padding:24px; gap:24px; }
