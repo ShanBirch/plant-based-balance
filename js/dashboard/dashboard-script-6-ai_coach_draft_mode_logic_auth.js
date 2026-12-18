@@ -8165,30 +8165,6 @@ function closeCoachChatModal() {
 }
 
 // Load direct messages between current user and recipient
-function dmRemoveButton(msg, isSent) {
-    if (!isSent || !/^[0-9a-f-]{36}$/.test(String(msg.id))) return '';
-    return `<button type="button" data-remove-dm="${msg.id}" onclick="window.removeOwnBalanceDm(this)" style="min-height:32px;border:0;color:#5a411c;background:#fff8e7;border-radius:8px;padding:4px 8px;font-size:.75rem;cursor:pointer">Remove</button>`;
-}
-async function removeOwnBalanceDm(button) {
-    const messageId = button.dataset.removeDm;
-    const sender = window.currentUser?.id, recipient = currentDMRecipient?.id;
-    if (!sender || !recipient || !/^[0-9a-f-]{36}$/.test(messageId || '')) return;
-    if (button.dataset.confirmRemove !== 'yes') {
-        button.dataset.confirmRemove = 'yes';
-        button.textContent = 'Confirm remove';
-        button.onblur = () => { delete button.dataset.confirmRemove; button.textContent = 'Remove'; };
-        return;
-    }
-    button.disabled = true;
-    try {
-        const { data, error } = await window.supabaseClient.from('nudges')
-            .delete().eq('id', messageId).eq('sender_id', sender).eq('receiver_id', recipient).select('id');
-        if (error || data?.length !== 1 || data[0].id !== messageId) throw new Error('Could not remove this message.');
-        if (currentDMRecipient?.id === recipient) await loadDirectMessages(recipient);
-    } catch (error) { showToast(error.message, 'error'); button.disabled = false; }
-}
-window.removeOwnBalanceDm = removeOwnBalanceDm;
-
 async function labelBalancePdfCards(container) {
     const cards = Array.from(container.querySelectorAll('[data-dm-pdf-id]')).slice(-20);
     if (!cards.length) return;
@@ -8295,7 +8271,6 @@ async function loadDirectMessages(recipientId) {
                 return `
                     <div style="display:flex;justify-content:${isSent ? 'flex-end' : 'flex-start'};margin-bottom:12px;">
                         <button type="button" data-dm-pdf-id="${pdfMatch[1]}" onclick="window.downloadDmPdf(this)" style="max-width:88%;min-height:44px;border:1px solid #b78a2e;border-radius:14px;padding:10px 14px;background:#fff8e7;color:#30250f;-webkit-text-fill-color:#30250f;font-weight:700;cursor:pointer;"><span data-dm-pdf-label>Open PDF</span> <span style="font-weight:400;margin-left:5px;">${time}</span></button>
-                        ${dmRemoveButton(msg, isSent)}
                     </div>
                 `;
             }
@@ -8405,7 +8380,6 @@ async function loadDirectMessages(recipientId) {
                         <div style="font-size: 0.7rem; opacity: 0.7; margin-top: 4px; text-align: right;">${time}</div>
                     </div>
                     ${reactionsHtml}
-                    ${dmRemoveButton(msg, isSent)}
                 </div>
             `;
         }).join('');
