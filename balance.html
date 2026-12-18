@@ -15,13 +15,6 @@
     <link rel="icon" type="image/png" href="balance_logo_transparent.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://esm.sh" crossorigin>
-    <link rel="preconnect" href="https://f005.backblazeb2.com" crossorigin>
-    <link rel="modulepreload" href="https://esm.sh/three@0.160.0?target=es2020" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js?target=es2020" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://esm.sh/three@0.160.0/examples/jsm/loaders/DRACOLoader.js?target=es2020" crossorigin="anonymous">
-    <link rel="preload" href="https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.min.js" as="script">
-    <link rel="preload" href="/assets/models/balance-web-greet-v2.glb" as="fetch" crossorigin="anonymous" fetchpriority="high" data-balance-character-preload="true">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <script>
         (function () {
@@ -31,39 +24,10 @@
     </script>
     <link rel="stylesheet" href="bio.css?v=balance-analytics-labels-1">
     <script src="bio-animations.js?v=balance-character-loader-1" defer></script>
-    <script>
-        window.loadBalanceCharacterDeps = function () {
-            if (window.balanceCharacterDeps) return window.balanceCharacterDeps;
-
-            document.documentElement.setAttribute('data-balance-character-deps', 'loading');
-            window.balanceCharacterDeps = Promise.all([
-                import('https://esm.sh/three@0.160.0?target=es2020'),
-                import('https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js?target=es2020'),
-                import('https://esm.sh/three@0.160.0/examples/jsm/loaders/DRACOLoader.js?target=es2020')
-            ]).then(function (modules) {
-                window.THREE = modules[0];
-                window.GLTFLoader = modules[1].GLTFLoader;
-                window.DRACOLoader = modules[2].DRACOLoader;
-                document.documentElement.setAttribute('data-balance-character-deps', 'ready');
-                window.dispatchEvent(new Event('balance:character-deps-ready'));
-                return true;
-            }).catch(function (err) {
-                document.documentElement.setAttribute('data-balance-character-deps', 'failed');
-                document.documentElement.setAttribute('data-balance-character-deps-error', err && err.message ? err.message.slice(0, 180) : 'unknown');
-                console.warn('Balance character dependencies failed to load', err);
-                return false;
-            });
-
-            return window.balanceCharacterDeps;
-        };
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.min.js" defer></script>
-    <script src="lib/avatar3d.js?v=balance-character-loader-1" defer></script>
-    <script src="balance-character-live.js?v=20260911-fast" defer></script>
 <link rel="stylesheet" href="/site-navigation.css?v=20261201">
 <link rel="stylesheet" href="/learn-intro-price.css?v=20260909">
 <link rel="stylesheet" href="/learn-phone-gallery.css?v=20260911">
-<link rel="stylesheet" href="/balance-app-page.css?v=20260929-safe">
+<link rel="stylesheet" href="/balance-app-page.css?v=20261218-static-character">
 <script src="/learn-phone-gallery.js?v=20260911" defer></script>
 <link rel="stylesheet" href="/course-journey.css?v=20260910">
 <link rel="stylesheet" href="/learn-plan-details.css?v=20260911">
@@ -258,20 +222,8 @@
 
 <section class="section character-showcase reveal">
                 <div class="surface character-live-panel">
-                    <div class="fitgotchi-live-frame">
-                        <div id="balance-character-stage" class="fitgotchi-stage" role="img" aria-label="Live Balance character animation"></div>
-                        <div class="fitgotchi-loading" aria-live="polite">
-                            <div class="fitgotchi-loading-row">
-                                <span class="fitgotchi-loading-text">Loading character</span>
-                                <span class="fitgotchi-loading-percent">0%</span>
-                            </div>
-                            <div class="fitgotchi-loading-track" aria-hidden="true">
-                                <span class="fitgotchi-loading-fill"></span>
-                            </div>
-                        </div>
-                    </div>
+                    <img class="character-preview" src="/photos/balance-character-shot.jpg" alt="Balance character, levels and rewards in the app" width="645" height="1398" loading="lazy" decoding="async">
                     <div class="character-live-copy">
-                        <span class="label">live character</span>
                         <h2 class="section-title">Your character makes progress feel visible.</h2>
                         <p class="section-text">
                             Level ups, XP, streaks, unlocks, battles, and rewards all feed into the same loop. It gives the work a little face, so consistency feels like something is actually growing.
