@@ -23,11 +23,15 @@ test('both clean routes precede the login fallback',()=>{
 });
 
 test('marketing menu has one booking destination',()=>{
- for(const file of ['balance.html','bio.html','book.html','coaching.html','tweed-south.html']){
+ for(const file of ['balance.html','bio.html','book.html','coaching.html','tweed-south.html','account.html','clients.html','fitness-coaching.html','journey.html','plant-based-challenge.html','plant-based-fitness.html']){
   const nav=read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
   assert.equal((nav.match(/href="\/book-now"[^>]*>Book now/g)||[]).length,1);
   assert.doesNotMatch(nav,/Book a call|Book a session/i);
-  assert.match(read(file),/site-navigation\.js\?v=20261217-book-now/);
+  assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(match => [match[1],match[2]]), [
+   ['/bio','Home'], ['/coaching','Coaching'], ['/founders','Balance Learn'], ['/clients','Results'],
+   ['/journey',"Shannon's Story"], ['/','Balance App'], ['/book-now','Book now'], ['/account.html','My Account']
+  ]);
+  assert.match(read(file),/site-navigation\.js\?v=20261218-unified-menu/);
  }
 });
 

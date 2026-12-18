@@ -19,6 +19,12 @@
         book.textContent = 'Book now';
         if (!book.parentNode) nav.append(book);
         books.forEach(link => link.remove());
+        // Keep the same order as the Home menu, including on older cached pages.
+        const menuPaths = ['/bio', '/coaching', '/founders', '/clients', '/journey', '/', '/book-now', '/account'];
+        for (const path of menuPaths) {
+            const link = findDestination(path);
+            if (link) nav.append(link);
+        }
         const current = location.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
         const destination = ['/book', '/tweed-south', '/book-now'].includes(current) ? '/book-now'
             : current === '/plant-based-fitness' ? '/founders'
