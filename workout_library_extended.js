@@ -1519,7 +1519,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             difficulty: "Beginner",
             equipment: ["Dumbbells"],
             exercises: [
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "12", desc: "Back thickness" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "12", desc: "Back thickness" },
               { name: "Dumbbell Single Arm Row", sets: 3, reps: "12/side", desc: "Unilateral back" },
               { name: "Dumbbell Reverse Fly", sets: 3, reps: "15", desc: "Rear delts and upper back" },
               { name: "Dumbbell Shrug", sets: 3, reps: "15", desc: "Trap development" },
@@ -1549,7 +1549,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             difficulty: "Intermediate",
             equipment: ["Dumbbells"],
             exercises: [
-              { name: "Dumbbell Bent Over Row", sets: 5, reps: "12", desc: "Back foundation" },
+              { name: "Dumbbell Two-Handed Row", sets: 5, reps: "12", desc: "Back foundation" },
               { name: "Dumbbell Single Arm Row", sets: 4, reps: "12/side", desc: "Unilateral focus" },
               { name: "Dumbbell Pullover", sets: 3, reps: "12", desc: "Lat stretch" },
               { name: "Dumbbell Reverse Fly", sets: 3, reps: "15", desc: "Upper back" },
@@ -1565,7 +1565,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             equipment: ["Dumbbells", "Pull-up bar"],
             exercises: [
               { name: "Pull Up", sets: 4, reps: "10", desc: "Vertical pull" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10", desc: "Heavy horizontal pull" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10", desc: "Heavy horizontal pull" },
               { name: "Dumbbell Single Arm Row", sets: 4, reps: "10/side", desc: "Unilateral strength" },
               { name: "Dumbbell Pullover", sets: 3, reps: "12", desc: "Lat work" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "10", desc: "Heavy biceps" },
@@ -1579,7 +1579,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             difficulty: "Intermediate",
             equipment: ["Dumbbells"],
             exercises: [
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "12", desc: "Back work" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "12", desc: "Back work" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "12", desc: "Bicep work" },
               { name: "Dumbbell Single Arm Row", sets: 3, reps: "12/side", desc: "Unilateral back" },
               { name: "Dumbbell Hammer Curl", sets: 3, reps: "12", desc: "Brachialis" },
@@ -1594,7 +1594,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             difficulty: "Advanced",
             equipment: ["Dumbbells"],
             exercises: [
-              { name: "Dumbbell Bent Over Row", sets: 5, reps: "15", desc: "Back volume" },
+              { name: "Dumbbell Two-Handed Row", sets: 5, reps: "15", desc: "Back volume" },
               { name: "Dumbbell Single Arm Row", sets: 4, reps: "15/side", desc: "Unilateral volume" },
               { name: "Dumbbell Pullover", sets: 4, reps: "15", desc: "Lat stretch and pump" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "15", desc: "Bicep volume" },
@@ -1624,7 +1624,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             difficulty: "Advanced",
             equipment: ["Dumbbells"],
             exercises: [
-              { name: "Dumbbell Bent Over Row", sets: 5, reps: "8", desc: "Heavy back" },
+              { name: "Dumbbell Two-Handed Row", sets: 5, reps: "8", desc: "Heavy back" },
               { name: "Dumbbell Single Arm Row", sets: 4, reps: "8/side", desc: "Unilateral strength" },
               { name: "Dumbbell Pullover", sets: 4, reps: "10", desc: "Lat builder" },
               { name: "Dumbbell Reverse Fly", sets: 4, reps: "12", desc: "Upper back" },
@@ -1639,7 +1639,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             difficulty: "Beginner",
             equipment: ["Dumbbells"],
             exercises: [
-              { name: "Dumbbell Bent Over Row", sets: 3, reps: "12", desc: "Learn row pattern" },
+              { name: "Dumbbell Two-Handed Row", sets: 3, reps: "12", desc: "Learn row pattern" },
               { name: "Dumbbell Single Arm Row", sets: 3, reps: "10/side", desc: "Controlled movement" },
               { name: "Dumbbell Reverse Fly", sets: 3, reps: "12", desc: "Upper back" },
               { name: "Dumbbell Bicep Curl", sets: 3, reps: "12", desc: "Bicep foundation" },
@@ -1655,7 +1655,7 @@ const WORKOUT_LIBRARY_EXTENDED = {
             equipment: ["Dumbbells", "Pull-up bar"],
             exercises: [
               { name: "Pull Up", sets: 4, reps: "10", desc: "Vertical pull" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "12", desc: "Horizontal pull" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "12", desc: "Horizontal pull" },
               { name: "Dumbbell Single Arm Row", sets: 4, reps: "12/side", desc: "Unilateral" },
               { name: "Dumbbell Pullover", sets: 3, reps: "12", desc: "Lat stretch" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "12", desc: "Biceps" },

@@ -15289,7 +15289,7 @@ window.WORKOUT_DB = {
                 exercises: [
                     { name: 'Dumbbell Squat to Press', sets: 4, reps: '12', desc: 'Full body compound' },
                     { name: 'Dumbbell Deadlift', sets: 4, reps: '12', desc: 'Posterior chain' },
-                    { name: 'Dumbbell Bent Over Row', sets: 3, reps: '12', desc: 'Back thickness' },
+                    { name: 'Dumbbell Two-Handed Row', sets: 3, reps: '12', desc: 'Back thickness' },
                     { name: 'Dumbbell Walking Lunge', sets: 3, reps: '10/leg', desc: 'Dynamic lower body' },
                     { name: 'Dumbbell Push Press', sets: 3, reps: '10-12', desc: 'Explosive shoulder' },
                     { name: 'Dumbbell Renegade Row', sets: 3, reps: '10/side', desc: 'Core and back' }
@@ -15311,7 +15311,7 @@ window.WORKOUT_DB = {
             {
                 title: 'Pull Day',
                 exercises: [
-                    { name: 'Dumbbell Bent Over Row', sets: 4, reps: '12', desc: 'Back width and thickness' },
+                    { name: 'Dumbbell Two-Handed Row', sets: 4, reps: '12', desc: 'Back width and thickness' },
                     { name: 'Dumbbell Single Arm Bent Over Row', sets: 3, reps: '12/side', desc: 'Unilateral back' },
                     { name: 'Dumbbell Reverse Fly', sets: 3, reps: '12-15', desc: 'Rear deltoid' },
                     { name: 'Dumbbell Bicep Curl', sets: 3, reps: '12-15', desc: 'Bicep mass' },

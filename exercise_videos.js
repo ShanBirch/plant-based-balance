@@ -1232,7 +1232,7 @@ const EXERCISE_VIDEOS = {
   "Dumbbell B\u2011Stance RDL to Row": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/986a5b92dab3a6d62f6f7f73.mp4",
   "Dumbbell Bent Over Row to Tricep Kickback": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/87afedb6b3ce0662c876a7f9.mp4",
   "Dumbbell Bent over row to Rear Fly": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/75b432fc64c791fa9774fa68.mp4",
-  "Dumbbell Bent Over Row": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/9ba179d8a01755cf4ffbac1c.mp4",
+  "Dumbbell Two-Handed Row": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/9ba179d8a01755cf4ffbac1c.mp4",
   "Dumbbell Bent over Low Row to High Row": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/9acf3eb5977a6be375184fc9.mp4",
   "Dumbbell Arnold Shoulder Press": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/9d3a248bf7cb1713ab4e37ae.mp4",
   "Dumbbell Alternating Tricep Press": "https://f005.backblazeb2.com/file/plantbasedbalancestories/balance-social/app-exercise-videos/phone-v1/fd431cf6ce5a102c5094bd9d.mp4",
@@ -2397,6 +2397,13 @@ const EXERCISE_VIDEOS = {
 // showing that incorrect name as a separate exercise in library searches.
 Object.defineProperty(EXERCISE_VIDEOS, "Cable Chest Flys", {
   value: EXERCISE_VIDEOS["Cable Chest Press"],
+  enumerable: false,
+  configurable: true
+});
+
+// Older saved workouts can resolve the original catalog name without listing it twice.
+Object.defineProperty(EXERCISE_VIDEOS, "Dumbbell Bent Over Row", {
+  value: EXERCISE_VIDEOS["Dumbbell Two-Handed Row"],
   enumerable: false,
   configurable: true
 });

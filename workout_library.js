@@ -233,7 +233,7 @@ const WORKOUT_LIBRARY = {
             difficulty: "Intermediate",
             equipment: ["Cable", "Dumbbells"],
             exercises: [
-              { name: "Dumbbell Bent Over Row", sets: 3, reps: "6 each side", desc: "Unilateral dumbbell row" },
+              { name: "Dumbbell Single Arm Bent Over Row", sets: 3, reps: "6 each side", desc: "Unilateral dumbbell row" },
               { name: "Seated Cable Row Wide Grip", sets: 3, reps: "10", desc: "Wide grip cable row" },
               { name: "Lat Pulldown Pause", sets: 3, reps: "10", desc: "1 sec pause at bottom" },
               { name: "Single Arm Straight Arm Lat Pulldown", sets: 3, reps: "10", desc: "Single arm lat isolation" },
@@ -2655,7 +2655,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "10-12", desc: "Chest compound" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Back rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Back rows" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "10-12", desc: "Shoulders" },
               { name: "Dumbbell Lateral Raise", sets: 4, reps: "12-15", desc: "Side delts" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "12-15", desc: "Biceps" }
@@ -2683,7 +2683,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "8-10", desc: "Heavy chest" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "8-10", desc: "Heavy rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "8-10", desc: "Heavy rows" },
               { name: "Dumbbell Standing Shoulder Press", sets: 4, reps: "8-10", desc: "Standing press" },
               { name: "Dumbbell Lateral Raise", sets: 4, reps: "10-12", desc: "Side delts" },
               { name: "Dumbbell Hammer Curl", sets: 4, reps: "10-12", desc: "Biceps" }
@@ -2697,7 +2697,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Floor Press", sets: 4, reps: "10-12", desc: "Chest press" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Back work" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Back work" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "10-12", desc: "Shoulders" },
               { name: "Dumbbell Front Raise", sets: 4, reps: "12-15", desc: "Front delts" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "12-15", desc: "Biceps" }
@@ -2739,7 +2739,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Floor Press", sets: 4, reps: "10-12", desc: "Floor press" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Rows" },
               { name: "Dumbbell Standing Shoulder Press", sets: 4, reps: "10-12", desc: "Standing press" },
               { name: "Dumbbell Lateral Raise", sets: 4, reps: "12-15", desc: "Side delts" },
               { name: "Dumbbell Overhead Tricep Extension", sets: 4, reps: "12-15", desc: "Triceps" }
@@ -2767,7 +2767,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Incline Bench Press", sets: 4, reps: "8-10", desc: "Heavy incline" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "8-10", desc: "Heavy back" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "8-10", desc: "Heavy back" },
               { name: "Dumbbell Arnold Press", sets: 4, reps: "8-10", desc: "Arnold press" },
               { name: "Dumbbell Lateral Raise", sets: 4, reps: "10-12", desc: "Side delts" },
               { name: "Dumbbell Skull Crusher", sets: 4, reps: "10-12", desc: "Triceps" }
@@ -2781,7 +2781,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "10-12", desc: "Chest press" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Back rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Back rows" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "10-12", desc: "Shoulders" },
               { name: "Dumbbell Bent Over Reverse Fly", sets: 4, reps: "12-15", desc: "Rear delts" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "12-15", desc: "Biceps" }
@@ -2823,7 +2823,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Floor Press", sets: 4, reps: "10-12", desc: "Floor press" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Back rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Back rows" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "10-12", desc: "Shoulders" },
               { name: "Dumbbell Front Raise", sets: 4, reps: "12-15", desc: "Front delts" },
               { name: "Dumbbell Skull Crusher", sets: 4, reps: "12-15", desc: "Triceps" }
@@ -2851,7 +2851,7 @@ const WORKOUT_LIBRARY = {
             equipment: ["Dumbbells"],
             exercises: [
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "8-10", desc: "Heavy bench" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "8-10", desc: "Heavy rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "8-10", desc: "Heavy rows" },
               { name: "Dumbbell Arnold Press", sets: 4, reps: "8-10", desc: "Heavy Arnold" },
               { name: "Dumbbell Lateral Raise", sets: 4, reps: "10-12", desc: "Side delts" },
               { name: "Dumbbell Overhead Tricep Extension", sets: 4, reps: "10-12", desc: "Triceps" }
@@ -3090,7 +3090,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Goblet Squat", sets: 4, reps: "10-12", desc: "Leg compound" },
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "10-12", desc: "Chest press" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Back rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Back rows" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "10-12", desc: "Shoulders" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "12-15", desc: "Biceps" }
             ]
@@ -3118,7 +3118,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Front Squat", sets: 4, reps: "8-10", desc: "Heavy quads" },
               { name: "Dumbbell Floor Press", sets: 4, reps: "8-10", desc: "Chest power" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "8-10", desc: "Heavy back" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "8-10", desc: "Heavy back" },
               { name: "Dumbbell Standing Shoulder Press", sets: 4, reps: "8-10", desc: "Standing press" },
               { name: "Dumbbell Hammer Curl", sets: 4, reps: "10-12", desc: "Biceps" }
             ]
@@ -3132,7 +3132,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Goblet Squat", sets: 4, reps: "12-15", desc: "Beginner squat" },
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "12-15", desc: "Chest" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "12-15", desc: "Back" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "12-15", desc: "Back" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "12-15", desc: "Shoulders" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "15-20", desc: "Biceps" }
             ]
@@ -3174,7 +3174,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Sumo Squat", sets: 4, reps: "10-12", desc: "Inner thigh focus" },
               { name: "Dumbbell Floor Press", sets: 4, reps: "10-12", desc: "Chest" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Back" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Back" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "10-12", desc: "Shoulders" },
               { name: "Dumbbell Overhead Tricep Extension", sets: 4, reps: "12-15", desc: "Triceps" }
             ]
@@ -3202,7 +3202,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Goblet Squat", sets: 4, reps: "8-10", desc: "Heavy goblet" },
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "8-10", desc: "Chest power" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "8-10", desc: "Heavy back" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "8-10", desc: "Heavy back" },
               { name: "Dumbbell Standing Shoulder Press", sets: 4, reps: "8-10", desc: "OHP" },
               { name: "Dumbbell Skull Crusher", sets: 4, reps: "10-12", desc: "Triceps" }
             ]
@@ -3216,7 +3216,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Stationary Lunge", sets: 4, reps: "10-12 each", desc: "Basic lunges" },
               { name: "Dumbbell Floor Press", sets: 4, reps: "12-15", desc: "Floor press" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "12-15", desc: "Back rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "12-15", desc: "Back rows" },
               { name: "Dumbbell Seated Shoulder Press", sets: 4, reps: "12-15", desc: "Shoulders" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "15-20", desc: "Biceps" }
             ]
@@ -3258,7 +3258,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Walking Lunge", sets: 4, reps: "10-12 each", desc: "Lunges" },
               { name: "Dumbbell Floor Press", sets: 4, reps: "10-12", desc: "Chest" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "10-12", desc: "Back" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "10-12", desc: "Back" },
               { name: "Dumbbell Bent Over Reverse Fly", sets: 4, reps: "12-15", desc: "Rear delts" },
               { name: "Dumbbell Bicep Curl", sets: 4, reps: "12-15", desc: "Biceps" }
             ]
@@ -3286,7 +3286,7 @@ const WORKOUT_LIBRARY = {
             exercises: [
               { name: "Dumbbell Bulgarian Split Squat", sets: 4, reps: "8-10 each", desc: "Advanced unilateral" },
               { name: "Dumbbell Flat Bench Press", sets: 4, reps: "8-10", desc: "Power chest" },
-              { name: "Dumbbell Bent Over Row", sets: 4, reps: "8-10", desc: "Heavy rows" },
+              { name: "Dumbbell Two-Handed Row", sets: 4, reps: "8-10", desc: "Heavy rows" },
               { name: "Dumbbell Standing Shoulder Press", sets: 4, reps: "8-10", desc: "Standing OHP" },
               { name: "Dumbbell Skull Crusher", sets: 4, reps: "10-12", desc: "Triceps" }
             ]

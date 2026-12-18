@@ -12998,7 +12998,7 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261219-coach-access&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261219-two-handed-row&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13040,7 +13040,7 @@ if (window._pbbIsIOSSafari) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261219-coach-access&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261219-two-handed-row&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13059,7 +13059,7 @@ if (window._pbbIsIOSSafari) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261219-coach-access"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261219-two-handed-row"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -19385,7 +19385,7 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             window.ensureBalanceExerciseCatalog().catch(() => {});
-            var scripts = ['workout_library.js', 'workout_library_extended.js?v=1-mat-only-prebuilt'];
+            var scripts = ['workout_library.js?v=20261219-two-handed-row', 'workout_library_extended.js?v=1-mat-only-prebuilt'];
             var loaded = 0;
             scripts.forEach(function(src) {
                 var s = document.createElement('script');
@@ -19405,7 +19405,7 @@ if (window._pbbIsIOSSafari) {
     }, { once: true });
 } else {
     document.write('<script src="' + balanceExerciseCatalogSrc + '"><\/script>');
-    document.write('<script src="workout_library.js"><\/script>');
+    document.write('<script src="workout_library.js?v=20261219-two-handed-row"><\/script>');
     document.write('<script src="workout_library_extended.js?v=1-mat-only-prebuilt"><\/script>');
 }
 </script>

@@ -30,7 +30,7 @@ const UPPER_A = {
   category: 'home_weights',
   exercises: [
     { name: 'Dumbbell Floor Press', sets: 4, reps: '8-10', desc: 'Chest compound — elbows stop at floor' },
-    { name: 'Dumbbell Bent Over Row', sets: 4, reps: '8-10', desc: 'Back compound' },
+    { name: 'Dumbbell Two-Handed Row', sets: 4, reps: '8-10', desc: 'Back compound' },
     { name: 'Dumbbell Seated Shoulder Press', sets: 3, reps: '10-12', desc: 'Shoulders' },
     { name: 'Dumbbell Lateral Raise', sets: 3, reps: '12-15', desc: 'Side delts' },
     { name: 'Dumbbell Bicep Curl', sets: 3, reps: '12-15', desc: 'Biceps' },
