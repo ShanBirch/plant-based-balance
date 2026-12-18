@@ -7,3 +7,19 @@
  body .balance-menu-drawer { padding-top:calc(14px + var(--results-safe-top)); padding-bottom:calc(24px + var(--results-safe-bottom)); }
  .client-story-card { scroll-margin-top:calc(100px + var(--results-safe-top)); }
 }
+
+/* Keep every client story in reading order on both phones and desktop. */
+.client-story-list { width: min(700px, 100%); }
+.client-story-card, .client-story-card:nth-child(even) { grid-template-columns: minmax(0, 1fr); }
+.client-story-card > .client-story-name {
+    margin: 0;
+    padding: clamp(20px, 4vw, 32px);
+    font-size: clamp(1.75rem, 4vw, 2.65rem);
+    color: var(--text-main);
+    -webkit-text-fill-color: var(--text-main);
+}
+.client-story-card > .client-story-image { min-height: 0; aspect-ratio: auto; order: 0; }
+.client-story-card > .client-story-image img { height: auto; max-height: 600px; object-fit: contain; }
+.client-story-card .client-story-content > .section-kicker + p { margin-top: 0; }
+.client-result-story { width: min(700px, 100%); margin: 0 auto 22px; }
+.client-result-story .client-result-card img { max-height: 600px; object-fit: contain; }
