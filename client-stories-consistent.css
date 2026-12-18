@@ -21,5 +21,5 @@
 .client-story-card > .client-story-image { min-height: 0; aspect-ratio: auto; order: 0; }
 .client-story-card > .client-story-image img { height: auto; max-height: 600px; object-fit: contain; }
 .client-story-card .client-story-content > .section-kicker + p { margin-top: 0; }
-.client-result-story { width: min(700px, 100%); margin: 0 auto 22px; }
-.client-result-story .client-result-card img { max-height: 600px; object-fit: contain; }
+/* The Christy and Beck photo contains narrow dark borders in its source. */
+.client-story-card > .client-photo-trim { clip-path: inset(0.23% 0 0.52%); }
