@@ -8244,6 +8244,15 @@ async function loadDirectMessages(recipientId) {
             const isSent = msg.sender_id === userId;
             const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+            const pdfMatch = String(msg.message || '').match(/^\[PDF:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]$/);
+            if (pdfMatch) {
+                return `
+                    <div style="display:flex;justify-content:${isSent ? 'flex-end' : 'flex-start'};margin-bottom:12px;">
+                        <button type="button" data-dm-pdf-id="${pdfMatch[1]}" onclick="window.downloadDmPdf(this)" style="max-width:88%;min-height:44px;border:1px solid #b78a2e;border-radius:14px;padding:10px 14px;background:#fff8e7;color:#30250f;-webkit-text-fill-color:#30250f;font-weight:700;cursor:pointer;">Download PDF <span style="font-weight:400;margin-left:5px;">${time}</span></button>
+                    </div>
+                `;
+            }
+
             // Check if it's a photo message
             const photoMatch = msg.message.match(/^\[PHOTO:(.+)\]$/);
             if (photoMatch) {
@@ -9332,6 +9341,77 @@ async function prepareChatPhoto(file) {
         URL.revokeObjectURL(objectUrl);
     }
 }
+
+// Send original documents in private DMs; never use the public photo upload.
+let dmPdfSending = false;
+async function handleDmAttachment(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return sendChatPhoto('dm', input);
+    input.value = '';
+    if (dmPdfSending) return;
+    const recipient = currentDMRecipient?.id;
+    if (!recipient || !window.currentUser?.id) return;
+    if (!/\.pdf$/i.test(file.name) || !file.size || file.size > 2 * 1024 * 1024 || file.name.length > 130) {
+        showToast('Choose a PDF under 2 MB.', 'error');
+        return;
+    }
+    const recipientName = String(currentDMRecipient.name || 'this person');
+    if (!window.confirm('Send ' + file.name + ' to ' + recipientName + '?')) return;
+    dmPdfSending = true;
+    const button = document.getElementById('dm-photo-btn');
+    if (button) button.disabled = true;
+    try {
+        const { data } = await window.supabaseClient.auth.getSession();
+        const token = data?.session?.access_token;
+        if (!token || currentDMRecipient?.id !== recipient) throw new Error('Sign in and reopen this conversation.');
+        const response = await fetch('/api/private-dm-pdf?recipient=' + encodeURIComponent(recipient), {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/pdf', 'X-Balance-PDF-Name': encodeURIComponent(file.name) },
+            body: file,
+            cache: 'no-store'
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.id) throw new Error(result.error || 'Could not confirm the send. Check the conversation before trying again.');
+        showToast('PDF sent.');
+        if (currentDMRecipient?.id === recipient) await loadDirectMessages(recipient);
+    } catch (error) {
+        showToast(error.message || 'Could not send the PDF.', 'error');
+    } finally {
+        if (button) button.disabled = false;
+        dmPdfSending = false;
+    }
+}
+window.handleDmAttachment = handleDmAttachment;
+
+async function downloadDmPdf(button) {
+    const id = button?.dataset?.dmPdfId;
+    if (!/^[0-9a-f-]{36}$/.test(id || '') || button.disabled) return;
+    button.disabled = true;
+    try {
+        const { data } = await window.supabaseClient.auth.getSession();
+        const token = data?.session?.access_token;
+        if (!token) throw new Error('Sign in again to download the PDF.');
+        const response = await fetch('/api/private-dm-pdf?id=' + encodeURIComponent(id), {
+            headers: { Authorization: 'Bearer ' + token }, cache: 'no-store'
+        });
+        if (!response.ok || response.headers.get('content-type') !== 'application/pdf') throw new Error('Could not open this PDF.');
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = response.headers.get('x-balance-pdf-name') || 'Balance-document.pdf';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    } catch (error) {
+        showToast(error.message || 'Could not open this PDF.', 'error');
+    } finally {
+        button.disabled = false;
+    }
+}
+window.downloadDmPdf = downloadDmPdf;
 
 // Send a photo attachment in a chat (DM or group)
 async function sendChatPhoto(chatType, fileInput) {
