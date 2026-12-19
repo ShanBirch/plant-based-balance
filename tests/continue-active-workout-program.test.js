@@ -34,12 +34,13 @@ test('an active calendar-based plan repeats its last prescription once its durat
   assert.equal(scope.getDateBasedCustomProgramWeekNumber(program, new Date('invalid')), null);
 });
 
-test('month calendar retains the assigned workout after phase expiry but excludes inactive or not-yet-started plans', () => {
+test('month calendar retains an active assignment before its start and after its phase ends', () => {
   scope.window.activeCustomProgramCache = program;
   const context = scope.getMonthlyCustomProgramContext(0, new Date('2026-12-21T12:00:00Z'));
   assert.equal(context.workout.name, 'Assigned strength');
   assert.equal(context.currentWeek, 12);
-  assert.equal(scope.getMonthlyCustomProgramContext(0, new Date('2026-09-22T12:00:00Z')), null);
+  assert.equal(scope.getMonthlyCustomProgramContext(0, '2026-09-22').workout.name, 'Assigned strength');
+  assert.equal(scope.getMonthlyCustomProgramContext(0, '2026-09-22').currentWeek, 1);
   scope.window.activeCustomProgramCache = { ...program, is_active: false };
   assert.equal(scope.getMonthlyCustomProgramContext(0, new Date('2026-12-21T12:00:00Z')), null);
 });
@@ -60,7 +61,52 @@ test('completion-gated workouts still use actual unique dates, capped at their p
 });
 
 test('weekly calendar, its workout launcher and Movement all resolve the same capped active-program week', () => {
-  assert.equal((source.match(/const currentWeek = getDateBasedCustomProgramWeekNumber\(activeCustomProgram(?:, (?:today|previewDate))?\);/g) || []).length, 3);
+  assert.equal((source.match(/const currentWeek = getDateBasedCustomProgramWeekNumber\(activeCustomProgram(?:, today)?\);/g) || []).length, 2);
+  assert.match(source, /const customContext = getMonthlyCustomProgramContext\(dayIndexFromMonday, previewDate\);/);
   assert.doesNotMatch(source, /currentWeek <= activeCustomProgram\.duration_weeks/);
   assert.match(source, /!isCoachSessionAvailable\(dayWorkout, previewDate\) && !window\.isAdminViewing/);
+});
+
+
+test('tapping Wednesday and starting the workout uses the same assigned session before the plan start', async () => {
+  class LocalDate extends Date {
+    constructor(...args) { super(...(args.length ? args : ['2026-12-20T12:00:00'])); }
+  }
+  const calls = [];
+  const plan = {
+    ...program,
+    start_date: '2027-01-04',
+    weekly_schedule: Array.from({ length: 7 }, (_, day) => ({
+      workout: { type: 'inline', name: day === 2 ? 'Wednesday Pull' : day === 4 ? 'Friday Legs' : 'Other', exercises: [{ name: day === 2 ? 'Pulldown' : 'Squat' }] }
+    }))
+  };
+  const runtime = {
+    Date: LocalDate,
+    window: { activeCustomProgramCache: plan, isAdminViewing: false },
+    getLocalDateString: date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    getWorkoutSourceDayIndex: (index, date) => {
+      // Simulate a different order for a later week to catch accidental use of today.
+      const key = typeof date === 'string' ? date : runtime.getLocalDateString(date);
+      return key === '2027-01-06' && index === 2 ? 4 : index;
+    },
+    getReplacementForDay: () => null,
+    openCalendarActionModal: (...args) => calls.push(args),
+    isCoachSessionAvailable: () => true,
+    getCustomProgramWorkoutWeekNumber: (workout, active, week) => week,
+    startInlineWorkout: workout => calls.push(workout),
+    showToast: text => { throw new Error(text); }
+  };
+  vm.createContext(runtime);
+  vm.runInContext(source.slice(weekStart, weekEnd) + source.slice(monthStart, source.indexOf('function renderMonthlyDayCell(', monthStart)) + source.slice(source.indexOf('window.openMonthlyDayDetail ='), source.indexOf("// Returns today's recommended workout")), runtime);
+  runtime.window.openMonthlyDayDetail('2026-12-16');
+  assert.deepEqual(calls[0], [2, 'Wednesday Pull', '2026-12-16']);
+  await runtime.window.openCalendarWorkout(calls[0][0], calls[0][2]);
+  assert.equal(calls[1].name, 'Wednesday Pull');
+  assert.equal(calls[1].exercises[0].name, 'Pulldown');
+  assert.equal(calls[1].currentWeek, 1);
+  runtime.window.isAdminViewing = true;
+  runtime.window.openMonthlyDayDetail('2027-01-06');
+  assert.deepEqual(calls[2], [2, 'Friday Legs', '2027-01-06']);
+  await runtime.window.openCalendarWorkout(calls[2][0], calls[2][2]);
+  assert.equal(calls[3].name, 'Friday Legs');
 });

@@ -3576,18 +3576,20 @@ function getMonthlyCustomProgramContext(dayIndex, date = new Date()) {
     const program = window.activeCustomProgramCache;
     if (!program || !program.is_active || !program.start_date) return null;
 
-    const targetDate = date instanceof Date ? date : new Date(date);
+    const targetDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? new Date(`${date}T12:00:00`)
+        : new Date(date);
     if (Number.isNaN(targetDate.getTime())) return null;
 
+    // An explicitly active plan is already assigned. Before its planned start,
+    // Week, Movement and the launcher expose week one; Month must do the same.
     const targetKey = getLocalDateString(targetDate);
-    const startKey = String(program.start_date).slice(0, 10);
-    if (!startKey || targetKey < startKey) return null;
 
     const targetDay = new Date(`${targetKey}T12:00:00`);
     const currentWeek = getDateBasedCustomProgramWeekNumber(program, targetDay);
     if (currentWeek === null) return null;
 
-    const sourceDayIndex = getWorkoutSourceDayIndex(dayIndex, date);
+    const sourceDayIndex = getWorkoutSourceDayIndex(dayIndex, targetDay);
     const scheduleEntry = (program.weekly_schedule || [])[sourceDayIndex];
     return { program, scheduleEntry, workout: scheduleEntry?.workout || null, currentWeek };
 }
@@ -3712,7 +3714,8 @@ function renderMonthlyDayCell(date, today, cycleStart, cycleLen, msPerDay, isBas
 
 // Open detail for a specific day from monthly calendar
 window.openMonthlyDayDetail = function(dateStr) {
-    const date = new Date(dateStr);
+    const date = new Date(`${dateStr}T12:00:00`);
+    if (Number.isNaN(date.getTime())) return;
     const today = new Date();
 
     // Calculate day index from Monday of that week
@@ -3836,64 +3839,61 @@ window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate)
     // Active custom program takes precedence over the equipment-based fallback
     // schedule so Start Workout launches the program the user actually sees on
     // the Cycle calendar.
-    const activeCustomProgram = window.activeCustomProgramCache;
-    if (activeCustomProgram && activeCustomProgram.is_active && activeCustomProgram.start_date) {
-        const previewDate = window.isAdminViewing && replacementDate
-            ? new Date(`${replacementDate}T12:00:00`)
-            : new Date();
-        const currentWeek = getDateBasedCustomProgramWeekNumber(activeCustomProgram, previewDate);
-
-        if (currentWeek !== null) {
-            const scheduleEntry = (activeCustomProgram.weekly_schedule || [])[sourceDayIndexFromMonday];
-            const dayWorkout = scheduleEntry?.workout;
-            if (dayWorkout) {
-                if (!isCoachSessionAvailable(dayWorkout, previewDate) && !window.isAdminViewing) { showToast('This added session starts in week three. Keep your usual classes and coaching check-in for now.'); return; }
-                if (dayWorkout.type === 'rest') {
-                    showToast('Today is a rest day. Enjoy your recovery!');
-                    return;
-                }
-                if (dayWorkout.type === 'activity') {
-                    if (typeof openLogActivityForm === 'function') {
-                        openLogActivityForm({
-                            activityType: dayWorkout.activityType || 'other',
-                            label: dayWorkout.name || '',
-                            durationMinutes: dayWorkout.durationMinutes || 30,
-                            intensity: dayWorkout.intensity || 'moderate',
-                            notes: 'Planned from Cycle'
-                        });
-                    } else {
-                        showToast(`${dayWorkout.name || 'Activity'} is scheduled here`);
-                    }
-                    return;
-                }
-                if (dayWorkout.type === 'inline' && typeof startInlineWorkout === 'function') {
-                    const workoutWeek = getCustomProgramWorkoutWeekNumber(dayWorkout, activeCustomProgram, currentWeek);
-                    startInlineWorkout({
-                        ...dayWorkout,
-                        currentWeek: workoutWeek,
-                        totalWeeks: activeCustomProgram.duration_weeks,
-                        programName: activeCustomProgram.program_name,
-                        switchProgramKey: activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null
-                    });
-                    return;
-                }
-                const categoryKey = dayWorkout.category || dayWorkout.type;
-                const subcategoryKey = dayWorkout.subcategory;
-                if (categoryKey && subcategoryKey && typeof WORKOUT_LIBRARY !== 'undefined') {
-                    const category = WORKOUT_LIBRARY[categoryKey];
-                    const sub = category?.subcategories?.[subcategoryKey];
-                    const workouts = sub?.workouts || [];
-                    if (workouts.length > 0 && typeof startLibraryWorkout === 'function') {
-                        // Rotate through the available workouts so a 6-week program
-                        // doesn't do the same session every week.
-                        const workout = workouts[(currentWeek - 1) % workouts.length];
-                        startLibraryWorkout(categoryKey, subcategoryKey, workout.id, activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null);
-                        return;
-                    }
-                    console.warn('Custom program workout not found in library:', categoryKey, subcategoryKey);
-                }
-            }
+    const previewDate = replacementDate ? new Date(`${replacementDate}T12:00:00`) : new Date();
+    const customContext = getMonthlyCustomProgramContext(dayIndexFromMonday, previewDate);
+    if (customContext) {
+        const { program: activeCustomProgram, currentWeek, workout: dayWorkout } = customContext;
+        if (!dayWorkout) {
+            showToast('Today is a rest day. Enjoy your recovery!');
+            return;
         }
+        if (!isCoachSessionAvailable(dayWorkout, previewDate) && !window.isAdminViewing) { showToast('This added session starts in week three. Keep your usual classes and coaching check-in for now.'); return; }
+        if (dayWorkout.type === 'rest') {
+            showToast('Today is a rest day. Enjoy your recovery!');
+            return;
+        }
+        if (dayWorkout.type === 'activity') {
+            if (typeof openLogActivityForm === 'function') {
+                openLogActivityForm({
+                    activityType: dayWorkout.activityType || 'other',
+                    label: dayWorkout.name || '',
+                    durationMinutes: dayWorkout.durationMinutes || 30,
+                    intensity: dayWorkout.intensity || 'moderate',
+                    notes: 'Planned from Cycle'
+                });
+            } else {
+                showToast(`${dayWorkout.name || 'Activity'} is scheduled here`);
+            }
+            return;
+        }
+        if (dayWorkout.type === 'inline' && typeof startInlineWorkout === 'function') {
+            const workoutWeek = getCustomProgramWorkoutWeekNumber(dayWorkout, activeCustomProgram, currentWeek);
+            await startInlineWorkout({
+                ...dayWorkout,
+                currentWeek: workoutWeek,
+                totalWeeks: activeCustomProgram.duration_weeks,
+                programName: activeCustomProgram.program_name,
+                switchProgramKey: activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null
+            });
+            return;
+        }
+        const categoryKey = dayWorkout.category || dayWorkout.type;
+        const subcategoryKey = dayWorkout.subcategory;
+        if (categoryKey && subcategoryKey && typeof WORKOUT_LIBRARY !== 'undefined') {
+            const category = WORKOUT_LIBRARY[categoryKey];
+            const sub = category?.subcategories?.[subcategoryKey];
+            const workouts = sub?.workouts || [];
+            if (workouts.length > 0 && typeof startLibraryWorkout === 'function') {
+                // Rotate through the available workouts so a 6-week program
+                // doesn't do the same session every week.
+                const workout = workouts[(currentWeek - 1) % workouts.length];
+                startLibraryWorkout(categoryKey, subcategoryKey, workout.id, activeCustomProgram.id ? 'coached/' + activeCustomProgram.id : null);
+                return;
+            }
+            console.warn('Custom program workout not found in library:', categoryKey, subcategoryKey);
+        }
+        showToast('This scheduled workout is unavailable. Please contact your coach.');
+        return;
     }
 
     // 1. Check if user qualifies for Gym Split (Male or Female)

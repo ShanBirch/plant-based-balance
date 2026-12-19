@@ -770,7 +770,7 @@ window.openCalendarActionModal = async function(dayIndex, workoutName, targetDat
     try {
         const activeProgram = window.activeCustomProgramCache;
         if (activeProgram && Array.isArray(activeProgram.weekly_schedule) && typeof getWorkoutSourceDayIndex === 'function') {
-            const sourceDayIndex = getWorkoutSourceDayIndex(dayIndex);
+            const sourceDayIndex = getWorkoutSourceDayIndex(dayIndex, dateStr);
             scheduledWorkoutType = activeProgram.weekly_schedule[sourceDayIndex]?.workout?.type || null;
         }
     } catch (e) {}
