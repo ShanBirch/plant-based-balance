@@ -7,6 +7,10 @@ type Slot = { start: string; end: string };
 type Store = (path: string, init?: RequestInit) => Promise<unknown>;
 
 const SOURCE = "tweed_south_pt";
+const REFERRALS = { snap_newsletter: "Snap Fitness newsletter" } as const;
+type Referral = keyof typeof REFERRALS;
+const pickReferral = (value: unknown): Referral | null =>
+    typeof value === "string" && Object.hasOwn(REFERRALS, value) ? value as Referral : null;
 const MARKER = "balance_tweed_intro_v1";
 const OFFERS = {
     intro: { amount: 7500, count: 2, minutes: 45, key: "TWEED_PT_STRIPE_PRICE_ID", title: "Tweed South PT intro pack" },
@@ -108,9 +112,11 @@ export function createTweedCheckout(deps: {
         if (prices.some((price, i) => !price.active || price.type !== (items[i].recurring ? "recurring" : "one_time") || price.currency !== "aud"
             || price.unit_amount !== items[i].amount || price.tax_behavior !== "inclusive"
             || (items[i].recurring && (price.recurring?.interval !== "week" || price.recurring?.interval_count !== 1)))) return json({ error: "booking_not_open" }, 503);
+        const referral = pickReferral(input.ref);
         const batch = randomUUID();
         const expires = Math.floor(Date.now() / 1000) + 32 * 60;
         const meta = { source: SOURCE, tweed_batch: batch, tweed_state: "held", tweed_expires: expires, tweed_price: priceId(offer), tweed_offer: offer, tweed_count: count,
+            ...(referral ? { tweed_referral: referral } : {}),
             ...(weekly ? { tweed_frequency: "weekly", tweed_weekly_count: weeklyCount } : {}) };
         try {
             // A single DB statement reserves every start or none. Stored windows include the buffer.
@@ -142,7 +148,8 @@ export function createTweedCheckout(deps: {
             automatic_tax: { enabled: true },
             adaptive_pricing: { enabled: false }, metadata: { purpose: MARKER, tweed_batch: batch },
             success_url: origin() + "/tweed-south#receipt=" + batch,
-            cancel_url: origin() + "/tweed-south?booking=" + (weekly ? "recurring" : offer === "intro" ? "intro" : "sessions") + "#cancelled",
+            cancel_url: origin() + "/tweed-south?booking=" + (weekly ? "recurring" : offer === "intro" ? "intro" : "sessions")
+                + (referral ? "&ref=" + encodeURIComponent(referral) : "") + "#cancelled",
         }, { idempotencyKey: "tweed-" + batch });
         if (!SID.test(checkout.id) || new URL(checkout.url).origin !== "https://checkout.stripe.com") throw Error("Invalid checkout destination");
         const persisted = weekly ? await rpc("tweed_weekly_bind_checkout", { p_batch: batch, p_session: checkout.id }) as Row[] : await patch(query("tweed_batch", batch) + "&metadata->>tweed_state=eq.held", {
@@ -193,6 +200,9 @@ export function createTweedCheckout(deps: {
         const first = bookings[0];
         const meta = first.metadata;
         if (meta.tweed_owner_notice || Date.parse(meta.tweed_paid_at) + 20 * 3600000 < Date.now()) return;
+        const referral = pickReferral(meta.tweed_referral);
+        const referralLabel = referral && bookings.every(row => row.metadata.tweed_referral === referral)
+            ? REFERRALS[referral] : null;
         const to = env("BOOKING_NOTIFY_EMAIL"), from = env("BOOKING_EMAIL_FROM"), key = env("RESEND_API_KEY");
         if (!EMAIL.test(to) || !from || !key) throw Error("Tweed booking alert is not configured");
         const result = await fetch("https://api.resend.com/emails", {
@@ -201,6 +211,7 @@ export function createTweedCheckout(deps: {
                 to: [to], from, subject: "Confirmed booking: " + labelFor(offer, bookings.length),
                 text: labelFor(offer, bookings.length) + " for " + clean(first.name, 120)
                     + (meta.tweed_contact_phone ? "\nPhone: " + meta.tweed_contact_phone : "")
+                    + (referralLabel ? "\nBooking link: " + referralLabel : "")
                     + (offer === "full" ? "\nArrange the 15-minute accountability check-in with this client." : "")
                     + "\n\n" + bookings.map(b => dateLabel(b.starts_at)).join("\n")
                     + "\nNSW local time. The sessions are in your Google Calendar.\n\n" + LOCATION,

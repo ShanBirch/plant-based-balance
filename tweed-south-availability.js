@@ -27,6 +27,8 @@
     const sessionType = byId("tweed-session-type");
     const zone = "Australia/Sydney";
     const checkoutUrl = "/api/booking/tweed-checkout";
+    const refs = new URLSearchParams(location.search).getAll("ref");
+    const referral = refs.length === 1 && refs[0] === "snap_newsletter" ? refs[0] : undefined;
     let memberKey = window.tweedWeeklyKey;
     if (!memberKey && location.hash === "#weekly") {
         try { memberKey = sessionStorage.getItem("balance-tweed-weekly"); } catch {}
@@ -364,7 +366,7 @@
         try {
             const response = await fetch(checkoutUrl, {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: data.get("name"), email: data.get("email"), website: data.get("website"), starts, offer: offer(), frequency: recurring() ? "weekly" : "once", weeklyCount: recurring() ? weeklyCount() : undefined })
+                body: JSON.stringify({ name: data.get("name"), email: data.get("email"), website: data.get("website"), starts, offer: offer(), frequency: recurring() ? "weekly" : "once", weeklyCount: recurring() ? weeklyCount() : undefined, ref: referral })
             });
             const result = await response.json();
             if (response.status === 409 && result.error === "slot_taken") {

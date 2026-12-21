@@ -81,3 +81,46 @@ test('booking page ends after the booking choices',()=>{
  assert.doesNotMatch(page, /Meet Shannon|<footer/);
  assert.match(page, /<\/section><\/section>\s*<\/main>/);
 });
+
+test('the intro link sends one allowlisted ref with the normal two-slot checkout', async () => {
+ const vm = require('node:vm');
+ const dates = ['2031-01-05T19:00:00.000Z', '2031-01-07T19:00:00.000Z'];
+ for (const [query, expected] of [['?ref=snap_newsletter','snap_newsletter'], ['?ref=someone%40example.invalid',undefined], ['?ref=snap_newsletter&ref=snap_newsletter',undefined], ['',undefined]]) {
+  const el = () => ({
+   handlers: {}, children: [], dataset: {}, classList: {toggle(){}},
+   addEventListener(key, fn){this.handlers[key]=fn;}, querySelector(){return this;}, querySelectorAll(){return [];},
+   setAttribute(){}, append(){}, replaceChildren(...xs){this.children=xs;}, focus(){}, scrollIntoView(){}, reportValidity(){return true;}
+  });
+  const elements = new Map();
+  const get = id => { if (!elements.has(id)) elements.set(id, el()); return elements.get(id); };
+  const location = new URL('https://balance.example/book-now' + query + '#intro');
+  let body, destination;
+  vm.runInNewContext(read('tweed-south-availability.js'), {
+   URL, URLSearchParams, AbortController, AbortSignal, location,
+   document: {getElementById:get, createElement:el},
+   window: {addEventListener(){}, location:{assign(url){destination=url;}}},
+   FormData: class {get(field){return {name:'Test Person',email:'test@example.invalid',website:''}[field];}},
+   fetch: async (path, init) => {
+    if (path === '/api/booking?source=tweed_south_pt&offer=intro') return {ok:true,json:async()=>({
+     calendarConnected:true, checkoutEnabled:true, slots:dates.map(start=>({start,end:start.replace('19:00','19:45')}))
+    })};
+    assert.equal(path, '/api/booking/tweed-checkout');
+    body = JSON.parse(init.body);
+    return {ok:true,status:201,json:async()=>({checkoutUrl:'https://checkout.stripe.com/c/pay/mock'})};
+   }
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(get('tweed-price').textContent, 'A$75');
+  const select = (id, el) => get(id).handlers.click({target:{closest:()=>el}});
+  for (const day of get('tweed-dates').children) {
+   select('tweed-dates', day);
+   select('tweed-slots', get('tweed-slots').children[0]);
+  }
+  get('tweed-payment-next').handlers.click();
+  await get('tweed-booking').handlers.submit({preventDefault(){}});
+  assert.deepEqual(body.starts, dates);
+  assert.equal(body.offer, 'intro');
+  assert.equal(body.ref, expected);
+  assert.equal(destination, 'https://checkout.stripe.com/c/pay/mock');
+ }
+});
