@@ -85,7 +85,7 @@
     var email = normalizeEmail(window.currentUser && window.currentUser.email);
     if (!email) return false;
     try {
-      if (typeof window.isBalanceAdminEmail === 'function' && window.isBalanceAdminEmail(email)) return true;
+      if (typeof window.isBalanceAdminEmail === 'function' && window.isBalanceAdminEmail(email, window.currentUser?.id)) return true;
     } catch (_) {}
     return SHANNON_EMAILS.indexOf(email) !== -1;
   }

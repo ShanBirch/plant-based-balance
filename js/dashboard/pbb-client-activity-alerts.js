@@ -40,7 +40,7 @@
       || user.is_test_account === true || user.app_metadata?.is_test_account === true
       || user.user_metadata?.is_test_account === true
       || (String(profile.id || profile.user_id || '') === userId() && profile.is_test_account === true)
-      || (typeof root.isBalanceAdminEmail === 'function' && root.isBalanceAdminEmail(user.email));
+      || (typeof root.isBalanceAdminEmail === 'function' && root.isBalanceAdminEmail(user.email, user.id));
   }
 
   function visible() {

@@ -3687,7 +3687,7 @@
         </div>
     </div>
 
-    <script src="/lib/supabase.js?v=20261219-coach-access"></script>
+    <script src="/lib/supabase.js?v=20261221-coach-identity"></script>
     <script src="/lib/voice-feedback-playback.js?v=20261011-playback"></script>
     <script>
         let allUsers = [], currentView = 'needs-you', analyticsData = null, currentConvoUserId = null, currentConvoTarget = null, convoTargetsCache = [], selectedDirectoryUserId = null;
@@ -3901,7 +3901,7 @@
         }
         function appStatsIsInternalUser(user, adminIds) {
             const email = String(user?.email || '').trim().toLowerCase();
-            const adminEmail = String(window.BALANCE_ADMIN_EMAIL || 'shannonbirch@cocospersonaltraining.com').toLowerCase();
+            const adminEmail = String(window.BALANCE_ADMIN_EMAIL || 'shannonrhysbirch@gmail.com').toLowerCase();
             return Boolean(user?.is_test_account || (user?.id && adminIds.has(user.id)) || email === adminEmail);
         }
         async function appStatsFetchUsers() {
@@ -7407,7 +7407,7 @@
 
         async function resolveAdminCoachSenderId(receiverId) {
             const coachUser = await window.supabaseClient.auth.getUser();
-            const realCoachAccount = allUsers.find(u => u.email === 'shannonbirch@cocospersonaltraining.com');
+            const realCoachAccount = allUsers.find(u => u.email === 'shannonrhysbirch@gmail.com');
             const currentUser = coachUser?.data?.user;
             let senderId = realCoachAccount ? realCoachAccount.id : (currentUser?.id || '');
             if (senderId && senderId === receiverId) {
@@ -9297,7 +9297,7 @@
             openIgLeadModal(item.threadId);
         }
         // List of admin email addresses excluded from the linkable user pool.
-        const IG_LINK_ADMIN_EMAILS = ['shannonbirch@cocospersonaltraining.com'];
+        const IG_LINK_ADMIN_EMAILS = ['shannonrhysbirch@gmail.com', 'shannonrhysbirch+balance-secondary@gmail.com'];
 
         // Render the "Linked app user" section in the lead modal. Shows the
         // currently linked user (if any) with an unlink button, otherwise a
@@ -9614,7 +9614,7 @@
             ch.appendChild(logs); ch.scrollTop = ch.scrollHeight;
 
             try {
-                const realCoachAccount = allUsers.find(u => u.email === 'shannonbirch@cocospersonaltraining.com');
+                const realCoachAccount = allUsers.find(u => u.email === 'shannonrhysbirch@gmail.com');
                 const coachUser = await window.supabaseClient.auth.getUser();
                 const coachId = realCoachAccount?.id || coachUser?.data?.user?.id;
                 if (!coachId) throw new Error('Could not determine coach user ID');
@@ -22127,7 +22127,7 @@
             try {
                 // Get coach ID — same pattern as the working AI Coach send function
                 const coachUser = await window.supabaseClient.auth.getUser();
-                const realCoachAccount = allUsers.find(u => u.email === 'shannonbirch@cocospersonaltraining.com');
+                const realCoachAccount = allUsers.find(u => u.email === 'shannonrhysbirch@gmail.com');
                 const currentUser = coachUser?.data?.user;
                 let senderId = realCoachAccount ? realCoachAccount.id : (currentUser?.id || '');
                 if (!senderId) throw new Error('Not logged in');
@@ -23141,7 +23141,7 @@
             const available = allUsers.filter(u => {
                 if (assignedIds.has(u.id)) return false;
                 // Don't show admin accounts
-                const adminEmails = ['shannonbirch@cocospersonaltraining.com'];
+                const adminEmails = ['shannonrhysbirch@gmail.com', 'shannonrhysbirch+balance-secondary@gmail.com'];
                 if (adminEmails.includes(u.email)) return false;
                 if (!search) return true;
                 return (u.name || '').toLowerCase().includes(search) || (u.email || '').toLowerCase().includes(search);
