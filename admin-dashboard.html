@@ -306,6 +306,63 @@
         .app-stats-refresh:hover { border-color:#cbd5e1; background:#f8fafc; }
         .app-stats-note { color:#64748b; font-size:0.74rem; font-weight:700; line-height:1.4; margin-top:8px; }
         .app-stats-table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+        #app-stats { color:var(--admin-text); -webkit-text-fill-color:currentColor; }
+        #app-stats .stats-grid, #app-stats .analytics-section { margin-bottom:0; }
+        #app-stats .trend-table th { background:var(--admin-surface-2); }
+        #app-stats .trend-table td { color:var(--admin-text); font-variant-numeric:tabular-nums; }
+        #app-stats .trend-table :is(td,th):not(:first-child) { text-align:right; }
+        #app-stats .trend-table td:first-child { overflow-wrap:anywhere; font-weight:700; }
+        #app-stats .trend-table small { display:block; font-weight:500; }
+        #app-stats .app-stats-note { font-weight:500; line-height:1.5; }
+        #app-stats .app-stats-tab.active { box-shadow:inset 0 0 0 1px var(--admin-gold); }
+        #app-stats :is(button,summary):focus-visible { outline:2px solid var(--admin-success); outline-offset:1px; }
+        #app-stats .app-stats-refresh:disabled { opacity:0.65; cursor:progress; }
+        #app-stats .app-stats-refresh svg { width:14px; height:14px; }
+        #app-insights { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+        #app-insights > :first-child { grid-column:1/-1; }
+        #app-insights summary { color:var(--admin-success); font-weight:700; font-size:0.85rem; cursor:pointer; padding:10px 0; }
+        #app-insights .reach-bar { height:3px; border-radius:2px; display:block; margin-top:4px; background:var(--admin-gold); }
+        @media (max-width:1080px) {
+            #app-insights { grid-template-columns:minmax(0,1fr); }
+        }
+        @media (max-width:768px), (max-height:540px) and (max-width:1024px) {
+            body.app-stats-view {
+                --stats-top:max(42px, env(safe-area-inset-top, 0px));
+                --stats-left:max(10px, env(safe-area-inset-left, 0px));
+                --stats-right:max(10px, env(safe-area-inset-right, 0px));
+                --stats-bottom:max(24px, env(safe-area-inset-bottom, 0px));
+                overflow:hidden;
+            }
+            body.app-stats-view .main-content { padding:0; }
+            body.app-stats-view .sidebar { top:var(--stats-top); height:auto; bottom:var(--stats-bottom); padding-block:8px; }
+            #app-stats.section.active {
+                position:fixed; height:auto; top:calc(var(--stats-top) + 50px); bottom:var(--stats-bottom);
+                right:var(--stats-right); left:calc(220px + var(--stats-left));
+            }
+            #app-stats .app-stats-actions {
+                position:fixed; top:var(--stats-top); left:calc(220px + var(--stats-left)); right:var(--stats-right);
+                flex-wrap:nowrap; justify-content:space-between; gap:4px;
+            }
+            #app-stats .app-stats-tabs { flex-wrap:nowrap; flex:1; max-width:320px; }
+            #app-stats .app-stats-tab { padding:6px 4px; min-height:34px; flex:1; }
+            #app-stats .app-stats-refresh { min-height:40px; padding:6px 8px; }
+            #app-stats .analytics-section, #app-stats .app-stats-header { padding:12px; }
+            #app-stats .app-stats-shell, #app-insights { gap:10px; }
+            #app-stats .trend-table :is(td,th) { padding:8px 4px; }
+            #app-stats .trend-table th { font-size:0.66rem; letter-spacing:0; }
+            #app-stats .trend-bar { max-width:12vw; }
+        }
+        @media (min-width:769px) and (max-height:540px) and (max-width:1024px) {
+            body.app-stats-view .sidebar { left:env(safe-area-inset-left, 0px); }
+            #app-stats .stats-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+            #app-stats .stat-card { padding:10px; }
+        }
+        @media (max-width:768px) {
+            body.app-stats-view .hamburger { top:var(--stats-top); left:var(--stats-left); }
+            body.app-stats-view .sidebar { padding-top:52px; padding-left:var(--stats-left); }
+            #app-stats.section.active { left:var(--stats-left); }
+            #app-stats .app-stats-actions { left:calc(var(--stats-left) + 48px); }
+        }
         .app-stats-recent-list { display:flex; flex-direction:column; gap:8px; }
         .app-stats-person-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; border:1px solid #f1f5f9; border-radius:8px; padding:10px 12px; background:#fff; }
         .app-stats-person-row strong { display:block; font-size:0.86rem; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -696,7 +753,6 @@
             .warmth-chip .wc-val { font-size: 1.1rem; }
             .conv-card .conv-val { font-size: 1.2rem; }
             .content-radar-header { padding:14px; }
-            #app-stats.section.active,
             #customer-engagement.section.active { height: calc(100dvh - 74px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
             #content-radar.section.active,
             #content-performance.section.active { height: calc(100dvh - 74px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
@@ -2881,10 +2937,10 @@
                         <div class="app-stats-header">
                             <div class="app-stats-title">
                                 <h2>App Stats</h2>
-                                <p id="app-stats-updated">Log ins by day, week and month.</p>
+                                <p id="app-stats-updated">Usage and opening speed</p>
                             </div>
                             <div class="app-stats-actions">
-                                <div class="app-stats-tabs" role="tablist" aria-label="App stats time range">
+                                <div class="app-stats-tabs" role="group" aria-label="App stats time range">
                                     <button type="button" id="app-stats-tab-day" class="app-stats-tab active" onclick="setAppStatsView('day')">Day</button>
                                     <button type="button" id="app-stats-tab-week" class="app-stats-tab" onclick="setAppStatsView('week')">Week</button>
                                     <button type="button" id="app-stats-tab-month" class="app-stats-tab" onclick="setAppStatsView('month')">Month</button>
@@ -2901,13 +2957,14 @@
                         <div class="stat-card"><h3>Week</h3><div class="value" id="app-stats-week">-</div><p class="stat-sub">unique people</p></div>
                         <div class="stat-card"><h3>Month</h3><div class="value" id="app-stats-month">-</div><p class="stat-sub">unique people</p></div>
                     </div>
+                    <div id="app-insights" aria-live="polite" aria-busy="true"></div>
                     <div class="analytics-section">
-                        <h2 id="app-stats-breakdown-title">Daily log ins</h2>
+                        <h2 id="app-stats-breakdown-title">Daily app opens</h2>
                         <div id="app-stats-breakdown"><div class="loading">Loading app stats...</div></div>
                         <div class="app-stats-note" id="app-stats-source-note"></div>
                     </div>
                     <div class="analytics-section">
-                        <h2>Recent log ins</h2>
+                        <h2>Recent people</h2>
                         <div id="app-stats-recent"><div class="loading">Loading recent people...</div></div>
                     </div>
                 </div>
@@ -3861,9 +3918,9 @@
             document.getElementById('usage-bars').innerHTML=h;
         }
         const APP_STATS_VIEWS = {
-            day: { label: 'Day', days: 1, primaryLabel: 'People Today', breakdownTitle: 'Today log ins' },
-            week: { label: 'Week', days: 7, primaryLabel: 'People This Week', breakdownTitle: 'Daily log ins, last 7 days' },
-            month: { label: 'Month', days: 30, primaryLabel: 'People This Month', breakdownTitle: 'Daily log ins, last 30 days' }
+            day: { label: 'Today', days: 1, primaryLabel: 'People today', breakdownTitle: 'Today' },
+            week: { label: 'Last 7 days', days: 7, primaryLabel: 'Last 7 days', breakdownTitle: 'Daily totals, last 7 days' },
+            month: { label: 'Last 30 days', days: 30, primaryLabel: 'Last 30 days', breakdownTitle: 'Daily totals, last 30 days' }
         };
         const APP_STATS_DAY_MS = 24 * 60 * 60 * 1000;
         let appStatsView = 'day', appStatsSnapshot = null, appStatsLoadedAt = 0, appStatsLoading = false;
@@ -3904,21 +3961,38 @@
             const adminEmail = String(window.BALANCE_ADMIN_EMAIL || 'shannonrhysbirch@gmail.com').toLowerCase();
             return Boolean(user?.is_test_account || (user?.id && adminIds.has(user.id)) || email === adminEmail);
         }
-        async function appStatsFetchUsers() {
-            if (Array.isArray(allUsers) && allUsers.length) return allUsers;
-            const { data, error } = await window.supabaseClient
-                .from('users')
-                .select('id,name,email,last_login,created_at,is_test_account')
-                .order('last_login', { ascending: false, nullsFirst: false })
-                .limit(2000);
-            if (error) throw error;
-            return data || [];
+        // A range can be shorter than requested when the server caps the response.
+        // Use the first exact count and a stable order, including for identical timestamps.
+        async function appStatsPages(query) {
+            const rows = [];
+            let total;
+            do {
+                const { data, count, error } = await query(!rows.length ? { count: 'exact' } : {})
+                    .range(rows.length, rows.length + 999);
+                if (error) throw error;
+                if (!data?.length) break;
+                if (!rows.length) total = count;
+                rows.push(...data);
+            } while (rows.length < total);
+            return rows;
+        }
+        function appStatsFetchUsers() {
+            return appStatsPages(options => window.supabaseClient.from('users')
+                .select('id,name,email,last_login,is_test_account', options).order('id'));
+        }
+        function appStatsFetchOpens(maxStart) {
+            const until = new Date().toISOString();
+            return appStatsPages(options => window.supabaseClient.from('user_activity')
+                .select('user_id,activity_type,occurred_at', options)
+                .in('activity_type', ['login', 'page_view'])
+                .gte('occurred_at', maxStart).lte('occurred_at', until)
+                .order('occurred_at').order('id'));
         }
         async function appStatsFetchAdminIds() {
             try {
-                const { data, error } = await window.supabaseClient.from('admin_users').select('user_id');
-                if (error) throw error;
-                return new Set((data || []).map(row => row.user_id).filter(Boolean));
+                const admins = await appStatsPages(options => window.supabaseClient.from('admin_users')
+                    .select('user_id', options).order('user_id'));
+                return new Set(admins.map(row => row.user_id).filter(Boolean));
             } catch (e) {
                 console.warn('Failed to load admin ids for app stats:', e);
                 return new Set();
@@ -3926,13 +4000,11 @@
         }
         async function appStatsFetchActiveClients() {
             try {
-                const { data, error } = await window.supabaseClient
+                return await appStatsPages(options => window.supabaseClient
                     .from('coach_clients')
-                    .select('client_id,assigned_at,status,client:client_id(id,name,email,last_login,is_test_account)')
+                    .select('client_id,assigned_at,status,client:client_id(id,name,email,last_login,is_test_account)', options)
                     .eq('status', 'active')
-                    .limit(1000);
-                if (error) throw error;
-                return data || [];
+                    .order('client_id'));
             } catch (e) {
                 console.warn('Failed to load active clients for app stats:', e);
                 return [];
@@ -4092,13 +4164,17 @@
             const selected = snapshot.windows[appStatsView] || snapshot.windows.day;
             Object.keys(APP_STATS_VIEWS).forEach(key => {
                 const tab = document.getElementById(`app-stats-tab-${key}`);
-                if (tab) tab.classList.toggle('active', key === appStatsView);
+                if (tab) {
+                    tab.classList.toggle('active', key === appStatsView);
+                    tab.setAttribute('aria-pressed', String(key === appStatsView));
+                }
             });
             const updated = document.getElementById('app-stats-updated');
-            if (updated) updated.textContent = `Updated ${new Date(snapshot.generatedAt).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`;
+            if (updated) updated.textContent = `${config.label} · Updated ${new Date(snapshot.generatedAt).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`;
             document.getElementById('app-stats-primary-label').textContent = config.primaryLabel;
             document.getElementById('app-stats-primary').textContent = selected.unique;
-            document.getElementById('app-stats-primary-sub').textContent = `${selected.opens} app ${selected.opens === 1 ? 'open' : 'opens'}`;
+            document.getElementById('app-stats-primary-sub').textContent = snapshot.source === 'user_activity'
+                ? `${selected.opens} app ${selected.opens === 1 ? 'open' : 'opens'}` : 'latest logins only';
             document.getElementById('app-stats-today').textContent = snapshot.windows.day.unique;
             document.getElementById('app-stats-week').textContent = snapshot.windows.week.unique;
             document.getElementById('app-stats-month').textContent = snapshot.windows.month.unique;
@@ -4109,7 +4185,7 @@
             breakdown.innerHTML = `
                 <div class="app-stats-table-wrap">
                     <table class="trend-table">
-                        <thead><tr><th>Day</th><th>People</th><th>App opens</th></tr></thead>
+                        <thead><tr><th>Day</th><th>People</th><th>${snapshot.source === 'user_activity' ? 'App opens' : 'Last logins'}</th></tr></thead>
                         <tbody>
                             ${selected.buckets.map(row => `
                                 <tr>
@@ -4125,7 +4201,7 @@
             const note = document.getElementById('app-stats-source-note');
             if (note) {
                 note.textContent = snapshot.source === 'user_activity'
-                    ? 'Counting unique non-test, non-admin users with app activity rows. A person only counts once per day or period.'
+                    ? 'App opens count login and page view events. People count once per period. Admin and test accounts are excluded.'
                     : 'No recent app activity rows were available, so this is using users.last_login. Daily history can only show each person on their latest login day.';
             }
 
@@ -4173,7 +4249,7 @@
 
             const recent = document.getElementById('app-stats-recent');
             if (!selected.recent.length) {
-                recent.innerHTML = '<div class="loading">No log ins found for this range.</div>';
+                recent.innerHTML = '<div class="loading">No logins or page views in this period.</div>';
             } else {
                 recent.innerHTML = `<div class="app-stats-recent-list">${selected.recent.map(row => `
                     <div class="app-stats-person-row">
@@ -4187,17 +4263,91 @@
             }
             if (window.lucide) lucide.createIcons();
         }
+        const appInsightRanges = new Map();
+        function appInsightCount(value) {
+            return Number.isSafeInteger(value) && value >= 0 ? value.toLocaleString('en-AU') : '–';
+        }
+        function appInsightTime(ms) {
+            if (!Number.isFinite(ms) || ms < 0) return '–';
+            return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
+        }
+        function appInsightTable(label, headers, rows) {
+            const table = part => `<table class="trend-table" aria-label="${label}">
+                <thead><tr>${headers.map(title => `<th scope="col">${title}</th>`).join('')}</tr></thead>
+                <tbody>${part.join('')}</tbody></table>`;
+            if (!rows.length) return '<p class="app-stats-note">No activity recorded in this period.</p>';
+            return table(rows.slice(0, 8)) + (rows.length > 8
+                ? `<details><summary>${rows.length - 8} more ${label}</summary>${table(rows.slice(8))}</details>` : '');
+        }
+        function renderAppInsights({ features, actions, speed }) {
+            const byReach = [...features].sort((a, b) => b.people - a.people || b.taps - a.taps);
+            const byTaps = [...actions].sort((a, b) => b.taps - a.taps || b.people - a.people);
+            const peak = Math.max(1, byReach[0]?.people || 0);
+            const timing = (title, count, median, p90) => `<tr>
+                <td>${title}</td><td>${appInsightCount(count)}</td>
+                <td><strong>${appInsightTime(median)}</strong></td><td>${appInsightTime(p90)}</td></tr>`;
+            return `<section class="analytics-section">
+                <h2>Opening speed</h2>
+                ${speed.ready || speed.paint_count
+                    ? appInsightTable('loading times', ['Stage', 'Samples', 'Median', 'P90'], [
+                        timing('First content', speed.paint_count, speed.paint_p50, speed.paint_p90),
+                        timing('Dashboard ready', speed.ready, speed.ready_p50, speed.ready_p90)
+                    ])
+                    : '<p class="app-stats-note">Waiting for timing samples from the updated app.</p>'}
+                <p class="app-stats-note">${appInsightCount(speed.starts)} tracked starts. Timing varies by browser and app version. P90 is the time by which 90% reached each stage.</p>
+            </section>
+            <section class="analytics-section">
+                <h2>Feature usage</h2>
+                ${appInsightTable('features', ['Feature', 'People', 'Opens', 'Taps'], byReach.map(row => `<tr>
+                    <td>${adminEsc(row.feature)}<span class="reach-bar" style="width:${Math.round(100 * row.people / peak)}%"></span></td>
+                    <td><strong>${appInsightCount(row.people)}</strong></td>
+                    <td>${appInsightCount(row.opens)}</td><td>${appInsightCount(row.taps)}</td></tr>`))}
+                <p class="app-stats-note">People count once per feature. Opens count recorded screen visits. Earlier versions may show taps only.</p>
+            </section>
+            <section class="analytics-section">
+                <h2>Most tapped actions</h2>
+                ${appInsightTable('actions', ['Action', 'People', 'Taps'], byTaps.map(row => `<tr>
+                    <td>${adminEsc(row.action)}<small>${adminEsc(row.feature)}</small></td>
+                    <td>${appInsightCount(row.people)}</td><td><strong>${appInsightCount(row.taps)}</strong></td></tr>`))}
+                <p class="app-stats-note">Only recognised controls are listed. A tap can start an action without completing it.</p>
+            </section>`;
+        }
+        async function loadAppInsights(force = false) {
+            const target = document.getElementById('app-insights');
+            const range = appStatsView;
+            const since = appStatsWindowStart(range).toISOString();
+            let entry = appInsightRanges.get(range);
+            if (force || !entry || entry.since !== since || Date.now() - entry.at >= 60000) {
+                entry = { since, at: Date.now(), request: Promise.resolve().then(() =>
+                    window.supabaseClient.rpc('balance_app_insights', { p_since: since })) };
+                appInsightRanges.set(range, entry);
+            }
+            target.setAttribute('aria-busy', 'true');
+            target.innerHTML = '<div class="loading">Loading usage and speed…</div>';
+            // Ignore older requests after a range change or manual refresh.
+            const current = () => range === appStatsView && entry === appInsightRanges.get(range);
+            try {
+                const { data, error } = await entry.request;
+                if (error || !data) throw error || new Error('Missing app insights');
+                if (current()) target.innerHTML = renderAppInsights(data);
+            } catch (error) {
+                if (current()) target.innerHTML = '<p class="app-stats-note">Usage and speed are unavailable. Tap Refresh to try again.</p>';
+                if (entry === appInsightRanges.get(range)) appInsightRanges.delete(range);
+            } finally {
+                if (range === appStatsView && (!appInsightRanges.has(range) || current())) target.setAttribute('aria-busy', 'false');
+            }
+        }
         function setAppStatsView(view) {
             if (!APP_STATS_VIEWS[view]) return;
             appStatsView = view;
-            if (appStatsSnapshot) renderAppStats(appStatsSnapshot);
-            else loadAppStats();
+            loadAppStats();
         }
         async function loadCustomerEngagement(force = false) {
             await loadAppStats(force);
             if (appStatsSnapshot) renderAppStats(appStatsSnapshot);
         }
         async function loadAppStats(force = false) {
+            if (document.getElementById('app-stats')?.classList.contains('active')) loadAppInsights(force);
             if (appStatsLoading) return;
             const isFresh = appStatsSnapshot && (Date.now() - appStatsLoadedAt < 60000);
             if (isFresh && !force) {
@@ -4218,20 +4368,12 @@
             try {
                 if (!window.supabaseClient) throw new Error('Supabase client not ready');
                 const maxStart = appStatsWindowStart('month').toISOString();
-                const [users, activeClients, adminIds, eventsResult] = await Promise.all([
+                const [users, activeClients, adminIds, events] = await Promise.all([
                     appStatsFetchUsers(),
                     appStatsFetchActiveClients(),
                     appStatsFetchAdminIds(),
-                    window.supabaseClient
-                        .from('user_activity')
-                        .select('user_id,activity_type,occurred_at')
-                        .in('activity_type', ['login', 'page_view'])
-                        .gte('occurred_at', maxStart)
-                        .order('occurred_at', { ascending: false })
-                        .limit(10000)
+                    appStatsFetchOpens(maxStart)
                 ]);
-                if (eventsResult.error) throw eventsResult.error;
-                const events = eventsResult.data || [];
                 appStatsSnapshot = buildAppStatsSnapshot({
                     events,
                     users,
@@ -7736,6 +7878,7 @@
             document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
             document.querySelectorAll('.nav-group').forEach(g=>g.classList.remove('has-active'));
             document.body.classList.toggle('cohorts-view',name==='cohorts');
+            document.body.classList.toggle('app-stats-view',name==='app-stats');
             const t=document.getElementById(name);
             if(t)t.classList.add('active');
             if(el){

@@ -462,18 +462,25 @@
             // Saved account state must settle before the initial Home reveal.
             await runStartupDataRefresh();
 
+            if (!isSameStartupUser()) {
+                window.BalanceStartupShell?.fail();
+                return;
+            }
+
             // Native app: permissions & health/push initialization
-            // Skip in guest mode — no real user to sync health data for
-            if (window.guestMode) {
-                // Guest: skip native init and notification permission
+            if (window.guestMode || window.isAdminViewing) {
+                // Never sync the viewing phone into a previewed member's account.
             } else if (typeof isNativeApp === 'function' && isNativeApp()) {
-                if (localStorage.getItem('native_permissions_requested')) {
+                // Current permission setup records this per member. Older builds used one device flag.
+                const permissionSetupDone = localStorage.getItem('native_permissions_requested:' + startupUserId) === 'true'
+                    || localStorage.getItem('native_permissions_requested') === 'true';
+                if (permissionSetupDone) {
                     // Permissions already requested — silently init health + push
                     if (window.NativeHealth) {
                         window.NativeHealth.init().then(ready => {
-                            if (ready) {
+                            if (ready && isSameStartupUser()) {
                                 window.NativeHealth.getSummary().then(s => {
-                                    if (s) {
+                                    if (s && isSameStartupUser()) {
                                         console.log('📊 Native health summary:', s);
                                         // Paint the Activity Insights card immediately so
                                         // Health Connect users see their steps without
@@ -494,7 +501,7 @@
                                 }
                                 if (window.supabaseClient && typeof window.NativeHealth.syncWorkoutsForSharing === 'function' && typeof window.isMoveYourWayPilotUser === 'function' && window.isMoveYourWayPilotUser()) {
                                     window.NativeHealth.syncWorkoutsForSharing(window.supabaseClient, window.currentUser?.id, 2).then(() => {
-                                        if (typeof window.refreshImportedActivityHomeCard === 'function') {
+                                        if (isSameStartupUser() && typeof window.refreshImportedActivityHomeCard === 'function') {
                                             window.refreshImportedActivityHomeCard();
                                         }
                                     });
@@ -505,7 +512,7 @@
                                 // silently.
                                 if (window.supabaseClient && typeof syncNativeStepsForChallenges === 'function') {
                                     syncNativeStepsForChallenges().then(() => {
-                                        if (typeof refreshChallengeProgress === 'function') {
+                                        if (isSameStartupUser() && typeof refreshChallengeProgress === 'function') {
                                             refreshChallengeProgress();
                                         }
                                     });
@@ -513,7 +520,7 @@
                                 // Re-sync every 3 hours while the app is open
                                 if (!window._nativeSleepSyncInterval) {
                                     window._nativeSleepSyncInterval = setInterval(() => {
-                                        if (window.supabaseClient) {
+                                        if (isSameStartupUser() && window.supabaseClient) {
                                             window.NativeHealth.syncSleepForChallenge(window.supabaseClient, window.currentUser?.id);
                                         }
                                     }, 3 * 60 * 60 * 1000);
@@ -522,14 +529,14 @@
                                 if (!window._nativeSleepVisibilityBound) {
                                     window._nativeSleepVisibilityBound = true;
                                     document.addEventListener('visibilitychange', () => {
-                                        if (document.visibilityState === 'visible' && window.supabaseClient) {
+                                        if (document.visibilityState === 'visible' && isSameStartupUser() && window.supabaseClient) {
                                             window.NativeHealth.syncSleepForChallenge(window.supabaseClient, window.currentUser?.id);
                                             if (typeof window.NativeHealth.syncStepsForInsights === 'function') {
                                                 window.NativeHealth.syncStepsForInsights(window.supabaseClient, window.currentUser?.id, 30);
                                             }
                                             if (typeof window.NativeHealth.syncWorkoutsForSharing === 'function' && typeof window.isMoveYourWayPilotUser === 'function' && window.isMoveYourWayPilotUser()) {
                                                 window.NativeHealth.syncWorkoutsForSharing(window.supabaseClient, window.currentUser?.id, 2).then(() => {
-                                                    if (typeof window.refreshImportedActivityHomeCard === 'function') {
+                                                    if (isSameStartupUser() && typeof window.refreshImportedActivityHomeCard === 'function') {
                                                         window.refreshImportedActivityHomeCard();
                                                     }
                                                 });
@@ -540,17 +547,12 @@
                             }
                         });
                     }
-                } else if (!window._onboardingWizardPending && !window.BalanceOnboardingProgress?.isCoachPreparedMember()) {
-                    // First time on native & no onboarding wizard pending — show permissions modal
-                    // (If wizard IS pending, permissions modal will show after wizard finishes)
-                    setTimeout(showNativePermissionsModal, 800);
                 }
-                // Init native push (FCM) so the token registers. Skip while the
-                // onboarding wizard is pending — otherwise Android's "Allow
-                // notifications?" dialog appears on top of the wizard. Once
-                // the wizard finishes, showNativePermissionsModal asks for
-                // permission and then calls init() itself.
-                if (window.NativePush && !window._onboardingWizardPending && (window.NativePermissions.hasRequestedPermissions() || !window.BalanceOnboardingProgress?.isCoachPreparedMember())) window.NativePush.init();
+                // The permission wizard handles new requests. Some WebViews have no
+                // NativePermissions bridge at all, including the Android startup path.
+                if (permissionSetupDone && !window._onboardingWizardPending && typeof window.NativePush?.init === 'function') {
+                    window.NativePush.init();
+                }
             } else if (!window._onboardingWizardPending && !window.BalanceOnboardingProgress?.isCoachPreparedMember()) {
                 // Web (non-native): request notification permission now that user is logged in
                 // and onboarding is complete. Deferred from DOMContentLoaded to avoid
@@ -609,6 +611,11 @@
 
             try {
                 await window.BalanceStartupShell.prepare();
+                const activeId = window.currentUser && (window.currentUser.id || window.currentUser.user_id);
+                if (!activeId || activeId !== startupUserId || !!window.isAdminViewing !== startupAdminView || window._pbbAuthGuardPending) {
+                    window.BalanceStartupShell.fail();
+                    return;
+                }
             } catch (error) {
                 console.warn('Home setup not ready:', error);
                 window.BalanceStartupShell?.fail();
@@ -630,8 +637,12 @@
                 if (overlay) {
                     const shortcut = window._shortcutPhotoSessionActive || window._pendingBalanceShortcutAction || window._pbbShortcutLaunchAction;
                     const quizHoldMs = shortcut ? 0 : window.BalanceStartupQuiz?.finish() || 0;
-                    if (quizHoldMs > 0) setTimeout(() => overlay.remove(), quizHoldMs);
-                    else overlay.remove();
+                    const dismiss = () => {
+                        overlay.remove();
+                        window.dispatchEvent(new Event('balanceLoaderDismissed'));
+                    };
+                    if (quizHoldMs > 0) setTimeout(dismiss, quizHoldMs);
+                    else dismiss();
                 }
                 window._appCriticalContentReady = true;
                 window.dispatchEvent(new Event('appCriticalContentReady'));

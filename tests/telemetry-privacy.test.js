@@ -130,7 +130,7 @@ test('shared privacy loader rejects on asset failure and can retry without unpro
 
 test('dashboard loads versioned privacy helper before telemetry', () => {
   const html = read('dashboard.html');
-  assert.ok(html.indexOf('/lib/telemetry-privacy.js?v=1') < html.indexOf('pbb-app-telemetry.js?v=6-app-diagnostics'));
+  assert.ok(html.indexOf('/lib/telemetry-privacy.js?v=1') < html.indexOf('pbb-app-telemetry.js?v=7-app-insights'));
   assert.match(html, /script_part_2\.js\?v=\d+-[a-z0-9-]+/);
   assert.equal((read('js/dashboard/script_part_2.js').match(/supabase\.js\?v=\d+-[a-z0-9-]+/g) || []).length, 2);
 });
@@ -172,11 +172,12 @@ test('startup diagnostics capture iPhone browser and loading milestones without 
   assert.equal(later.init_complete, true); assert.equal(later.critical_ready, true);
   assert.doesNotMatch(JSON.stringify(h.rows), /PRIVATE_|example.invalid|access_token/);
 });
-test('startup capture installs before any other executable dashboard script', () => {
+test('startup capture installs before any external dashboard script', () => {
   const html = read('dashboard.html');
   const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map(m => m[0]);
-  assert.match(scripts[0], /telemetry-privacy/);
-  assert.match(scripts[1], /pbb-app-telemetry.js\?v=6-app-diagnostics/);
+  assert.match(scripts[0], /balance-early-shell/);
+  assert.match(scripts[1], /telemetry-privacy/);
+  assert.match(scripts[2], /pbb-app-telemetry.js\?v=7-app-insights/);
 });
 
 

@@ -82,9 +82,10 @@ _chainLoad('lib/auth-guard.js?v=20261221-coach-identity', 'scripts_auth_guard_lo
     // Non-iOS: synchronous loading (same behaviour as before)
     document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
     document.write('<script>if(window._crumb)window._crumb("scripts_supabase_loaded");<\/script>');
+    document.write('<script src="lib/supabase.js?v=20261221-coach-identity"><\/script>');
+    document.write('<script src="lib/auth-guard.js?v=20261221-coach-identity"><\/script>');
+    document.write('<script>if(window._crumb)window._crumb("scripts_auth_guard_loaded");<\/script>');
+    // Start authentication before waiting for payment and sharing libraries.
     document.write('<script src="https://js.stripe.com/v3/"><\/script>');
     document.write('<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"><\/script>');
-    document.write('<script src="lib/supabase.js?v=20261221-coach-identity"><\/script>');
-document.write('<script src="lib/auth-guard.js?v=20261221-coach-identity"><\/script>');
-    document.write('<script>if(window._crumb)window._crumb("scripts_auth_guard_loaded");<\/script>');
 }

@@ -2086,7 +2086,47 @@ function toggleNoPeriodMode() {
     updateCycleData();
 }
 
+// The calendar and Movement read independent data. Keep the existing per-read
+// offline fallbacks and don't let a missing optional row cancel the other reads.
+async function readSchedulePart(label, read, fallback = null) {
+    try { return await read(); }
+    catch (error) {
+        console.warn('Unable to load ' + label, error);
+        return fallback;
+    }
+}
+
+function scheduleAccountKey() {
+    return getActiveDashboardUserId() + ':' + (window.isAdminViewing ? window.adminViewUserId || 'admin' : 'self');
+}
+
+// Check-in refreshes Calendar and Movement synchronously. Share that single
+// read only until the next microtask, never across a later edit or reopen.
+let scheduleProgramBatch = null;
+let scheduleLoadVersion = 0;
+let calendarLoadVersion = 0;
+let movementLoadVersion = 0;
+let appliedProgramVersion = 0;
+
+function readScheduleProgram(account) {
+    if (scheduleProgramBatch?.account === account) return scheduleProgramBatch.read;
+    const batch = { account, read: dbHelpers.customPrograms.getActive(getActiveDashboardUserId()) };
+    scheduleProgramBatch = batch;
+    Promise.resolve().then(() => {
+        if (scheduleProgramBatch === batch) scheduleProgramBatch = null;
+    });
+    return batch.read;
+}
+
+function applyScheduleProgram(version, program) {
+    if (version < appliedProgramVersion) return;
+    appliedProgramVersion = version;
+    window.activeCustomProgramCache = program;
+}
+
 async function initCalendarView() {
+    const version = calendarLoadVersion = ++scheduleLoadVersion;
+    const account = scheduleAccountKey();
     // 1. Try to load from localStorage first (works for non-logged-in users)
     try {
         const savedCycleData = localStorage.getItem('userCycleData');
@@ -2121,13 +2161,23 @@ async function initCalendarView() {
         console.log("Error loading cycle data from localStorage", e);
     }
 
-    // 2. Fetch Cycle Data from DB (user_facts) - overrides localStorage if logged in
+    // Fetch once at authenticated startup, then refresh on each calendar open.
+    // On iOS the program builder can load after the calendar. In that case
+    // it completes the swap lookup as soon as its script becomes available.
     if (window.currentUser) {
+        const userId = getActiveDashboardUserId();
+        const hasReplacements = typeof loadActiveReplacements === 'function';
+        window._pbbDeferredCalendarSwaps = hasReplacements ? null : account;
+        const [facts, program] = await Promise.all([
+            readSchedulePart('cycle data', () => typeof window.getUserFacts === 'function'
+                ? window.getUserFacts() : dbHelpers.userFacts.get(userId)),
+            readSchedulePart('calendar program', () => readScheduleProgram(account),
+                window.activeCustomProgramCache?.user_id === userId ? window.activeCustomProgramCache : null),
+            hasReplacements ? loadActiveReplacements() : null
+        ]);
+        if (version !== calendarLoadVersion || scheduleAccountKey() !== account) return;
+        applyScheduleProgram(version, program);
         try {
-            const userId = window.currentUser.id || window.currentUser.user_id;
-            const facts = typeof window.getUserFacts === 'function'
-                ? await window.getUserFacts()
-                : await dbHelpers.userFacts.get(userId);
             console.log('📊 Loaded user_facts from DB:', facts);
             console.log('📊 additional_data:', facts?.additional_data);
             if (facts && facts.additional_data) {
@@ -2170,28 +2220,14 @@ async function initCalendarView() {
             console.log("❌ No existing cycle data found or error fetching", e);
         }
 
-        // Load active custom program so the weekly calendar shows the user's
-        // own schedule instead of the equipment fallback. Without this, users
-        // who open Cycle before Movement see a generic schedule.
-        try {
-            if (typeof dbHelpers !== 'undefined' && dbHelpers.customPrograms) {
-                const userId = window.currentUser.id || window.currentUser.user_id;
-                window.activeCustomProgramCache = await dbHelpers.customPrograms.getActive(userId);
-            }
-        } catch (e) {
-            console.warn('Failed to load active custom program for cycle calendar', e);
+        if (window._pbbInitialCalendarAccount !== account) {
+            window._pbbInitialCalendarAccount = account;
+            window.dispatchEvent(new Event('pbbInitialCalendarReady'));
         }
     }
 
     renderCycleStatus();
     renderWeeklyCalendar();
-
-    // Calendar can open after authentication or deferred scripts finish.
-    // Await dated swaps before rendering instead of relying on a page-load timer.
-    if (typeof loadActiveReplacements === 'function') {
-        await loadActiveReplacements();
-        renderWeeklyCalendar();
-    }
 
     // Restore saved calendar view preference (weekly/monthly)
     const savedViewPref = localStorage.getItem('calendarViewPreference');
@@ -7589,7 +7625,7 @@ function balancePermissionStorageKey(name) {
 }
 
 async function showNativePermissionsModal(options) {
-    if (window.guestMode) return false;
+    if (window.guestMode || window.isAdminViewing) return false;
     const opts = options && typeof options === 'object' ? options : {};
     if (typeof opts.onComplete === 'function') balancePermissionContinue = opts.onComplete;
     const requestedKey = balancePermissionStorageKey('native_permissions_requested');
@@ -7682,8 +7718,11 @@ function finishBalancePermissionSetup(requested) {
 // second client on the same test phone/browser never inherits another
 // client's completed prompt sequence.
 window.addEventListener('pbbInitComplete', function requestPermissionsAfterLogin() {
+    // This is the single launch request. A second timer could open the same prompt twice.
+    const owner = window.currentUser?.id;
     let attempts = 0;
     const requestWhenReady = function () {
+        if (window.guestMode || window.isAdminViewing || (owner && window.currentUser?.id !== owner)) return;
         if (window.currentUser && window.currentUser.id) {
             showNativePermissionsModal();
             return;
@@ -15986,42 +16025,43 @@ async function renderMovementView() {
     if (!user) return;
     renderBuildCustomMovementFallback();
 
-    // Load active custom program (for calendar and movement integration)
-    try {
-        if (typeof dbHelpers !== 'undefined' && dbHelpers.customPrograms) {
-            const activeProgram = await dbHelpers.customPrograms.getActive(user.id);
-            window.activeCustomProgramCache = activeProgram;
-            if (activeProgram) {
-                console.log('🏋️ Active custom program loaded:', activeProgram.program_name);
-                if (customProgramUsesCompletionGating(activeProgram) && typeof _ensureWorkoutHistoryCache === 'function') {
-                    await _ensureWorkoutHistoryCache();
-                }
+    const version = movementLoadVersion = ++scheduleLoadVersion;
+    const account = scheduleAccountKey();
+    const isCurrent = () => version === movementLoadVersion && scheduleAccountKey() === account;
+    const dateStr = getLocalDateString();
+    // Only completion-gated programs need a second trip for history. Read the
+    // profile, equipment and today's check-in while that decision is pending.
+    const [activeProgram, savedProfile, quizResult, checkin] = await Promise.all([
+        readSchedulePart('movement program', async () => {
+            const program = await readScheduleProgram(account);
+            if (program && isCurrent() && customProgramUsesCompletionGating(program)
+                && typeof _ensureWorkoutHistoryCache === 'function') {
+                await _ensureWorkoutHistoryCache();
             }
-        }
-    } catch (err) {
-        console.error('Failed to load active custom program:', err);
-        window.activeCustomProgramCache = null;
-    }
-
-    // 1. Get Date Index & Profile
-    let dbProfile = await window.getUserProfile();
+            return program;
+        }),
+        window.getUserProfile(),
+        readSchedulePart('equipment', () => dbHelpers.quizResults.getLatest(user.id)),
+        readSchedulePart('daily check-in', () => dbHelpers.checkins.get(user.id, dateStr))
+    ]);
+    if (!isCurrent()) return;
+    if (dateStr !== getLocalDateString()) return renderMovementView();
+    applyScheduleProgram(version, activeProgram);
+    let dbProfile = savedProfile;
 
     // CRITICAL FIX: Also fetch quiz results for equipment_access (stored in quiz_results table, not users)
     // This mirrors the logic in renderDashboard() which correctly loads equipment_access
     try {
-        if (window.currentUser?.id && typeof dbHelpers !== 'undefined') {
-            const quizResult = await dbHelpers.quizResults.getLatest(window.currentUser.id);
-            if (quizResult) {
-                dbProfile = { ...dbProfile, ...quizResult };
+        if (quizResult) {
+            dbProfile = { ...dbProfile, ...quizResult };
 
-                // Sync equipment_access to localStorage so it persists across page loads
-                if (quizResult.equipment_access) {
-                    const localProfile = JSON.parse(localStorage.getItem('userProfile') || '{}');
-                    if (!localProfile.equipment_access || localProfile.equipment_access !== quizResult.equipment_access) {
-                        localProfile.equipment_access = quizResult.equipment_access;
-                        localStorage.setItem('userProfile', JSON.stringify(localProfile));
-                        console.log('✅ Equipment access synced from DB to localStorage:', quizResult.equipment_access);
-                    }
+            // Sync equipment_access to localStorage so it persists across page loads
+            if (quizResult.equipment_access) {
+                const localProfile = JSON.parse(localStorage.getItem('userProfile') || '{}');
+                if (!localProfile.equipment_access || localProfile.equipment_access !== quizResult.equipment_access) {
+                    localProfile.equipment_access = quizResult.equipment_access;
+                    localStorage.setItem('userProfile', JSON.stringify(localProfile));
+                    console.log('✅ Equipment access synced from DB to localStorage:', quizResult.equipment_access);
                 }
             }
         }
@@ -16043,15 +16083,6 @@ async function renderMovementView() {
         // Update header date
         const dateEl = document.getElementById('movement-today-date');
         if(dateEl) dateEl.innerText = `Day ${currentDay}`;
-    }
-
-    // 2. Get Check-in
-    const dateStr = getLocalDateString();
-    let checkin = null;
-    try {
-        checkin = await dbHelpers.checkins.get(user.id, dateStr);
-    } catch(e) {
-        console.warn('renderMovementView: could not load today\'s check-in (will proceed without it):', e);
     }
 
     // 3. Calculate Cycle Phase

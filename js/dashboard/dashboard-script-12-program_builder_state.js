@@ -623,6 +623,8 @@ let calendarActivityState = {
 
 // Cache for active replacements (refreshed when needed)
 let activeReplacementsCache = null;
+let activeReplacementsOwner = null;
+let replacementsLoadVersion = 0;
 
 const CALENDAR_ACTIVITY_FALLBACK_TYPES = [
     { key: 'walking', label: 'Walking', emoji: 'Walk', color: '#059669' },
@@ -700,23 +702,28 @@ function renderCalendarActivityTypePicker() {
     setCalendarActivityButtonStates();
 }
 
-// Load active replacements from database
+function replacementUserId() {
+    if (!window.currentUser) return null;
+    return window.isAdminViewing && window.adminViewUserId
+        ? window.adminViewUserId : window.currentUser.id || window.currentUser.user_id;
+}
+
+// A later post-edit refresh takes precedence over any slower startup response.
 async function loadActiveReplacements() {
+    const userId = replacementUserId();
+    const version = ++replacementsLoadVersion;
+    let replacements = [];
     try {
-        const user = window.currentUser;
-        if (!user || !dbHelpers?.workoutReplacements) {
-            activeReplacementsCache = [];
-            return [];
+        if (userId && dbHelpers?.workoutReplacements) {
+            replacements = await dbHelpers.workoutReplacements.getActive(userId);
         }
-        const userId = window.isAdminViewing && window.adminViewUserId
-            ? window.adminViewUserId : user.id;
-        activeReplacementsCache = await dbHelpers.workoutReplacements.getActive(userId);
-        return activeReplacementsCache;
     } catch (err) {
         console.error('loadActiveReplacements error:', err);
-        activeReplacementsCache = [];
-        return [];
     }
+    if (version !== replacementsLoadVersion || userId !== replacementUserId()) return [];
+    activeReplacementsOwner = userId;
+    activeReplacementsCache = replacements;
+    return activeReplacementsCache;
 }
 
 function normalizeReplacementDateString(value) {
@@ -735,7 +742,7 @@ function replacementCoversDate(replacement, targetDate) {
 
 // Get replacement for a specific calendar day (from cache)
 function getReplacementForDay(dayIndex, targetDate) {
-    if (!activeReplacementsCache) return null;
+    if (!activeReplacementsCache || activeReplacementsOwner !== replacementUserId()) return null;
     const dateStr = normalizeReplacementDateString(targetDate);
     return activeReplacementsCache.find(r =>
         r.day_of_week === dayIndex && replacementCoversDate(r, dateStr)
@@ -1274,12 +1281,17 @@ window.removeCurrentReplacement = async function() {
     }
 };
 
-// Initialize replacements cache on page load
-document.addEventListener('DOMContentLoaded', async function() {
-    // Load active replacements cache
-    setTimeout(() => {
-        if (window.currentUser) {
-            loadActiveReplacements();
-        }
-    }, 1000);
-});
+// Normally initCalendarView already includes swaps. Only fetch separately
+// when the iOS loader has actually deferred this script past calendar init.
+if (window._pbbDeferredCalendarSwaps && typeof scheduleAccountKey === 'function') {
+    const account = window._pbbDeferredCalendarSwaps;
+    window._pbbDeferredCalendarSwaps = null;
+    if (account === scheduleAccountKey()) {
+        loadActiveReplacements().then(() => {
+            if (account !== scheduleAccountKey()) return;
+            renderWeeklyCalendar();
+            const monthly = document.getElementById('monthly-calendar');
+            if (monthly && monthly.style.display !== 'none') renderMonthlyCalendar();
+        }).catch(error => console.warn('Unable to render deferred calendar swaps', error));
+    }
+}

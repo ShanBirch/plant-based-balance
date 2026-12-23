@@ -1,7 +1,35 @@
-const CACHE_NAME = 'pbb-app-v608-direct-previous-workout';
 importScripts('./offline-shell.js');
+const CACHE_NAME = 'pbb-app-v609-fast-start' + (self.PBB_SHELL_VERSION ? '-' + self.PBB_SHELL_VERSION : '');
 const MODEL_CACHE_NAME = 'pbb-models-v21'; // v21: force fresh versioned GLB keys on phone; v20: network-first model fetch
 const WORKOUT_VIDEO_CACHE_NAME = 'pbb-workout-videos-v2';
+
+// Only local, build-listed JS/CSS can skip revalidation. Keep exact public URLs
+// (including their query strings) separate from the immutable copy. This stops
+// another release, a retry URL or a network-first tab overwriting that copy.
+const shellFiles = new Map();
+const matchingClients = new Set();
+for (const asset of self.PBB_OFFLINE_ASSETS) {
+  const file = asset.split('?')[0];
+  const hash = self.PBB_SHELL_HASHES && self.PBB_SHELL_HASHES[file];
+  if (!hash) continue;
+  const url = new URL(asset, self.location.href);
+  const key = new URL('/.balance-shell' + url.pathname + '/' + hash, self.location.href);
+  shellFiles.set(url.href, { key, hash });
+}
+
+async function verifiedShellFile(url, file) {
+  // A new shell usually changes only a handful of files. The previous worker
+  // wrote this private key only after checking the same content hash.
+  const previous = await caches.match(file.key);
+  if (previous) return previous;
+  const response = await fetch(url, { cache: 'no-cache', priority: 'low' });
+  if (response.status !== 200) throw new Error('Offline shell unavailable: ' + url.pathname);
+  const bytes = await response.clone().arrayBuffer();
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const hex = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
+  if (hex !== file.hash) throw new Error('Offline shell changed during install: ' + url.pathname);
+  return response;
+}
 
 // Onboarding models needed immediately on first login.
 // Fetched ONE AT A TIME after install to avoid OOM crashes on mobile Safari.
@@ -56,11 +84,16 @@ self.addEventListener('install', (e) => {
       .then(async cache => {
         // Download sequentially to avoid mobile memory spikes. If any shell
         // file fails, retain the previous working worker and its offline cache.
+        const installed = new Set();
         for (const asset of self.PBB_OFFLINE_ASSETS) {
           const url = new URL(asset, self.location.href);
-          const response = await fetch(url, { cache: 'reload' });
+          const file = shellFiles.get(url.href);
+          const key = file ? file.key : url;
+          if (installed.has(key.href)) continue;
+          const response = file ? await verifiedShellFile(url, file) : await fetch(url, { cache: 'reload', priority: 'low' });
           if (!response.ok) throw new Error('Offline shell unavailable: ' + asset);
-          await cache.put(url, response);
+          await cache.put(key, response);
+          installed.add(key.href);
         }
         await self.skipWaiting();
       })
@@ -86,6 +119,14 @@ self.addEventListener('activate', (e) => {
 
 // Listen for page signal to start model pre-caching (sent after app init completes)
 self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'BALANCE_SHELL' && e.source && e.source.id) {
+    matchingClients.delete(e.source.id);
+    if (self.PBB_SHELL_VERSION && e.data.version === self.PBB_SHELL_VERSION) {
+      // Worker restarts and evictions safely fall back to network-first.
+      if (matchingClients.size >= 32) matchingClients.delete(matchingClients.values().next().value);
+      matchingClients.add(e.source.id);
+    }
+  }
   if (e.data && e.data.type === 'PRECACHE_MODELS') {
     caches.open(MODEL_CACHE_NAME)
       .then((cache) => cacheModelsSequentially(cache, ONBOARDING_MODELS));
@@ -152,16 +193,25 @@ function createRangeResponse(request, response) {
   }).catch(() => response);
 }
 
-async function shellResponse(event, url) {
+async function shellResponse(event, url, file) {
   const cache = await caches.open(CACHE_NAME);
+  if (file && matchingClients.has(event.clientId) &&
+      event.request.cache !== 'reload' && event.request.cache !== 'no-store') {
+    const verified = await cache.match(file.key);
+    if (verified) return verified;
+  }
   const isDashboard = url.origin === self.location.origin && url.pathname === '/dashboard.html';
   const isLogin = url.origin === self.location.origin && url.pathname === '/login.html';
-  const cached = await cache.match(event.request, { ignoreSearch: isDashboard || isLogin });
+  // Don't make an online navigation wait for the fallback HTML to be read.
+  async function fallback() {
+    const cached = await cache.match(event.request, { ignoreSearch: isDashboard || isLogin });
+    return cached || (file && await cache.match(file.key));
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3000);
   try {
-    const response = await fetch(event.request, { cache: 'no-cache', signal: controller.signal });
-    if (!response.ok && cached) return cached;
+    const response = await fetch(event.request, { cache: url.pathname.endsWith('.html') ? 'no-store' : 'no-cache', signal: controller.signal });
+    if (!response.ok) return (await fallback()) || response;
     if (response.ok && response.status === 200 && response.type !== 'opaque') {
       // Never save preview/admin impersonation HTML as the normal dashboard.
       if (!isDashboard || (!url.searchParams.has('view_as')&&!url.searchParams.has('onboarding_replay')&&!url.searchParams.has('onboarding_source'))) {
@@ -170,6 +220,7 @@ async function shellResponse(event, url) {
     }
     return response;
   } catch (error) {
+    const cached = await fallback();
     if (cached) return cached;
     throw error;
   } finally {
@@ -196,12 +247,12 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Network first for HTML, JS, and CSS files (always get latest)
+  // Network first for HTML, CDN files and unknown releases.
   const publicFile = url.origin === self.location.origin && /\.(html|js|css)$/.test(url.pathname);
   const cdnScript = ['cdn.jsdelivr.net', 'unpkg.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname) &&
     ['script', 'style', 'font'].includes(e.request.destination);
   if (publicFile || cdnScript) {
-    e.respondWith(shellResponse(e, url));
+    e.respondWith(shellResponse(e, url, shellFiles.get(url.href)));
     return;
   }
 

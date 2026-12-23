@@ -172,106 +172,159 @@
   root.trackBalanceActivity = track;
   root.flushBalanceActivity = flush;
 
+  // Keep IDs from the static app, never a member name, form value or aria label.
+  // Track what became visible, including deep links, gestures and deferred views.
+  const screens = new Map([
+    ['onboarding-wizard', 'onboarding_wizard'],
+    ['guided-tour-overlay', 'guided_tour'],
+    ['direct-message-modal', 'direct_message'],
+    ['social-journey-view', 'foundations_journey'],
+    ['native-permissions-modal', 'native_permissions']
+  ]);
+  for (const id of `view-dashboard movement-tab view-meals view-cycle view-learning view-friends view-profile
+    view-active-workout view-workout-overview view-workout-success view-workout-journal-detail
+    view-your-workouts view-week-workouts view-week-session view-log-activity
+    view-activity-success view-interval-timer view-workout-library view-prebuilt-programs
+    view-workout-subcategories view-workout-list view-ask-balance view-user-profile
+    view-insights view-insights-metric-detail view-checkin-photo-history view-progress
+    view-workout-builder view-program-builder view-coach-dashboard view-calendar
+    feed-messages-panel group-chat-modal coach-chat-modal create-group-chat-modal
+    add-friend-modal story-viewer-modal story-camera-modal story-upload-modal
+    story-preview-modal share-win-modal meal-builder-modal meal-builder-barcode-modal
+    meal-builder-custom-food-modal meal-builder-my-foods-modal meal-builder-portion-modal
+    meal-builder-serving-modal meal-builder-text-modal meal-input-modal meal-preview-modal
+    meal-text-modal recent-meals-modal quick-meal-text-overlay quick-manual-entry-overlay
+    macro-settings-modal-overlay barcode-result-modal calendar-workout-action-modal
+    calendar-activity-modal add-exercise-modal create-custom-exercise-modal
+    exercise-chart-modal exercise-video-modal rest-timer-overlay replacement-picker-modal
+    check-in-modal checkin-modal cycle-tracking-modal manual-steps-modal health-connect-modal
+    create-challenge-modal challenge-leaderboard-modal challenge-results-modal coin-shop-modal
+    badge-collection-modal monthly-raffle-popup pref-wizard-overlay share-referral-modal
+    score-popup-overlay day-completion-modal
+    app-suggestion-panel`.split(/\s+/)) screens.set(id, id);
+  const namedActions = new Set(`workout-swipe-next workout-swipe-prev set_options stopresttimer movement nutrition
+    adddroprow workout-focus-menu-button home nav-cycle-btn story-next-btn
+    workout-focus-complete-button start_exercise_timer action-modal-start-btn switchaiplanday
+    openmealtextinput openmealcameradirect quick-meal-submit-btn closesuccessscreen
+    workout-cancel-action toggletapalloption mealdetaileditbtn save-rating-btn
+    selectintensitypref closedirectmessagemodal course feed next_meal recalculatebtn
+    closemealdetailpopup dm-send-btn answerswipe view_balance_learn startlessongames
+    openfeedmessagespanel finishworkout openexercisemodal openmealbuilder openbarcodescanner
+    openactivityinsights openworkouthistory openworkoutbuilder openprogrambuilder startworkout
+    saveset saveworkout openstoryviewer logactivity
+    startup_quiz`.split(/\s+/));
+  const visible = new Set();
+  const pending = new Set();
+  let scanTimer = null;
+  let dismissed = false;
+
   function actionKey(element) {
-    if (!element) return '';
-    const explicit = element.getAttribute('data-telemetry-action') || element.getAttribute('data-track') || '';
-    if (explicit) return safeToken(explicit);
-    if (element.id) return safeToken(element.id);
-    const aria = element.getAttribute('aria-label');
-    if (aria) return safeToken(aria);
-    const onclick = element.getAttribute('onclick') || '';
-    const call = onclick.match(/([A-Za-z_$][\w$]*)\s*\(/);
-    if (call) return safeToken(call[1]);
-    const className = String(element.className || '').split(/\s+/).find(name => /(?:nav|card|button|btn|pill|cta|action)/i.test(name));
-    return safeToken(className || element.tagName || 'control');
+    if (element.hasAttribute?.('data-quiz-answer')) return 'startup_quiz';
+    for (const candidate of [element.getAttribute('data-telemetry-action'), element.getAttribute('data-track'),
+      element.id, element.getAttribute('aria-label')]) {
+      const key = String(candidate || '').toLowerCase().replace(/\s+/g, '_');
+      if (namedActions.has(key)) return key;
+    }
+    // Retain only a JS identifier, never the handler's arguments.
+    const handler = (element.getAttribute('onclick') || '').match(/^\s*(?:return\s+)?(?:window\.)?([A-Za-z_$][\w$]{0,63})\s*\(/);
+    return handler ? safeToken(handler[1]) : safeToken(element.tagName || 'control');
   }
 
-  function currentSurface() {
-    const activeView = Array.from(document.querySelectorAll('.app-view')).find(view => {
-      const style = root.getComputedStyle ? root.getComputedStyle(view) : null;
-      return style && style.display !== 'none' && style.visibility !== 'hidden';
-    });
-    return safeToken(activeView && activeView.id || 'dashboard');
+  function currentSurface(element) {
+    for (let node = element; node; node = node.parentElement) {
+      if (node.id === 'login-loading-overlay') return node.id;
+      if (screens.has(node.id)) return screens.get(node.id);
+    }
+    let last;
+    visible.forEach(id => { last = id; });
+    return screens.get(last) || 'dashboard';
   }
 
   document.addEventListener('click', function (event) {
-    const element = event.target && event.target.closest
-      ? event.target.closest('button,a,[role="button"],.card,.nav-item,[data-track],[data-telemetry-action]')
-      : null;
-    if (!element || element.closest('input,textarea,select')) return;
+    const element = event.target?.closest?.('button,a,[role="button"],.card,.nav-item,[data-track],[data-telemetry-action],[onclick]');
+    if (!element || element.closest('input,textarea,select,[contenteditable="true"]')) return;
     const action = actionKey(element);
-    // Identifiers/handler names only: never button text, form values or aria labels.
-    const handler = String(element.getAttribute('onclick') || '').match(/^\s*([A-Za-z_$][\w$]{0,63})\s*\(/);
-    const control = handler ? handler[1] : element.id || element.tagName;
-    remember('tap:' + safeToken(control) + ':' + currentSurface());
-    track('ui_action', {
-      action,
-      surface: currentSurface(),
-      element: safeToken(element.tagName || 'control')
-    }, { dedupeKey: action + ':' + currentSurface(), dedupeMs: 500 });
+    const surface = currentSurface(element);
+    remember('tap:' + action + ':' + surface);
+    track('ui_action', { action, surface, element: safeToken(element.tagName || 'control') },
+      { dedupeKey: action + ':' + surface, dedupeMs: 500 });
   }, true);
 
-  function installTabTracking() {
-    const real = root._switchAppTabReal;
-    if (typeof real !== 'function' || real.__pbbTelemetryWrapped) return;
-    function trackedSwitchAppTab(tabName, button) {
-      remember('tab:' + safeToken(tabName));
-      track('app_tab_opened', {
-        tab: safeToken(tabName),
-        source: button ? actionKey(button) : 'programmatic'
-      }, { dedupeKey: safeToken(tabName), dedupeMs: 400 });
-      return real.apply(this, arguments);
-    }
-    trackedSwitchAppTab.__pbbTelemetryWrapped = true;
-    trackedSwitchAppTab.__pbbTelemetryOriginal = real;
-    root._switchAppTabReal = trackedSwitchAppTab;
-  }
-
-  const surfaceDefinitions = [
-    { id: 'onboarding-wizard', name: 'onboarding_wizard' },
-    { id: 'guided-tour-overlay', name: 'guided_tour' },
-    { id: 'direct-message-modal', name: 'direct_message' },
-    { id: 'social-journey-view', name: 'foundations_journey' },
-    { id: 'native-permissions-modal', name: 'native_permissions' }
-  ];
-  const surfaceState = {};
-
-  function isOpen(element) {
-    if (!element) return false;
-    const style = root.getComputedStyle ? root.getComputedStyle(element) : null;
-    return element.classList.contains('active') || element.classList.contains('is-open')
-      || (style && style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0);
-  }
-
   function scanSurfaces() {
-    surfaceDefinitions.forEach(definition => {
-      const element = document.getElementById(definition.id);
-      if (!element) return;
-      const open = isOpen(element);
-      if (!(definition.name in surfaceState)) {
-        surfaceState[definition.name] = open;
-        return;
+    scanTimer = null;
+    if (!currentUserId() || document.hidden) return;
+    for (const id of pending) {
+      const node = document.getElementById(id);
+      const style = node && !node.hidden && node.style.display !== 'none' && root.getComputedStyle(node);
+      const open = !!(style && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0'
+        && node.getClientRects().length);
+      if (visible.has(id) === open) continue;
+      const surface = screens.get(id);
+      const view = id.startsWith('view-') || id === 'movement-tab';
+      if (open) {
+        visible.add(id);
+        remember('open:' + surface);
+        if (view) track('app_tab_opened', { tab: id.replace(/^view-/, ''), surface });
+        else track('app_surface_opened', { surface }, { immediate: true });
+      } else {
+        visible.delete(id);
+        if (!view) track('app_surface_closed', { surface });
       }
-      if (surfaceState[definition.name] === open) return;
-      surfaceState[definition.name] = open;
-      track(open ? 'app_surface_opened' : 'app_surface_closed', { surface: definition.name }, { immediate: true });
-    });
+    }
+    pending.clear();
   }
 
-  let scanTimer = null;
-  const observer = new MutationObserver(function () {
-    if (scanTimer) return;
-    scanTimer = setTimeout(function () {
-      scanTimer = null;
-      scanSurfaces();
-    }, 80);
+  function scheduleScan() {
+    if (pending.size && !scanTimer) scanTimer = setTimeout(scanSurfaces, 80);
+  }
+  function scanAll() {
+    for (const id of screens.keys()) pending.add(id);
+    scheduleScan();
+  }
+  const observer = new MutationObserver(function (records) {
+    // Unrelated timers, text updates and animations must not trigger layout reads.
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        if (screens.has(record.target.id)) pending.add(record.target.id);
+      } else {
+        for (const nodes of [record.addedNodes, record.removedNodes]) {
+          for (const node of nodes) {
+            if (screens.has(node.id)) pending.add(node.id);
+            else if (node.nodeType === 1 && node.childElementCount && record.target === document.body) {
+              for (const child of node.querySelectorAll('[id]')) if (screens.has(child.id)) pending.add(child.id);
+            }
+          }
+        }
+      }
+    }
+    scheduleScan();
   });
 
   function startObservers() {
     if (!document.documentElement) return;
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'], childList: true, subtree: true });
-    scanSurfaces();
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'hidden'], childList: true, subtree: true });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) flush();
+      else scanAll();
+    });
+    scanAll();
   }
+
+  root.addEventListener('balanceLoaderDismissed', function () {
+    if (dismissed || !currentUserId()) return;
+    dismissed = true;
+    scanAll();
+    // Measured from navigation, including the optional quiz result hold.
+    try {
+      const paint = root.performance?.getEntriesByName?.('first-contentful-paint', 'paint')?.[0];
+      const ready = Math.round(root.performance.now());
+      if (!document.hidden && ready > 0) track('app_ready', {
+        ready_ms: ready, paint_ms: paint ? Math.round(paint.startTime) : null,
+        release: safeToken(document.querySelector?.('meta[name="balance-build"]')?.content || 'development'),
+        recovered: !!root._pbbStartupRecoveryNeeded, deferred_cards: !!root._pbbHomeRefreshDeferred
+      });
+    } catch (_) { /* Browsers without navigation timing can still report usage. */ }
+  });
 
   // Retain only a JavaScript identifier from known ReferenceError formats.
   // Raw messages and stacks can contain private values, so never store them.
@@ -409,7 +462,6 @@
 
   root.addEventListener('pagehide', function () { flush(); });
   setInterval(function () {
-    installTabTracking();
     if (queue.length) flush();
   }, 2000);
 

@@ -1633,12 +1633,13 @@ function resetDailyLogButton() {
 }
 
 // Check if daily log bonus has already been claimed today (called from loadTodayNutrition)
-async function checkDailyLogBonusStatus() {
+async function checkDailyLogBonusStatus(summary) {
     try {
-        const session = await window.authHelpers?.getSession();
-        if (!session?.user) return;
-
+        const userId = window.currentUser?.id;
         const today = getLocalDateString();
+        const sameDay = () => userId && userId === window.currentUser?.id && today === getLocalDateString();
+        const session = await window.authHelpers?.getSession();
+        if (!session?.user || !sameDay()) return;
 
         // Check for points bonus claim
         const { data: existingClaim } = await window.supabaseClient
@@ -1651,20 +1652,20 @@ async function checkDailyLogBonusStatus() {
             .limit(1)
             .maybeSingle();
 
+        if (!sameDay()) return;
         if (existingClaim) {
             setDailyLogButtonClaimed();
             return;
         }
 
-        // Check if day was completed without bonus (finish day flow)
-        const { data: dailyNutrition } = await window.supabaseClient
-            .from('daily_nutrition')
-            .select('day_completed')
-            .eq('user_id', window.currentUser.id)
-            .eq('nutrition_date', today)
-            .single();
-
-        if (dailyNutrition?.day_completed) {
+        // loadTodayNutrition already has the full row. Null is a valid empty day.
+        // Keep the standalone lookup for a failed summary read or an older caller.
+        if (summary === undefined) {
+            const { data } = await window.supabaseClient.from('daily_nutrition')
+                .select('day_completed').eq('user_id', userId).eq('nutrition_date', today).maybeSingle();
+            summary = data;
+        }
+        if (sameDay() && summary?.day_completed) {
             setDailyLogButtonDayCompleted();
         }
     } catch (error) {

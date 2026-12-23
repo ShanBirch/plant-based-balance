@@ -4,9 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="balance-build" content="development"/>
-<!-- Capture startup errors before the app scripts execute. -->
-<script src="/lib/telemetry-privacy.js?v=1"></script>
-<script src="js/dashboard/pbb-app-telemetry.js?v=6-app-diagnostics"></script>
+<meta name="balance-shell" content="development"/>
 <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
 <style>
 * { touch-action: manipulation; }
@@ -51,8 +49,8 @@ html[data-pbb-theme="dark"] #login-loading-overlay { background: var(--pbb-loadi
    the settings/profile icon during the initial load surfaces the document
    in any unstyled state (e.g. before dashboard-style-1.css applies, while
    dashboard-style-2.css is deferred via media="print" on iOS, or during a
-   stylesheet-not-yet-applied paint), without this rule the inline <script>
-   blocks and <script type="text/x-pbb-template"> templates can briefly leak
+   stylesheet-not-yet-applied paint), without this rule the inline script
+   blocks and text/x-pbb-template templates can briefly leak
    as raw text. The !important guarantees no later author rule can revert it. */
 script, style, head, link, meta, title { display: none !important; }
 /* Belt-and-braces for the same unstyled-paint scenario: iOS WebView has been
@@ -76,7 +74,8 @@ script, style, head, link, meta, title { display: none !important; }
 #tamagotchi-levelup-overlay:not(.active) { display: none !important; }
 </style>
 <title>Balance</title>
-<script src="js/dashboard/pbb-startup-shell.js?v=4-critical-style-only" defer></script>
+<link rel="icon" type="image/png" href="assets/balance-launch.png">
+
 <meta name="description" content="Plant-based workouts, vegan nutrition, progress tracking and community in one app.">
 
 
@@ -85,13 +84,313 @@ script, style, head, link, meta, title { display: none !important; }
 <meta property="og:description" content="Access your personalized protocol and track your progress.">
 <meta property="og:image" content="https://plantbased-balance.org/balance_logo.png">
 <meta property="og:type" content="website">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/balance-launch.png">
 
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link rel="preconnect" href="https://f005.backblazeb2.com" crossorigin/>
 <link rel="dns-prefetch" href="https://f005.backblazeb2.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&amp;family=Outfit:wght@400;600;700;900&amp;display=swap" rel="stylesheet"/>
+<script id="balance-early-shell">
+// Read only the visual preference here. Account data stays behind the auth guard.
+try { if (localStorage.getItem('userThemePreference') === 'dark') document.documentElement.setAttribute('data-pbb-theme', 'dark'); } catch (_) {}
+// Only matching deployments can use the worker's verified script/style copies.
+// If storage is disabled, the usual network-first loaders still run.
+try {
+    var balanceShell = document.querySelector('meta[name="balance-shell"]').content;
+    if (navigator.serviceWorker && navigator.serviceWorker.controller && balanceShell !== 'development') {
+        navigator.serviceWorker.controller.postMessage({ type: 'BALANCE_SHELL', version: balanceShell });
+    }
+} catch (_) {}
+</script>
+<link rel="preconnect" href="https://hzapaorxqboevxnumxkv.supabase.co" crossorigin>
+<link rel="preload" as="style" href="css/dashboard/dashboard-style-1.css?v=93-inline-launch">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+<link rel="preload" as="script" href="lib/supabase.js?v=20261221-coach-identity">
+<link rel="preload" as="script" href="lib/auth-guard.js?v=20261221-coach-identity">
+<style id="balance-launch-styles">
+.login-loading-overlay { font: 16px/1.35 Inter, sans-serif; }
+.login-loading-overlay * { box-sizing: border-box; }
+    /* ===== Login Loading Overlay ===== */
+    .login-loading-overlay {
+        --pbb-loading-bg:
+            radial-gradient(ellipse at 50% 28%, #352a19, transparent 55%),
+            linear-gradient(180deg, #191510, #101010);
+        --pbb-loading-heading: #fff8e9;
+        --pbb-loading-copy: #e0d5bc;
+        --pbb-loading-accent: #e5bd68;
+        --pbb-loading-rule: #9f854c;
+        --pbb-loading-surface: #231e17;
+        --pbb-loading-track: #594c34;
+        --pbb-loading-correct: #b4e3bf;
+        --pbb-loading-incorrect: #ffcbab;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background: var(--pbb-loading-bg);
+        color: var(--pbb-loading-heading);
+        color-scheme: only dark;
+    }
+    .login-loading-content {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        min-height: 0;
+        gap: 16px;
+        overflow: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+    .login-loading-content > * { flex-shrink: 0; }
+    html:not([data-pbb-theme="dark"]) .login-loading-overlay {
+        color-scheme: only light;
+        --pbb-loading-bg:
+            radial-gradient(ellipse at 50% 24%, #f3e7c8, transparent 50%),
+            linear-gradient(180deg, #fffdf7, #f7f1e3 58%, #ece3d1);
+        --pbb-loading-heading: #211c14;
+        --pbb-loading-copy: #453b2d;
+        --pbb-loading-accent: #684712;
+        --pbb-loading-rule: #8a641f;
+        --pbb-loading-surface: #fffbf2;
+        --pbb-loading-track: #ded3bd;
+        --pbb-loading-correct: #276347;
+        --pbb-loading-incorrect: #8a3c22;
+    }
+    /* Shortcut launches use this class to clear the loader immediately. */
+    #login-loading-overlay.fade-out { display: none !important; }
+    .login-loading-overlay :is(p, span, button, .login-loading-wordmark) {
+        -webkit-text-fill-color: currentColor;
+    }
+    .login-loading-brand {
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        margin-top: auto;
+    }
+    .login-loading-logo-wrap {
+        display: grid;
+        place-items: center;
+        width: clamp(68px, 15vh, 114px);
+        aspect-ratio: 1;
+        padding: 7px;
+        box-sizing: border-box;
+        border: 1px solid var(--pbb-loading-rule);
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 3px var(--pbb-loading-surface), inset 0 0 0 4px var(--pbb-loading-rule);
+    }
+    .login-loading-logo {
+        display: block;
+        width: 100%;
+        border-radius: 50%;
+        background: #fffdf7;
+    }
+    .login-loading-wordmark {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 700 0.77rem/1 'Inter', sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 0.24em;
+        color: var(--pbb-loading-heading);
+    }
+    .login-loading-wordmark::before,
+    .login-loading-wordmark::after {
+        content: '';
+        width: 17px;
+        border-top: 1px solid var(--pbb-loading-rule);
+    }
+    #startup-quiz {
+        box-sizing: border-box;
+        width: min(100%, 390px);
+        padding: 16px 18px 12px;
+        border: 1px solid var(--pbb-loading-rule);
+        border-radius: 18px;
+        background: var(--pbb-loading-surface);
+        color: var(--pbb-loading-heading);
+        font: 500 0.88rem/1.4 'Inter', sans-serif;
+        text-align: center;
+    }
+    #startup-quiz[hidden] { display: none; }
+    .startup-quiz-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        color: var(--pbb-loading-accent);
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+    .startup-quiz-steps {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+        margin: 7px 0 12px;
+    }
+    .startup-quiz-steps i {
+        height: 3px;
+        border-radius: 4px;
+        background: var(--pbb-loading-track);
+    }
+    .startup-quiz-steps i[data-done] { background: var(--pbb-loading-accent); }
+    #startup-quiz p { margin: 0; }
+    .startup-quiz-intro { color: var(--pbb-loading-copy); }
+    #startup-quiz .startup-quiz-question {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 3.5em;
+        margin: 8px 0 12px;
+        font: 750 clamp(1.08rem, 4.8vw, 1.35rem)/1.22 'Montserrat', 'Inter', sans-serif;
+    }
+    .startup-quiz-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+    #startup-quiz button {
+        min-height: 44px;
+        padding: 6px;
+        border: 1px solid var(--pbb-loading-rule);
+        border-radius: 10px;
+        background: transparent;
+        color: var(--pbb-loading-heading);
+        font: 700 0.95rem/1.2 'Inter', sans-serif;
+        cursor: pointer;
+    }
+    #startup-quiz button:focus-visible {
+        outline: 2px solid var(--pbb-loading-accent);
+        outline-offset: 2px;
+    }
+    #startup-quiz button:not([aria-disabled]):is(:hover, :active) { background: var(--pbb-loading-track); }
+    #startup-quiz button[aria-disabled] { cursor: default; }
+    #startup-quiz .startup-quiz-feedback {
+        min-height: 1.4em;
+        margin-top: 5px;
+        color: var(--pbb-loading-copy);
+        font-weight: 700;
+    }
+    #startup-quiz[data-answer-state="correct"] .startup-quiz-feedback { color: var(--pbb-loading-correct); }
+    #startup-quiz[data-answer-state="incorrect"] .startup-quiz-feedback { color: var(--pbb-loading-incorrect); }
+    #startup-quiz[data-result] :is(.startup-quiz-buttons, .startup-quiz-intro, .startup-quiz-feedback:not([data-quiz-xp])) { display: none; }
+    #startup-quiz .startup-quiz-feedback[data-quiz-xp] {
+        margin-top: 6px;
+        color: var(--pbb-loading-accent);
+    }
+    #startup-quiz[data-result] .startup-quiz-question {
+        min-height: 2.4em;
+        margin: 0;
+        font-size: clamp(1.65rem, 7vw, 2.35rem);
+    }
+    #startup-quiz[data-result="perfect"] {
+        box-shadow: inset 0 0 0 2px var(--pbb-loading-surface), inset 0 0 0 3px var(--pbb-loading-rule);
+    }
+    #startup-quiz[data-result="perfect"] .startup-quiz-question { gap: 12px; }
+    #startup-quiz[data-result="perfect"] .startup-quiz-question::before,
+    #startup-quiz[data-result="perfect"] .startup-quiz-question::after {
+        content: '✦' / '';
+        color: #684712;
+        font-size: 0.55em;
+        animation: pbbQuizSparkle 700ms 90ms ease-out both;
+    }
+    @keyframes pbbQuizSparkle {
+        from { opacity: 0; transform: scale(0.5); }
+        50% { opacity: 1; transform: scale(1.3); }
+        to { opacity: 1; transform: scale(1); }
+    }
+    .login-loading-progress {
+        width: min(180px, 100%);
+        margin-bottom: auto;
+        text-align: center;
+    }
+    .login-loading-text {
+        margin: 0 0 7px;
+        color: var(--pbb-loading-heading);
+        font: 600 0.8rem/1.35 'Inter', sans-serif;
+    }
+    .login-loading-bar-track {
+        height: 4px;
+        background: var(--pbb-loading-track);
+        border-radius: 4px;
+        overflow: hidden;
+    }
+    .login-loading-bar-fill {
+        height: 100%;
+        width: 0;
+        background: var(--pbb-loading-accent);
+        transition: width 0.35s ease;
+    }
+    @media (max-height: 490px) {
+        .login-loading-content { gap: 8px; }
+        .login-loading-brand { display: flex; align-items: center; }
+        .login-loading-logo-wrap { width: 36px; padding: 5px; }
+        #startup-quiz { padding: 10px 12px 6px; }
+        .startup-quiz-steps { margin-bottom: 6px; }
+        #startup-quiz .startup-quiz-question { min-height: 2.2em; margin: 4px 0 7px; }
+        #startup-quiz[data-result] .startup-quiz-question { margin: 0; }
+    }
+    @media (orientation: landscape) and (max-height: 490px) {
+        .login-loading-content:has(#startup-quiz:not([hidden])) {
+            display: grid;
+            grid-template-columns: minmax(92px, 112px) minmax(0, 390px);
+            grid-template-rows: max-content max-content;
+            column-gap: 14px;
+            align-content: safe center;
+            justify-content: center;
+        }
+        .login-loading-content:has(#startup-quiz:not([hidden])) .login-loading-brand {
+            flex-direction: column;
+            margin: 0;
+        }
+        .login-loading-content:has(#startup-quiz:not([hidden])) .login-loading-progress { margin: 0; }
+        #startup-quiz { grid-column: 2; grid-row: 1 / span 2; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .login-loading-bar-fill { transition: none; }
+        #startup-quiz[data-result="perfect"] .startup-quiz-question::before,
+        #startup-quiz[data-result="perfect"] .startup-quiz-question::after { animation: none; }
+    }
+
+</style>
+</head>
+<body>
+<!-- Login Loading Overlay -->
+<div id="login-loading-overlay" class="login-loading-overlay">
+    <div class="login-loading-content">
+        <div class="login-loading-brand">
+            <div class="login-loading-logo-wrap">
+                <img src="assets/balance-launch.png" fetchpriority="high" alt="" class="login-loading-logo">
+            </div>
+            <div class="login-loading-wordmark">Balance</div>
+        </div>
+        <section id="startup-quiz" aria-label="Opening quiz" hidden>
+            <div class="startup-quiz-meta">
+                <span data-quiz-topic></span><span data-quiz-progress></span>
+            </div>
+            <div class="startup-quiz-steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <p class="startup-quiz-intro" data-quiz-intro>Can you get 5 right while Balance opens?</p>
+            <p class="startup-quiz-question" aria-live="polite" aria-atomic="true"><span data-quiz-question></span></p>
+            <div class="startup-quiz-buttons" role="group" aria-label="Choose an answer">
+                <button type="button" data-quiz-answer="true">True</button>
+                <button type="button" data-quiz-answer="false">False</button>
+            </div>
+            <p class="startup-quiz-feedback" role="status" data-quiz-feedback></p>
+        </section>
+        <div class="login-loading-progress">
+            <p id="login-loading-text" class="login-loading-text">Opening Balance…</p>
+            <div class="login-loading-bar-track" aria-hidden="true">
+                <div id="login-loading-bar" class="login-loading-bar-fill"></div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Capture startup errors before the app scripts execute. -->
+<script src="/lib/telemetry-privacy.js?v=1"></script>
+<script src="js/dashboard/pbb-app-telemetry.js?v=7-app-insights"></script>
+<script async src="js/dashboard/pbb-startup-quiz.js?v=3-perfect-xp"></script>
+
+<script src="js/dashboard/pbb-startup-shell.js?v=5-optional-cards" defer></script>
+<link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&amp;family=Outfit:wght@400;600;700;900&amp;display=swap" rel="stylesheet"/>
 <script>
 // Only include PWA manifest on web — not inside the Capacitor native shell.
 // The manifest's display:standalone can interfere with WKWebView navigation.
@@ -102,7 +401,6 @@ if (!(navigator.userAgent.indexOf('FitGotchi-Native') !== -1)) {
     document.head.appendChild(m);
 }
 </script>
-<link rel="icon" type="image/png" href="balance_logo.png">
 <script>
 // html5-qrcode (~300KB) is only used for barcode scanning.
 // On iOS, defer to pbbInitComplete to avoid parsing 300KB of JS during the critical window.
@@ -239,24 +537,26 @@ if(window._crumb)window._crumb('deploy_v3_native=' + !!window._pbbNativeViewerAv
     window._pbbIsNativeAndroid = /Android/i.test(navigator.userAgent) &&
                                  navigator.userAgent.indexOf('FitGotchi-Native') !== -1;
 
+    // Fetch parser-invisible dependencies together. The original script tags still
+    // execute them in order. iOS keeps its staged, lower-memory loading path.
+    if (!window._pbbIsIOSSafari && !navigator.connection?.saveData) {
+        const sources = [/* balance-launch-scripts */];
+        for (const src of sources) {
+            const link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = 'script';
+            link.fetchPriority = 'low';
+            link.href = src;
+            document.head.appendChild(link);
+        }
+    }
+
     var isReturning = localStorage.getItem('dashboardInitialized') === 'true';
 
-    // For returning users, preload their actual character model instead of the baby.
-    // On iOS Safari and Android native we skip the <link rel="preload"> because
-    // parallel GLB downloads during JS initialisation can push mobile WebViews
-    // into OOM/ANR territory.
-    // The model src will be set AFTER init completes (see pbbInitComplete handler below).
+    // Preserve the selected model. script_part_5 loads the versioned URL for
+    // the active character, with its existing WebView memory safeguards.
     var cachedModel = localStorage.getItem('fitgotchi_model_src');
     if (isReturning && cachedModel) {
-        if (!window._pbbIsIOSSafari && !window._pbbIsNativeAndroid) {
-            var preload = document.createElement('link');
-            preload.rel = 'preload';
-            preload.href = cachedModel;
-            preload.as = 'fetch';
-            preload.crossOrigin = '';
-            document.head.appendChild(preload);
-        }
-        // Mark that we have a cached model so the new-user preload block can be skipped
         window._fitgotchiCachedModel = cachedModel;
     }
 })();
@@ -473,7 +773,7 @@ if(window._crumb)window._crumb('deploy_v3_native=' + !!window._pbbNativeViewerAv
 </script>
 
 <!-- Supabase & Auth Guard -->
-<script src="js/dashboard/script_part_2.js?v=20261221-coach-identity"></script>
+<script src="js/dashboard/script_part_2.js?v=20261223-parallel-auth"></script>
 <script src="/js/dashboard/balance-private-pdf-viewer.js?v=1" defer></script>
 <script>
 // ── Native OAuth warm-start callback (non-iOS) ────────────────────
@@ -610,37 +910,14 @@ if (!window._pbbIsIOSSafari) {
 <script src="lib/fitgotchi-animations.js?v=1"></script>
 <script src="js/dashboard/script_part_3.js?v=56"></script>
 <script>if(window._crumb)window._crumb('AFTER_script_part_3');</script>
-<!-- Preload onboarding 3D models so they display instantly in the wizard -->
-<!-- Baby model preload only for first-time users (returning users preload their cached model above) -->
-<script>
-// On iOS Safari and Android native, skip ALL parallel GLB preloads to prevent
-// OOM/ANR during init.
-// The service worker already caches these sequentially after activation.
-// Model loading is deferred until after init completes (pbbInitComplete event).
-if (!window._pbbIsIOSSafari && !window._pbbIsNativeAndroid) {
-    if (!window._fitgotchiCachedModel) {
-        // First-time user (non-iOS): preload baby model + all onboarding story models
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/baby_full_animations.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/shanbot_final.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/arny.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/optimus.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/steve_irwin.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/Shannon.png" as="image" crossorigin>');
-    } else if (localStorage.getItem('onboardingComplete') !== 'true') {
-        // Returning user (non-iOS) who hasn't completed onboarding: preload story models
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/shanbot_final.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/arny.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/optimus.glb" as="fetch" crossorigin>');
-        document.write('<link rel="preload" href="https://f005.backblazeb2.com/file/shannonsvideos/steve_irwin.glb" as="fetch" crossorigin>');
-    }
-}
-</script>
+<!-- The onboarding story already stages its own showcase models when opened.
+     Avoid downloading the entire unversioned set during normal startup. -->
 <!-- Outfit font combined into main Google Fonts request in <head> -->
 
 <!-- Early stub definitions to prevent "undefined" errors before main scripts load -->
 <script src="js/dashboard/script_part_4.js?v=theme-toggle-shell-v2"></script>
 
-<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=92-insights-charts">
+<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=93-inline-launch">
 <link rel="stylesheet" href="css/learn-action-review.css?v=4-balance-layout">
 <link rel="stylesheet" href="css/dashboard/pbb-social-journey.css?v=28-learn-weekly-actions">
 
@@ -672,42 +949,8 @@ html.pbb-coached-month #social-journey-card { display:none!important; }
 <link rel="stylesheet" href="css/dashboard/pbb-coaching-support.css?v=20261101-landscape-20261101-v1">
 <script defer src="js/dashboard/pbb-coaching-support.js?v=20261101-resume-20261101-v1"></script>
 <script defer src="js/dashboard/pbb-onboarding-review-entry.js?v=20261101-v2"></script>
-</head>
-<body>
 <script>if(window._crumb)window._crumb('body_start');</script>
 <script>if(window._crumb)window._crumb('body_login_overlay');</script>
-<!-- Login Loading Overlay -->
-<div id="login-loading-overlay" class="login-loading-overlay">
-    <div class="login-loading-content">
-        <div class="login-loading-brand">
-            <div class="login-loading-logo-wrap">
-                <img src="balance_logo.png" alt="" class="login-loading-logo">
-            </div>
-            <div class="login-loading-wordmark">Balance</div>
-        </div>
-        <section id="startup-quiz" aria-label="Opening quiz" hidden>
-            <div class="startup-quiz-meta">
-                <span data-quiz-topic></span><span data-quiz-progress></span>
-            </div>
-            <div class="startup-quiz-steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-            <p class="startup-quiz-intro" data-quiz-intro>Can you get 5 right while Balance opens?</p>
-            <p class="startup-quiz-question" aria-live="polite" aria-atomic="true"><span data-quiz-question></span></p>
-            <div class="startup-quiz-buttons" role="group" aria-label="Choose an answer">
-                <button type="button" data-quiz-answer="true">True</button>
-                <button type="button" data-quiz-answer="false">False</button>
-            </div>
-            <p class="startup-quiz-feedback" role="status" data-quiz-feedback></p>
-        </section>
-        <div class="login-loading-progress">
-            <p id="login-loading-text" class="login-loading-text">Opening Balance…</p>
-            <div class="login-loading-bar-track" aria-hidden="true">
-                <div id="login-loading-bar" class="login-loading-bar-fill"></div>
-            </div>
-        </div>
-    </div>
-</div>
-<script async src="js/dashboard/pbb-startup-quiz.js?v=3-perfect-xp"></script>
-
 <!-- Guest Mode Banner + Signup Prompt -->
 <div id="guest-mode-banner" style="display:none; position:fixed; top:0; left:0; right:0; z-index:9999; background:linear-gradient(135deg,#48864B,#6ab04c); color:white; padding:calc(8px + env(safe-area-inset-top, 0px)) 16px 10px 16px; font-size:0.85rem; font-weight:600; text-align:center; box-shadow:0 2px 12px rgba(0,0,0,0.15); font-family:'Inter',sans-serif;">
     <div style="display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -720,7 +963,7 @@ html.pbb-coached-month #social-journey-card { display:none!important; }
 <!-- Paid-Meta trial gate. There is intentionally no dismiss action. -->
 <div id="meta-ad-trial-gate" role="dialog" aria-modal="true" aria-labelledby="meta-ad-trial-gate-title" style="display:none; position:fixed; inset:0; z-index:500000; background:rgba(3,7,18,0.88); align-items:center; justify-content:center; padding:calc(20px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px)); box-sizing:border-box; font-family:'Inter',sans-serif;">
     <div style="background:#ffffff; color:#151515; -webkit-text-fill-color:#151515; border-radius:24px; padding:32px 24px; max-width:380px; width:100%; max-height:100%; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; text-align:center; box-shadow:0 28px 80px rgba(0,0,0,0.4); box-sizing:border-box;">
-        <img src="balance_logo.png" alt="Balance" style="width:64px; height:64px; object-fit:contain; margin:0 auto 16px; display:block;">
+        <img src="assets/balance-launch.png" alt="Balance" style="width:64px; height:64px; object-fit:contain; margin:0 auto 16px; display:block;">
         <h3 id="meta-ad-trial-gate-title" style="margin:0 0 10px; font-size:1.35rem; line-height:1.2; color:#151515; -webkit-text-fill-color:#151515; font-family:'Montserrat',sans-serif;">Start your personalised six weeks</h3>
         <p style="color:#5f5a50; -webkit-text-fill-color:#5f5a50; font-size:0.95rem; margin:0 0 12px; line-height:1.5;">You have seen how your first week works. Start Balance Learn to keep your setup and have Shannon help adjust it around real life.</p>
         <div role="group" aria-label="Choose how to pay" style="display:flex; gap:6px; padding:5px; border:1px solid #cfc8ba; border-radius:14px; margin:0 0 14px;">
@@ -760,7 +1003,7 @@ html.pbb-coached-month #social-journey-card { display:none!important; }
 <!-- Only verified paid Facebook/Instagram preview sessions can open this interruption choice. -->
 <div id="meta-ad-trial-exit-choice" role="dialog" aria-modal="true" aria-labelledby="meta-ad-trial-exit-title" style="display:none; position:fixed; inset:0; z-index:500001; background:rgba(3,7,18,0.88); align-items:center; justify-content:center; padding:calc(20px + env(safe-area-inset-top, 0px)) 20px calc(20px + env(safe-area-inset-bottom, 0px)); box-sizing:border-box; font-family:'Inter',sans-serif;">
     <div style="background:#fffdf8; color:#171923; -webkit-text-fill-color:#171923; border:1px solid rgba(183,138,46,.34); border-radius:24px; padding:30px 24px; max-width:380px; width:100%; text-align:center; box-shadow:0 28px 80px rgba(0,0,0,.42); box-sizing:border-box;">
-        <img src="balance_logo.png" alt="Balance" style="width:58px; height:58px; object-fit:contain; margin:0 auto 14px; display:block;">
+        <img src="assets/balance-launch.png" alt="Balance" style="width:58px; height:58px; object-fit:contain; margin:0 auto 14px; display:block;">
         <h3 id="meta-ad-trial-exit-title" style="margin:0 0 9px; font:800 1.35rem/1.2 'Montserrat',sans-serif; color:#171923; -webkit-text-fill-color:#171923;">Keep setting up?</h3>
         <p id="meta-ad-trial-exit-body" style="margin:0 0 20px; color:#4f4a43; -webkit-text-fill-color:#4f4a43; font-size:.92rem; line-height:1.5;">Continue where you left off, or meet Coach Shannon.</p>
         <button id="meta-ad-trial-resume-btn" type="button" onclick="window.BalanceMetaAdTrial.resumeInterruptedFlow()" style="width:100%; background:linear-gradient(135deg,#d4ad52,#f0cf76); color:#171923; -webkit-text-fill-color:#171923; border:1px solid #b78a2e; padding:14px; border-radius:12px; font:800 .92rem 'Montserrat',sans-serif; cursor:pointer; margin-bottom:10px;">CONTINUE SETUP</button>
@@ -1973,7 +2216,7 @@ document.write('<script src="js/dashboard/pbb-deferred-weeklygoals.js?v=38-tour-
     document.write('<script src="lib/learn-weekly-actions.js?v=retired-20261008"><\/script>');
     document.write('<script src="lib/learn-action-review.js?v=retired-20261008"><\/script>');
     document.write('<script src="js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff"><\/script>');
-    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261101-inbox-welcome-v3"><\/script>');
+    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261223-shared-startup"><\/script>');
     document.write('<script src="js/dashboard/pbb-weekly-checkin-preview.js?v=41-training-days"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
@@ -1985,7 +2228,7 @@ window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-weeklygoals.js?v=38-tou
     window._pbbDeferredQueue.push('lib/learn-weekly-actions.js?v=retired-20261008');
     window._pbbDeferredQueue.push('lib/learn-action-review.js?v=retired-20261008');
     window._pbbDeferredQueue.push('js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff');
-    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261101-inbox-welcome-v3');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261223-shared-startup');
     window._pbbDeferredQueue.push('js/dashboard/pbb-weekly-checkin-preview.js?v=41-training-days');
 }
 </script>
@@ -2967,7 +3210,7 @@ if (window._pbbIsIOSSafari) {
     function _doLoadScript3() {
         if(window._crumb)window._crumb('script3_loading');
         var s = document.createElement('script');
-    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=70-startup-quiz-contrast';
+    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=71-native-startup';
         document.head.appendChild(s);
     }
     if (window._pbbAuthIsReady) {
@@ -2978,7 +3221,7 @@ if (window._pbbIsIOSSafari) {
         }, { once: true });
     }
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=70-startup-quiz-contrast"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=71-native-startup"><\/script>');
 }
 </script>
 
@@ -7721,10 +7964,10 @@ if (window._pbbIsIOSSafari) {
 
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=14-workout-runtime"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=15-parallel-schedule"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=14-workout-runtime');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=15-parallel-schedule');
 }
 </script>
 
@@ -12998,7 +13241,7 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261220-calendar-workout-match&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261223-parallel-schedule&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13040,7 +13283,7 @@ if (window._pbbIsIOSSafari) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261220-calendar-workout-match&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261223-parallel-schedule&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13059,7 +13302,7 @@ if (window._pbbIsIOSSafari) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261220-calendar-workout-match"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261223-parallel-schedule"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -13451,7 +13694,7 @@ if(!window._pbbIsIOSSafari) {
 
     <!-- Shannon card (shown first before binary screen) -->
     <div class="story-shannon-card" id="story-shannon-card">
-        <img src="https://f005.backblazeb2.com/file/shannonsvideos/Shannon.png" alt="Shannon Birch" class="story-shannon-photo" crossorigin="anonymous" onerror="this.style.display='none'; this.parentElement.querySelector('.story-shannon-text').style.marginTop='20px'">
+        <img loading="lazy" decoding="async" src="https://f005.backblazeb2.com/file/shannonsvideos/Shannon.png" alt="Shannon Birch" class="story-shannon-photo" crossorigin="anonymous" onerror="this.style.display='none'; this.parentElement.querySelector('.story-shannon-text').style.marginTop='20px'">
         <div class="story-shannon-text">
             Designed by <strong>Shannon Birch</strong>
             <span>I designed this to help you become the fittest version of yourself</span>
@@ -13924,7 +14167,7 @@ if(!window._pbbIsIOSSafari) {
 <div id="guided-tour-overlay">
   <div id="meta-tour-welcome" role="dialog" aria-modal="true" aria-labelledby="meta-tour-welcome-title">
     <div class="meta-tour-welcome-card">
-      <div class="meta-tour-welcome-mark" aria-hidden="true"><img src="balance_logo.png" alt=""></div>
+      <div class="meta-tour-welcome-mark" aria-hidden="true"><img src="assets/balance-launch.png" alt=""></div>
       <p class="meta-tour-welcome-eyebrow">Your guided app tour</p>
       <h2 id="meta-tour-welcome-title">Your first week is ready</h2>
       <p id="meta-tour-welcome-intro" class="meta-tour-welcome-intro">Your answers are in. We will guide you through the plan Balance has built for you, one clear step at a time.</p>
@@ -18619,7 +18862,7 @@ window.endFeatureTour = function(skipped){
         <!-- HEADER -->
         <div class="wizard-header" style="padding: 25px 25px 0 25px; text-align: center; position:relative; flex-shrink: 0;">
             <div class="wizard-brand-lockup">
-                <span class="wizard-brand-mark"><img src="balance_logo.png" alt="Balance"></span>
+                <span class="wizard-brand-mark"><img src="assets/balance-launch.png" alt="Balance"></span>
                 <span class="wizard-brand-copy"><strong>BALANCE</strong><small>LEARN</small></span>
             </div>
             <div class="wizard-progress" style="display:flex; justify-content:center; gap:6px; margin-bottom:15px;">
@@ -19499,10 +19742,10 @@ if (window._pbbIsIOSSafari) {
 </div>
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-savedworkouts.js?v=9-workout-runtime"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-savedworkouts.js?v=10-parallel-schedule"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-savedworkouts.js?v=9-workout-runtime');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-savedworkouts.js?v=10-parallel-schedule');
 }
 </script>
 
@@ -20816,12 +21059,12 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-9-hormone_hub_superboost_engine.js?v=2';
+            s.src = 'js/dashboard/dashboard-script-9-hormone_hub_superboost_engine.js?v=3-parallel-schedule';
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-9-hormone_hub_superboost_engine.js?v=2"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-9-hormone_hub_superboost_engine.js?v=3-parallel-schedule"><\/script>');
 }
 </script>
 
@@ -20846,13 +21089,13 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-10-points_widget_functions.js?v=67-verified-moves';
+            s.src = 'js/dashboard/dashboard-script-10-points_widget_functions.js?v=68-shared-nutrition';
             s.onload = function() { if(window._crumb)window._crumb('script10_deferred_loaded'); };
             document.head.appendChild(s);
         }, 1500);
     }, { once: true });
 } else {
-        document.write('<script src="js/dashboard/dashboard-script-10-points_widget_functions.js?v=67-verified-moves"><\/script>');
+        document.write('<script src="js/dashboard/dashboard-script-10-points_widget_functions.js?v=68-shared-nutrition"><\/script>');
 }
 </script>
 
@@ -20921,7 +21164,7 @@ if (window._pbbIsIOSSafari) {
             }
 
             var s = document.createElement('script');
-        s.src = 'js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=45-shared-workout-detail';
+        s.src = 'js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=46-parallel-nutrition';
             s.dataset.pbbCalorieTracker = '1';
             s.onload = function() {
                 if (window._crumb) window._crumb('script11_loaded');
@@ -20981,7 +21224,7 @@ if (window._pbbIsIOSSafari) {
             }, window._pbbIsMealShortcutLaunch ? 250 : 2500);
         }, { once: true });
     } else {
-    document.write('<script src="js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=45-shared-workout-detail" data-pbb-calorie-tracker="1"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=46-parallel-nutrition" data-pbb-calorie-tracker="1"><\/script>');
         document.write('<script src="js/dashboard/dashboard-script-meal-builder.js?v=6-custom-foods-community" data-pbb-meal-builder="1"><\/script>');
     }
 })();
@@ -21490,12 +21733,12 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-12-program_builder_state.js?v=20261220-calendar-workout-match';
+            s.src = 'js/dashboard/dashboard-script-12-program_builder_state.js?v=20261223-parallel-schedule';
             document.head.appendChild(s);
         }, 2500);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-12-program_builder_state.js?v=20261220-calendar-workout-match"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-12-program_builder_state.js?v=20261223-parallel-schedule"><\/script>');
 }
 </script>
 

@@ -5111,16 +5111,15 @@ async function loadTodayNutrition() {
 
         const today = getLocalDateString();
 
-        // Load daily nutrition summary. Using maybeSingle() so "no row for today"
-        // returns data:null with no error (vs single()'s PGRST116), and to avoid
-        // hard-failing on transient edge cases.
-        const { data: dailyData, error: dailyError } = await window.supabaseClient
-            .from('daily_nutrition')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('nutrition_date', today)
-            .maybeSingle();
-
+        // Read the summary and meal list for the same member and day together.
+        const sameDay = () => window.currentUser?.id === userId && getLocalDateString() === today;
+        const [{ data: dailyData, error: dailyError }, { data: mealsData, error: mealsError }] = await Promise.all([
+            window.supabaseClient.from('daily_nutrition').select('*')
+                .eq('user_id', userId).eq('nutrition_date', today).maybeSingle(),
+            window.supabaseClient.from('meal_logs').select('*')
+                .eq('user_id', userId).eq('meal_date', today).order('meal_time', { ascending: true })
+        ]);
+        if (!sameDay()) return;
         if (dailyError && dailyError.code !== 'PGRST116') {
             console.error('Error loading daily nutrition:', dailyError);
             // Don't surface a scary toast if cached data is already on screen —
@@ -5153,7 +5152,7 @@ async function loadTodayNutrition() {
                 .gt('calorie_goal', 0)
                 .order('nutrition_date', { ascending: false })
                 .limit(1)
-                .single();
+                .maybeSingle();
 
             if (!recentError && recentDaily && recentDaily.calorie_goal && recentDaily.calorie_goal !== 2000) {
                 console.log('Carrying forward goals from most recent daily_nutrition:', recentDaily);
@@ -5168,7 +5167,7 @@ async function loadTodayNutrition() {
                     .eq('user_id', userId)
                     .order('taken_at', { ascending: false })
                     .limit(1)
-                    .single();
+                    .maybeSingle();
 
                 if (quizError && quizError.code !== 'PGRST116') {
                     console.error('Error loading quiz results:', quizError);
@@ -5180,6 +5179,7 @@ async function loadTodayNutrition() {
                 }
             }
 
+            if (!sameDay()) return;
             if (goalSource) {
                 // Merge goals with daily data (or create new object)
                 nutritionDataWithGoals = {
@@ -5216,14 +5216,7 @@ async function loadTodayNutrition() {
             }
         }
 
-        // Load individual meals
-        const { data: mealsData, error: mealsError } = await window.supabaseClient
-            .from('meal_logs')
-            .select('*')
-            .eq('user_id', userId)
-            .eq('meal_date', today)
-            .order('meal_time', { ascending: true });
-
+        if (!sameDay()) return;
         if (mealsError) {
             console.error('Error loading meals:', mealsError);
             const cached = typeof getCachedNutritionData === 'function' ? getCachedNutritionData() : null;
@@ -5241,6 +5234,7 @@ async function loadTodayNutrition() {
 
         loadNutritionRangeSummaries(userId, nutritionDataWithGoals, mealsData || [], true)
             .then(() => {
+                if (!sameDay()) return;
                 updateNutritionUI(nutritionDataWithGoals, mealsData || []);
                 cacheNutritionData(nutritionDataWithGoals, mealsData || []);
             })
@@ -5250,7 +5244,9 @@ async function loadTodayNutrition() {
         loadWeeklyMetrics(userId);
 
         // Check if daily log bonus already claimed today
-        checkDailyLogBonusStatus();
+        if (typeof checkDailyLogBonusStatus === 'function') {
+            checkDailyLogBonusStatus(dailyError ? undefined : dailyData);
+        }
 
     } catch (error) {
         console.error('Error in loadTodayNutrition:', error);

@@ -30,10 +30,10 @@
   ];
   var renderTimer = null;
   var learningSystemLoadPromise = null;
+  var dailyRead = null;
   var dailyState = {
+    owner: null,
     date: null,
-    loaded: false,
-    loading: false,
     awarding: false,
     awarded: false,
     status: {}
@@ -1416,23 +1416,19 @@
     return areDailyActionsComplete(getSelectedGoalIds());
   }
 
-  function safeRows(result) {
-    return result && Array.isArray(result.data) ? result.data : [];
-  }
-
-  async function safeSupabaseQuery(queryFactory) {
+  async function safeSupabaseQuery(queryFactory, fallback = null) {
     try {
-      if (!window.supabaseClient) return [];
+      if (!window.supabaseClient) return fallback;
       var result = await queryFactory(window.supabaseClient);
-      if (result && result.error) return [];
-      return safeRows(result);
+      return result && !result.error && Array.isArray(result.data) ? result.data : fallback;
     } catch (_) {
-      return [];
+      return fallback;
     }
   }
 
-  async function getNativeSteps() {
+  async function getNativeSteps(request) {
     try {
+      if (window.isAdminViewing || window.guestMode) return 0;
       if (!window.NativeHealth || typeof window.NativeHealth.getSummary !== 'function') return 0;
       var ready = !!window._nativeHealthReady;
       if (!ready && typeof window.NativeHealth.checkPermission === 'function') {
@@ -1440,27 +1436,57 @@
       }
       if (!ready) return 0;
       var summary = await window.NativeHealth.getSummary();
-      if (summary) window._pbbLastNativeHealthSummary = summary;
+      if (summary && isDailyReadCurrent(request)) window._pbbLastNativeHealthSummary = summary;
       return Math.max(0, Math.round(Number(summary && summary.steps) || 0));
     } catch (_) {
-      return 0;
+      return null;
     }
   }
 
+  function dailyOwner() {
+    return window.currentUser?.id + ':' + (window.isAdminViewing ? 'preview' : window.guestMode ? 'guest' : 'member');
+  }
+
+  function isDailyReadCurrent(request) {
+    return request === dailyRead && request.owner === dailyOwner() && request.date === todayKey()
+      && request.client === window.supabaseClient && !window._pbbAuthGuardPending;
+  }
+
   async function refreshDailyStatus(options) {
-    options = options || {};
-    if (!window.currentUser || !window.currentUser.id || !window.supabaseClient) return;
+    var owner = dailyOwner();
     var dateKey = todayKey();
-    if (dailyState.date && dailyState.date !== dateKey) {
-      dailyState.loaded = false;
+    if (dailyState.owner !== owner || dailyState.date !== dateKey) {
+      dailyRead = null;
+      dailyState.owner = owner;
+      dailyState.date = dateKey;
       dailyState.awarded = false;
       dailyState.status = {};
     }
-    if (!options.force && dailyState.loading) return;
-    if (!options.force && dailyState.loaded && dailyState.date === dateKey) return;
+    if (!window.currentUser?.id || !window.supabaseClient || window._pbbAuthGuardPending) {
+      dailyRead = null;
+      return false;
+    }
 
-    dailyState.loading = true;
-    dailyState.date = dateKey;
+    // DOM ready, Home preparation and the delayed fallback can all ask for
+    // the same 15 reads. Share only during launch. Explicit refreshes after
+    // writes, tab switches and app resumes always start a newer request.
+    var now = Date.now();
+    var startup = options?.startup === true && !options.force;
+    if (startup && dailyRead && isDailyReadCurrent(dailyRead) && !dailyRead.failed
+        && dailyRead.nativeReady === !!window._nativeHealthReady && dailyRead.health === window.NativeHealth
+        && now >= dailyRead.started && now - dailyRead.started < 3000) {
+      return dailyRead.promise;
+    }
+    var request = dailyRead = {
+      owner: owner, date: dateKey, client: window.supabaseClient, started: now,
+      health: window.NativeHealth, nativeReady: !!window._nativeHealthReady
+    };
+    request.promise = loadDailyStatus(request);
+    return request.promise;
+  }
+
+  async function loadDailyStatus(request) {
+    var dateKey = request.date;
     var range = localDayRange(dateKey);
 
     try {
@@ -1480,10 +1506,17 @@
         safeSupabaseQuery(function(supabase){ return supabase.from('fitbit_sleep').select('date,duration_minutes').eq('user_id', userId).eq('date', dateKey); }),
         safeSupabaseQuery(function(supabase){ return supabase.from('oura_sleep').select('date,total_sleep_minutes').eq('user_id', userId).eq('date', dateKey); }),
         safeSupabaseQuery(function(supabase){ return supabase.from('whoop_sleep').select('date,duration_minutes').eq('user_id', userId).eq('date', dateKey); }),
-        getNativeSteps(),
+        getNativeSteps(request),
         safeSupabaseQuery(function(supabase){ return supabase.from('stories').select('id,media_type,created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(50); })
       ]);
 
+      if (!isDailyReadCurrent(request)) {
+        request.failed = true;
+        return false;
+      }
+      // Missing rows are valid. A failed read must still permit the startup
+      // fallback to retry, even if the other cards can render partial data.
+      request.failed = results.includes(null);
       var workouts = results[0] || [];
       var customWorkouts = results[1] || [];
       var nutrition = results[2] || [];
@@ -1533,11 +1566,15 @@
         feed_intro: allStories.length > 0,
         first_meal: allStories.some(function(row){ return row && (row.media_type === 'meal_card' || row.media_type === 'nutrition_card'); })
       };
-      dailyState.loaded = true;
+      return !request.failed;
+    } catch (error) {
+      request.failed = true;
+      throw error;
     } finally {
-      dailyState.loading = false;
-      render();
-      try { window.dispatchEvent(new CustomEvent('pbbNextStepsUpdated')); } catch (_) {}
+      if (isDailyReadCurrent(request)) {
+        render();
+        try { window.dispatchEvent(new CustomEvent('pbbNextStepsUpdated')); } catch (_) {}
+      }
     }
   }
 
@@ -1570,7 +1607,7 @@
           .gte('created_at', range.startIso)
           .lt('created_at', range.endIso)
           .limit(1);
-      });
+      }, []);
       if (existing.length) {
         dailyState.awarded = true;
         try { localStorage.setItem(storageKey, '1'); } catch (_) {}
@@ -1816,9 +1853,9 @@
       setTimeout(function(){ refreshDailyStatus({ force: true }); }, 1200);
     });
     refreshSoon(0);
-    refreshDailyStatus({ force: true });
+    refreshDailyStatus({ startup: true });
     setTimeout(render, 1500);
-    setTimeout(function(){ refreshDailyStatus({ force: true }); }, 1800);
+    setTimeout(function(){ refreshDailyStatus({ startup: true }); }, 1800);
     setTimeout(render, 3500);
   }
 
@@ -1867,7 +1904,7 @@
     openCoachCheckinExplainer: openCoachCheckinExplainer,
     closeCoachCheckinExplainer: closeCoachCheckinExplainer,
     setOnboardingStepComplete: setOnboardingStepComplete,
-    refreshStatus: function(){ return refreshDailyStatus({ force: true }); },
+    refreshStatus: refreshDailyStatus,
     enablePreview: function(){
       try { localStorage.setItem(PREVIEW_STORAGE_KEY, '1'); } catch (_) {}
       render();
@@ -1908,7 +1945,11 @@
     init();
   }
   document.addEventListener('pbbWeeklyGoalsSaved', function(){ refreshSoon(120); });
-  window.addEventListener('pbbCurrentUserReady', function(){ refreshSoon(120); });
+  window.addEventListener('pbbCurrentUserReady', function(){
+    refreshDailyStatus({ startup: true });
+    refreshSoon(120);
+  });
+  window.addEventListener('online', function(){ refreshDailyStatus({ force: true }); });
   window.addEventListener('pbbLearnActionReviewUpdated', function(){ refreshSoon(0); });
   window.addEventListener('pbbWeeklyCheckinAvailabilityChanged', function(){ refreshSoon(0); });
   document.addEventListener('pbbInitComplete', function(){ refreshSoon(300); });

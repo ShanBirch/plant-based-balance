@@ -12,16 +12,13 @@ async function initCycleView() {
 
     // 1. Ensure Data Loaded - MUST await this to load from DB before rendering
     if(typeof initCalendarView === 'function') {
+        // The calendar paints both the wheel and the schedule after its reads.
         await initCalendarView();
+    } else if (typeof renderWeeklyCalendar === 'function') {
+        renderWeeklyCalendar();
     }
 
-    // 2. Render Wheel (now data is loaded)
-    renderCycleStatus();
-
-    // 3. Render Calendar
-    if(typeof renderWeeklyCalendar === 'function') renderWeeklyCalendar();
-
-    // 4. Check Daily Log Status
+    // 2. Check Daily Log Status
     const today = getLocalDateString();
     const hasLog = userCycleData.logs && userCycleData.logs[today];
 
@@ -666,38 +663,10 @@ function checkAndRenderCycleSync() {
     }
 }
 
-// Initial Load - MUST wait for auth before loading cycle data from DB
-document.addEventListener('DOMContentLoaded', async () => {
-    // Wait for auth to complete before loading user-specific data
-    const waitForAuth = () => new Promise(resolve => {
-        if(window.currentUser) return resolve(window.currentUser);
-        const check = setInterval(() => {
-            if(window.currentUser) {
-                clearInterval(check);
-                resolve(window.currentUser);
-            }
-        }, 100);
-        // Timeout after 5s just in case
-        setTimeout(() => { clearInterval(check); resolve(null); }, 5000);
-    });
-
-    await waitForAuth();
-    console.log('🔐 Auth ready for cycle data load, currentUser:', window.currentUser?.id);
-
-    // Load cycle data from localStorage AND database (now that auth is ready)
-    if(typeof initCalendarView === 'function') {
-        initCalendarView().then(() => {
-            // After data is loaded, check for Cycle Sync
-            checkAndRenderCycleSync();
-        }).catch(err => {
-            console.log('Error loading calendar view:', err);
-            // Still try to check Cycle Sync even if there was an error
-            checkAndRenderCycleSync();
-        });
-    } else {
-        // Fallback if initCalendarView doesn't exist
-        setTimeout(checkAndRenderCycleSync, 1000);
-    }
-    // Check if we need to load cycle view
-    // (Existing init calls will handle this if tab is active)
-});
+// Script 3 already awaits the authenticated calendar. Consume that result
+// instead of starting a second load while the login identity is still pending.
+if (typeof scheduleAccountKey === 'function' && window._pbbInitialCalendarAccount === scheduleAccountKey()) {
+    checkAndRenderCycleSync(); // deferred iOS script
+} else {
+    window.addEventListener('pbbInitialCalendarReady', checkAndRenderCycleSync, { once: true });
+}

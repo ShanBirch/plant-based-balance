@@ -32,13 +32,21 @@
             if (!root.weeklyGoals.getState().week) return root.weeklyGoals.refresh();
         }), refreshTimeout));
         if (root.socialJourney) jobs.push(bounded(Promise.resolve().then(function() { return root.socialJourney.refresh(); }), refreshTimeout));
-        if (root.pbbNextSteps) jobs.push(bounded(Promise.resolve().then(function() { return root.pbbNextSteps.refreshStatus(); }), refreshTimeout));
-        var results = await Promise.allSettled(jobs);
-        root._pbbHomeRefreshDeferred = results.some(function(result) { return result.status === 'rejected' || result.value === false; });
-        if (root._pbbHomeRefreshDeferred && root._crumb) root._crumb('home_refresh_deferred');
-        if (root.pbbNextSteps) {
-            try { root.pbbNextSteps.refresh(); } catch (error) { root._pbbHomeRefreshDeferred = true; }
-        }
+        if (root.pbbNextSteps) jobs.push(bounded(Promise.resolve().then(function() { return root.pbbNextSteps.refreshStatus({ startup: true }); }), refreshTimeout));
+        // Fast cards can settle before the first frame. A slow optional card
+        // keeps its original request and renders later without delaying entry.
+        var owner = root.currentUser?.id || root.currentUser?.user_id;
+        var adminView = !!root.isAdminViewing;
+        var cards = Promise.allSettled(jobs).then(function(results) {
+            if ((root.currentUser?.id || root.currentUser?.user_id) !== owner || !!root.isAdminViewing !== adminView) return;
+            root._pbbHomeRefreshDeferred = results.some(function(result) { return result.status === 'rejected' || result.value === false; });
+            if (root._pbbHomeRefreshDeferred && root._crumb) root._crumb('home_refresh_deferred');
+            if (root.pbbNextSteps) {
+                try { root.pbbNextSteps.refresh(); } catch (error) { root._pbbHomeRefreshDeferred = true; }
+            }
+        });
+        try { await bounded(cards, 180); }
+        catch (_) { root._pbbHomeRefreshDeferred = true; }
         // Commit styles and the final card order before the loader starts fading.
         await new Promise(function(resolve) { requestAnimationFrame(function() { requestAnimationFrame(resolve); }); });
     }
