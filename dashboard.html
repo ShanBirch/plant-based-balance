@@ -1589,8 +1589,8 @@ window.addEventListener('load', function() {
         </div>
     </div>
 
-    <!-- Six-week challenge card for enrolled participants. -->
-    <div id="home-cohort-challenge-invite-top" style="display: none; margin: 8px 25px 16px;"></div>
+    <!-- Home announcement is independent of past challenge enrolments. -->
+    <div id="home-challenge-announcement" style="margin: 8px 25px 16px; padding: 16px 12px; border-radius: 16px; background: linear-gradient(115deg, #113b35, #175748); color: #fff; -webkit-text-fill-color: #fff; text-align: center; font-size: 1rem; line-height: 1.4; font-weight: 750;">New challenge coming soon</div>
 
     <!-- To Do Next Card -->
     <div id="next-obvious-steps-card" style="display: none; margin: 0 25px 14px;"></div>
@@ -2380,8 +2380,6 @@ if(!window._pbbIsIOSSafari) {
         </div>
 
         <div id="home-challenges-container" style="display: none; margin: 20px 0 15px 0;">
-            <!-- Active cohort challenge card -->
-            <div id="home-cohort-challenge-featured"></div>
             <!-- Active challenge cards rendered here by loadHomeChallenges() -->
             <div id="home-challenges-list"></div>
         </div>
@@ -11511,7 +11509,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
             <div style="background: linear-gradient(135deg, #22c55e 0%, #84cc16 46%, #facc15 100%); color: #07130b; border: 1px solid rgba(254,240,138,0.95); border-radius: 16px; padding: 15px; margin-bottom: 14px; box-shadow: 0 14px 32px rgba(34,197,94,0.26);">
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 950;">1st Place</span>
-                    <span id="challenge-prizes-top-label" style="font-size: 1.22rem; color: #ffffff; -webkit-text-fill-color: #ffffff; text-shadow: 0 2px 8px rgba(0,0,0,0.38); white-space: nowrap; font-weight: 950;">$500 CASH</span>
+                    <span id="challenge-prizes-top-label" style="font-size: 1.22rem; color: #ffffff; -webkit-text-fill-color: #ffffff; text-shadow: 0 2px 8px rgba(0,0,0,0.38); white-space: nowrap; font-weight: 950;">Challenge rewards</span>
                 </div>
                 <div id="challenge-prizes-summary" style="margin-top: 8px; color: rgba(7,19,11,0.82); font-size: 0.84rem; font-weight: 750; line-height: 1.4;">Highest XP after the challenge wins the top prize.</div>
             </div>
@@ -11530,11 +11528,11 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
         </div>
     </div>
 
-    <!-- Cohort Info Modal (shown for the six-week transformation cohort while waiting) -->
+    <!-- Cohort Info Modal (shown for the cohort while waiting) -->
     <div id="cohort-info-modal" style="display: none; position: fixed; inset: 0; background: #050505; z-index: 10009; overflow-y: auto;">
         <div style="background: linear-gradient(135deg, #171717 0%, #080808 100%); padding: calc(15px + env(safe-area-inset-top, 0px)) 20px 0 20px; position: sticky; top: 0; z-index: 10;">
             <div style="display: flex; align-items: center; justify-content: center; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.15);">
-                <h3 id="cohort-info-title" style="margin: 0; font-size: 1.05rem; font-weight: 900; color: #fffaf2; -webkit-text-fill-color: #fffaf2; text-shadow: 0 2px 8px rgba(0,0,0,0.68);">6-Week Transformation Challenge</h3>
+                <h3 id="cohort-info-title" style="margin: 0; font-size: 1.05rem; font-weight: 900; color: #fffaf2; -webkit-text-fill-color: #fffaf2; text-shadow: 0 2px 8px rgba(0,0,0,0.68);">Challenge</h3>
             </div>
         </div>
 
@@ -11544,13 +11542,9 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 14px;">
                     <div style="width: 56px; height: 56px; background: rgba(255,255,255,0.22); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.8rem;">🌱</div>
                     <div style="flex: 1; min-width: 0;">
-                        <div style="font-weight: 800; color: white; font-size: 1.05rem; margin-bottom: 3px;">6 weeks, all in together.</div>
-                        <div id="cohort-info-status-line" style="font-size: 0.82rem; color: rgba(255,255,255,0.92);">Starts when 15 people join.</div>
+                        <div style="font-weight: 800; color: white; font-size: 1.05rem; margin-bottom: 3px;">New challenge coming soon</div>
+                        <div id="cohort-info-status-line" style="font-size: 0.82rem; color: rgba(255,255,255,0.92);"></div>
                     </div>
-                </div>
-                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: linear-gradient(135deg, #22c55e 0%, #84cc16 46%, #facc15 100%); color: #07130b; border: 1px solid rgba(254,240,138,0.95); border-radius: 16px; padding: 10px 12px; font-weight: 950; margin-bottom: 12px; box-shadow: 0 10px 28px rgba(34,197,94,0.35), 0 0 0 1px rgba(255,255,255,0.08) inset;">
-                    <span style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em;">1st Place</span>
-                    <span style="font-size: 1.2rem; color: #ffffff; text-shadow: 0 2px 8px rgba(0,0,0,0.38); white-space: nowrap;">$500 CASH</span>
                 </div>
                 <div style="background: rgba(245,217,138,0.12); border: 1px solid rgba(245,217,138,0.14); border-radius: 12px; padding: 12px 14px;">
                     <div id="cohort-info-dots" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;"></div>
@@ -11565,7 +11559,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                     <div style="width: 32px; height: 32px; border-radius: 10px; background: rgba(124,58,237,0.2); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.05rem;">⚡</div>
                     <div style="flex: 1;">
                         <div style="color: white; font-weight: 700; font-size: 0.92rem; margin-bottom: 2px;">XP-based competition</div>
-                        <div style="color: rgba(255,255,255,0.65); font-size: 0.8rem; line-height: 1.45;">Every meal, workout, weigh-in, and lesson logs XP. Highest XP after 6 weeks wins.</div>
+                        <div style="color: rgba(255,255,255,0.65); font-size: 0.8rem; line-height: 1.45;">Every meal, workout, weigh-in, and lesson logs XP. </div>
                     </div>
                 </div>
                 <div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px;">
@@ -11573,38 +11567,6 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                     <div style="flex: 1;">
                         <div style="color: white; font-weight: 700; font-size: 0.92rem; margin-bottom: 2px;">Daily consistency wins</div>
                         <div style="color: rgba(255,255,255,0.65); font-size: 0.8rem; line-height: 1.45;">Log your meals daily. Consistent tracking, training, and check-ins keep your XP moving.</div>
-                    </div>
-                </div>
-                <div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px;">
-                    <div style="width: 32px; height: 32px; border-radius: 10px; background: rgba(59,130,246,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.05rem;">👥</div>
-                    <div style="flex: 1;">
-                        <div style="color: white; font-weight: 700; font-size: 0.92rem; margin-bottom: 2px;">Starts when 15 join</div>
-                        <div style="color: rgba(255,255,255,0.65); font-size: 0.8rem; line-height: 1.45;">Claim your spot now. Once 15 people are in, the challenge clock begins.</div>
-                    </div>
-                </div>
-                <div style="display: flex; align-items: flex-start; gap: 12px;">
-                    <div style="width: 32px; height: 32px; border-radius: 10px; background: rgba(251,191,36,0.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.05rem;">🏆</div>
-                    <div style="flex: 1;">
-                        <div style="color: white; font-weight: 700; font-size: 0.92rem; margin-bottom: 6px;">1st Place <span style="color: #86efac;">$500 CASH</span></div>
-                        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <span style="font-size: 1rem;">🥇</span>
-                                <span style="color: rgba(255,255,255,0.92); font-size: 0.82rem; line-height: 1.4;"><strong style="color: #fbbf24;">1st place</strong> &middot; <strong style="color: #86efac;">$500 cash prize</strong></span>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <span style="font-size: 1rem;">🥈</span>
-                                <span style="color: rgba(255,255,255,0.85); font-size: 0.82rem; line-height: 1.4;"><strong style="color: #cbd5e1;">2nd place</strong> &middot; 2 weeks free online coaching</span>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <span style="font-size: 1rem;">🥉</span>
-                                <span style="color: rgba(255,255,255,0.85); font-size: 0.82rem; line-height: 1.4;"><strong style="color: #d97706;">3rd place</strong> &middot; 1 week free online coaching</span>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <span style="font-size: 1rem;">&#128170;</span>
-                                <span style="color: rgba(255,255,255,0.88); font-size: 0.82rem; line-height: 1.4;"><strong style="color: #5eead4;">Biggest effort</strong> &middot; most improved momentum</span>
-                            </div>
-                        </div>
-                        <div style="color: rgba(255,255,255,0.55); font-size: 0.75rem; line-height: 1.4; margin-top: 8px;">Everyone who finishes the 6 weeks earns bonus XP and a finisher's drop.</div>
                     </div>
                 </div>
             </div>
@@ -14501,7 +14463,6 @@ if(!window._pbbIsIOSSafari) {
         } catch(e) { console.warn('[tour] could not open Ask Balance palette', e); }
         await new Promise(function(r){ setTimeout(r, 260); });
       } },
-    { tab:'dashboard', sel:'#home-cohort-challenge-invite-top', title:'6-Week Challenge', body:"The 6-week challenge sits under your character on Home. Tap it to open the leaderboard or check how to earn XP.", quick: true, condition: function(){ var c = document.getElementById('home-cohort-challenge-invite-top'); return c && c.innerHTML.trim() !== ''; } },
     { tab:'dashboard', sel:'#tamagotchi-widget-container', title:'Meet your FitGotchi', body:"Your character comes ready with standard colours. Earn XP and watch it level up with you, without a design step or the old character battle mode.", quick: true, condition: function(){ return !(typeof window.isFitGotchiHidden === 'function' && window.isFitGotchiHidden()); } },
     { tab:'dashboard', sel:'#monthly-wrapped-card', title:'Your Month, Wrapped', body:"At the start of each month, tap this card for your workouts, PBs, mood, streaks, weekly goals, and next-month forecast.", quick: true, condition: function(){ var c = document.getElementById('monthly-wrapped-card'); return c && c.style.display !== 'none'; } },
     { tab:'dashboard', sel:'#weekly-goals-card', title:'Your Weekly Goals', body:"Pick up to three goals across body, training, food, recovery, or community. Try Challenge a friend or track 10 Feed actions through posts, comments and reactions.", quick: true, condition: function(){ var c = document.getElementById('weekly-goals-card'); return c && c.style.display !== 'none'; } },
@@ -14524,7 +14485,6 @@ if(!window._pbbIsIOSSafari) {
     { tab:'dashboard', sel:'#fitness-diary-card,#fitness-diary-done-card', title:'Fitness Diary', body:"At night, Fitness Diary asks how your day really went. Use the big box for work stress, wins, motivation, and anything you want to share to Feed.", quick: true, condition: function(){ var c = document.getElementById('fitness-diary-card'); var d = document.getElementById('fitness-diary-done-card'); return (c && c.style.display !== 'none') || (d && d.style.display !== 'none'); } },
     { tab:'dashboard', sel:'#daily-quiz-card', title:'Daily quiz', body:"A new quick quiz every day. Answer it to earn XP." },
     { tab:'profile', sel:'#feed-start-challenge-button', title:'Start a Challenge', body:"Open Community & Games in Settings to choose a wellness challenge and invite friends to join." },
-    { tab:'dashboard', sel:'#home-cohort-challenge-invite-top', title:'6-Week Challenge', body:"The 6-week challenge sits under your character on Home. Tap it to open the leaderboard or check how to earn XP.", quick: true, condition: function(){ var c = document.getElementById('home-cohort-challenge-invite-top'); return c && c.innerHTML.trim() !== ''; } },
     { tab:'dashboard', sel:'#challenge-info-actions', title:'Challenge details', body:"Open How to earn XP or Prizes from the challenge leaderboard to see scoring and rewards.", quick: true, condition: function(){ var c = document.getElementById('challenge-info-actions'); return c && c.offsetParent !== null; } },
 
     { tab:'meals', sel:'.camera-btn-widget,.meal-icon-btn', title:'Snap your meals', body:"Snap a photo and the AI logs your calories and macros automatically.", quick: true },
@@ -17580,14 +17540,6 @@ window.endFeatureTour = function(skipped){
       body: "Group chats now use a three-dot options menu. Open Members from there, or choose Leave chat when you want out."
     },
     {
-      id: 'cohort-cash-prize-15-start-v1',
-      tab: 'dashboard',
-      sel: '#home-cohort-challenge-invite-top',
-      title: '6-Week Challenge',
-      body: "Your active challenge card is on Home with the $500 cash prize and your leaderboard progress.",
-      condition: function(){ var c = document.getElementById('home-cohort-challenge-invite-top'); return c && c.innerHTML.trim() !== ''; }
-    },
-    {
       id: 'monthly-raffle-v1',
       tab: 'dashboard',
       sel: '#monthly-raffle-section',
@@ -17886,14 +17838,6 @@ window.endFeatureTour = function(skipped){
     title: 'Daily diary reflection',
     body: "The Fitness Diary now has a bigger Tell me about your day box. Use it for work stress, wins, motivation, and the story behind your day before sharing to Feed.",
     condition: function(){ var e = document.getElementById('fitness-diary-card'); var d = document.getElementById('fitness-diary-done-card'); return (e && e.style.display !== 'none') || (d && d.style.display !== 'none'); }
-  });
-  allFeatures.push({
-    id: 'cohort-home-under-character-glow-v1',
-    tab: 'dashboard',
-    sel: '#home-cohort-challenge-invite-top',
-    title: '6-Week Challenge',
-    body: "The 6-week challenge now sits under your character with a stronger glow. It only appears when you are in the challenge.",
-    condition: function(){ var e = document.getElementById('home-cohort-challenge-invite-top'); return e && e.innerHTML.trim() !== ''; }
   });
   allFeatures.push({
     id: 'challenge-info-actions-v1',
@@ -19542,13 +19486,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v5';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261226-challenge-soon-v1';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261219-private-dm-pdf-v5"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261226-challenge-soon-v1"><\/script>');
 }
 </script>
 
@@ -21347,7 +21291,7 @@ if(!window._pbbIsIOSSafari) {
         <!-- Program Name -->
         <div style="margin-bottom: 20px;">
             <label style="display: block; font-weight: 700; color: var(--text-main); margin-bottom: 8px; font-size: 0.9rem;">Program Name</label>
-            <input type="text" id="program-name-input" placeholder="e.g., My 6-Week Challenge"
+            <input type="text" id="program-name-input" placeholder="e.g., My training plan"
                    style="width: 100%; padding: 15px; border-radius: 16px; border: 1px solid #e2e8f0; font-size: 1rem; background: white;">
         </div>
 

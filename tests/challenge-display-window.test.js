@@ -25,7 +25,9 @@ test('does not hide pending challenges without an end date', () => {
 
 test('places the challenge launcher in Settings and removes the Home launcher', () => {
     const dashboard = fs.readFileSync(path.join(__dirname, '..', 'dashboard.html'), 'utf8');
-    assert.match(dashboard, /id="feed-start-challenge-button"[^>]+onclick="openChallengeTypePicker\(\)"/);
+    assert.match(dashboard, /id="feed-start-challenge-button"[^>]+onclick="openSettingsDestination\('challenge'\)"/);
+    const navigation = fs.readFileSync(path.join(__dirname, '..', 'js/dashboard/pbb-settings-navigation.js'), 'utf8');
+    assert.match(navigation, /challenge:\s*\{\s*open: 'openChallengeTypePicker'/);
     assert.doesNotMatch(dashboard, /id="home-challenges-empty"/);
     assert.match(dashboard, /id: 'feed-challenge-launcher-v1'/);
     assert.match(dashboard, /tab:'profile', sel:'#feed-start-challenge-button', title:'Start a Challenge'/);
@@ -33,4 +35,12 @@ test('places the challenge launcher in Settings and removes the Home launcher', 
     const settingsView = dashboard.slice(dashboard.indexOf('<div id="view-profile"'));
     assert.doesNotMatch(feedView, /id="feed-start-challenge-button"/);
     assert.match(settingsView, /id="feed-start-challenge-button"/);
+});
+
+test('Home announces the next challenge independently of past enrolments', () => {
+    const dashboard = fs.readFileSync(path.join(__dirname, '..', 'dashboard.html'), 'utf8');
+    const script = fs.readFileSync(path.join(__dirname, '..', 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js'), 'utf8');
+    assert.match(dashboard, /id="home-challenge-announcement"[^>]*>New challenge coming soon<\/div>/);
+    assert.doesNotMatch(dashboard + script, /home-cohort-challenge-invite-top|\$500 cash|6-week (transformation )?challenge/i);
+    assert.match(dashboard, /id="home-challenges-list"/);
 });

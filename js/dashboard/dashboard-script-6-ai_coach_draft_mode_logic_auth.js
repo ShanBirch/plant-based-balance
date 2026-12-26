@@ -4364,15 +4364,11 @@ async function loadHomeChallenges() {
 
     const container = document.getElementById('home-challenges-list');
     const homeChallengesContainer = document.getElementById('home-challenges-container');
-    const cohortFeature = document.getElementById('home-cohort-challenge-featured');
-    const cohortInviteFeature = document.getElementById('home-cohort-challenge-invite-top');
     if (!container) return; // Only return if container is missing, currentUser check is already done
 
-    // Cohort challenge plumbing — inject the pulse CSS once, kick off auto-enrollment.
-    // The auto_enroll RPC is idempotent (returns existing enrollment if any), so it is
-    // safe to call on every home-tab open. No-op if onboarding is incomplete.
-    _injectCohortChallengeCSS();
+    // Invitation processing is independent of the Home announcement.
     tryAutoEnrollInCohort();
+
 
     try {
         console.log('⚔️ [loadHomeChallenges] Fetching from RPC get_user_challenges_v2...');
@@ -4400,14 +4396,8 @@ async function loadHomeChallenges() {
             console.log('⚔️ [loadHomeChallenges] Sample Record:', JSON.stringify(allChallenges[0]));
         }
 
-        // Cohort challenge (system 30-day challenge cohort) — render separately at
-        // the top of the list and exclude from the regular friend-challenge feed below.
-        const transformCohortChallenge = await loadUserCohortChallengeByType('transform_30');
-        const cohortCandidate = transformCohortChallenge || await loadHomeCohortChallengeData(['plant_based_30', 'manual_kayla_30']);
-        const cohortChallenge = cohortCandidate && (
-            typeof window.shouldDisplayChallenge !== 'function' || window.shouldDisplayChallenge(cohortCandidate)
-        ) ? cohortCandidate : null;
-        const cohortChallengeId = cohortChallenge?.challenge_id || null;
+        // Keep previous cohorts out of the friend challenge list.
+        const cohort = await loadUserCohortChallengeByType('transform_30') || await loadHomeCohortChallengeData(['plant_based_30', 'manual_kayla_30']);
 
         // Steps & sleep challenges read their scores from wearable tables via
         // update_challenge_participant_points. If the SQL function in production
@@ -4421,9 +4411,7 @@ async function loadHomeChallenges() {
             console.warn('⚔️ [loadHomeChallenges] Wearable score patch failed:', e);
         }
 
-        // Filter challenges by status and user participation. Exclude the cohort
-        // challenge (rendered separately at the top of the list).
-        const isNotCohort = c => c.challenge_id !== cohortChallengeId;
+        const isNotCohort = c => !c.is_system_cohort && !c.cohort_type && c.challenge_id !== cohort?.challenge_id;
         const activeChallenges = allChallenges.filter(c =>
             c.status === 'active' && (c.user_status === 'accepted' || c.user_status === 'active') && isNotCohort(c)
         );
@@ -4432,25 +4420,18 @@ async function loadHomeChallenges() {
         );
         const pendingInvites = allChallenges.filter(c => c.user_status === 'invited' && isNotCohort(c));
 
-        console.log('⚔️ [loadHomeChallenges] Counts - Active:', activeChallenges.length, 'Pending:', pendingChallenges.length, 'Invites:', pendingInvites.length, 'Cohort:', cohortChallenge ? cohortChallenge.status : 'none');
+        console.log('⚔️ [loadHomeChallenges] Counts - Active:', activeChallenges.length, 'Pending:', pendingChallenges.length, 'Invites:', pendingInvites.length, 'Cohort:', cohort?.status || 'none');
 
         const hasRegularChallenges = activeChallenges.length > 0 || pendingInvites.length > 0 || pendingChallenges.length > 0;
-        const hasChallenges = hasRegularChallenges || !!cohortChallenge;
-
-        if (!hasChallenges) {
+        if (!hasRegularChallenges) {
             if (homeChallengesContainer) homeChallengesContainer.style.display = 'none';
-            if (cohortInviteFeature) {
-                cohortInviteFeature.innerHTML = '';
-                cohortInviteFeature.style.display = 'none';
-            }
-            if (cohortFeature) cohortFeature.innerHTML = '';
             container.innerHTML = '';
             console.log('⚔️ [loadHomeChallenges] No matching challenges found for user.');
             return;
         }
 
         if (homeChallengesContainer) {
-            homeChallengesContainer.style.display = hasRegularChallenges || !cohortInviteFeature ? 'block' : 'none';
+            homeChallengesContainer.style.display = 'block';
         }
 
         let html = '';
@@ -4573,17 +4554,7 @@ async function loadHomeChallenges() {
             window._extraChallengesHtml = '';
         }
 
-        // Keep the six-week cohort pinned at the top of Home for enrolled users only.
-        // The current challenge has started, so non-participants should not see an invite.
-        const cohortTopHtml = cohortChallenge ? renderCohortCard(cohortChallenge) : '';
-        if (cohortFeature) cohortFeature.innerHTML = '';
-        if (cohortInviteFeature) {
-            cohortInviteFeature.innerHTML = cohortTopHtml;
-            cohortInviteFeature.style.display = cohortTopHtml ? 'block' : 'none';
-            container.innerHTML = html;
-        } else {
-            container.innerHTML = (cohortTopHtml || '') + html;
-        }
+        container.innerHTML = html;
 
         // Inject hidden cards now that the DOM is ready
         const extraList = document.getElementById('extra-challenges-list');
@@ -4605,9 +4576,8 @@ async function loadHomeChallenges() {
 // ============================================================
 
 const COHORT_START_TARGET = 15;
-const COHORT_CASH_PRIZE_LABEL = '$500 CASH';
 const TRANSFORM_COHORT_TYPE = 'transform_30';
-const TRANSFORM_COHORT_DISPLAY_NAME = '6-Week Transformation Challenge';
+const TRANSFORM_COHORT_DISPLAY_NAME = 'Challenge';
 
 function getCohortDisplayName(cohort) {
     const rawName = (cohort?.challenge_name || cohort?.name || '').trim();
@@ -4775,46 +4745,6 @@ async function loadNextCohortInviteStatus() {
     }
 }
 
-function renderCohortCard(cohort) {
-    if (!cohort) return '';
-    if (cohort.status !== 'pending') return renderCohortActiveCard(cohort);
-    if (cohort.user_status === 'pending_acceptance') return renderCohortAcceptanceCard(cohort);
-    return renderCohortWaitingCard(cohort);
-}
-
-function renderCohortDashboardInviteCard(inviteStatus) {
-    const needed = Number(inviteStatus?.min_participants) || COHORT_START_TARGET;
-    const joined = Math.max(0, Number(inviteStatus?.participant_count) || 0);
-    const remaining = Math.max(0, Number(inviteStatus?.spots_remaining ?? (needed - joined)) || 0);
-    const spotsLabel = remaining === 0
-        ? 'Opening now'
-        : `${remaining} ${remaining === 1 ? 'spot' : 'spots'}`;
-    const joinedLabel = joined > 0
-        ? `${joined} ${joined === 1 ? 'joined' : 'joined'}`
-        : 'Join the next start list';
-    return `
-    <div class="cohort-invite-card" style="border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #171717 0%, #0a0a0a 58%, #000000 100%); border: 1px solid rgba(245,217,138,0.18); box-shadow: 0 18px 42px rgba(0,0,0,0.42); margin-bottom: 14px; position: relative;">
-        <div style="padding: 18px 20px;">
-            <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
-                <div style="width: 50px; height: 50px; background: rgba(255,255,255,0.22); border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.6rem;">&#127942;</div>
-                <div style="flex: 1; min-width: 0;">
-                    <div class="cohort-card-title" style="font-weight: 900; color: #fffaf2; -webkit-text-fill-color: #fffaf2; font-size: 1.02rem; margin-bottom: 2px;">Next Challenge</div>
-                    <div class="cohort-card-subtitle" style="font-size: 0.78rem; color: rgba(248,247,242,0.86); -webkit-text-fill-color: rgba(248,247,242,0.86);">Starts when ${needed} people join.</div>
-                </div>
-            </div>
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: linear-gradient(135deg, #22c55e 0%, #84cc16 46%, #facc15 100%); color: #07130b; border: 1px solid rgba(254,240,138,0.95); border-radius: 16px; padding: 10px 12px; font-weight: 950; margin-bottom: 12px; box-shadow: 0 10px 28px rgba(34,197,94,0.35), 0 0 0 1px rgba(255,255,255,0.08) inset;">
-                <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em;">1st Place</span>
-                <span style="font-size: 1.16rem; color: #ffffff; text-shadow: 0 2px 8px rgba(0,0,0,0.38); white-space: nowrap;">${COHORT_CASH_PRIZE_LABEL}</span>
-            </div>
-            <div style="background: rgba(245,217,138,0.12); border: 1px solid rgba(245,217,138,0.14); border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <span style="color: rgba(255,255,255,0.92); font-size: 0.78rem; font-weight: 600;">${joinedLabel}</span>
-                <span style="color: white; font-weight: 800; font-size: 1rem;">${spotsLabel}</span>
-            </div>
-            <button onclick="joinDashboardCohortChallenge('transform_30', this)" style="width: 100%; padding: 14px; border: none; border-radius: 14px; background: linear-gradient(135deg, #f5d98a 0%, #d8b25e 55%, #9f7628 100%); color: #090909; font-weight: 900; font-size: 1rem; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.26);">Join Challenge</button>
-        </div>
-    </div>`;
-}
-
 async function joinDashboardCohortChallenge(cohortType, btnEl) {
     if (!window.currentUser?.id || !window.supabaseClient) return;
     const originalText = btnEl ? btnEl.textContent : '';
@@ -4864,79 +4794,6 @@ async function joinDashboardCohortChallenge(cohortType, btnEl) {
     }
 }
 window.joinDashboardCohortChallenge = joinDashboardCohortChallenge;
-
-function _formatAcceptanceCountdown(deadlineIso) {
-    if (!deadlineIso) return '';
-    const deadline = new Date(deadlineIso).getTime();
-    const ms = deadline - Date.now();
-    if (!Number.isFinite(ms) || ms <= 0) return 'expired';
-    const totalMinutes = Math.floor(ms / 60000);
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    if (hours <= 0) return `${minutes}m left`;
-    return `${hours}h ${minutes.toString().padStart(2, '0')}m left`;
-}
-
-function renderCohortAcceptanceCard(cohort) {
-    const accepted = cohort.accepted_count || 0;
-    const needed = cohort.min_participants || COHORT_START_TARGET;
-    const countdown = _formatAcceptanceCountdown(cohort.acceptance_deadline);
-    const cid = String(cohort.challenge_id || '').replace(/'/g, '');
-    return `
-    <div class="cohort-acceptance-card" style="border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #171717 0%, #0a0a0a 58%, #000000 100%); border: 1px solid rgba(245,217,138,0.18); margin-bottom: 14px; box-shadow: 0 18px 42px rgba(0,0,0,0.42); position: relative;">
-        <div style="padding: 18px 20px;">
-            <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
-                <div style="width: 50px; height: 50px; background: rgba(255,255,255,0.22); border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.6rem;">⏳</div>
-                <div style="flex: 1; min-width: 0;">
-                    <div class="cohort-card-title" style="font-weight: 900; color: #fffaf2; -webkit-text-fill-color: #fffaf2; font-size: 1.02rem; margin-bottom: 2px;">Your cohort is ready!</div>
-                    <div class="cohort-card-subtitle" style="font-size: 0.78rem; color: rgba(248,247,242,0.86); -webkit-text-fill-color: rgba(248,247,242,0.86);">${countdown ? `Accept your spot — ${countdown}.` : 'Accept your spot to start.'}</div>
-                </div>
-            </div>
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: linear-gradient(135deg, #22c55e 0%, #84cc16 46%, #facc15 100%); color: #07130b; border: 1px solid rgba(254,240,138,0.95); border-radius: 16px; padding: 10px 12px; font-weight: 950; margin-bottom: 12px; box-shadow: 0 10px 28px rgba(34,197,94,0.35), 0 0 0 1px rgba(255,255,255,0.08) inset;">
-                <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em;">1st Place</span>
-                <span style="font-size: 1.16rem; color: #ffffff; text-shadow: 0 2px 8px rgba(0,0,0,0.38); white-space: nowrap;">${COHORT_CASH_PRIZE_LABEL}</span>
-            </div>
-            <div style="background: rgba(255,255,255,0.18); border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <span style="color: rgba(255,255,255,0.92); font-size: 0.78rem; font-weight: 600;">${accepted} of ${needed} confirmed</span>
-                <span style="color: white; font-weight: 800; font-size: 1rem;">${accepted} / ${needed}</span>
-            </div>
-            <button onclick="acceptCohortInvitation('${cid}', this)" style="width: 100%; padding: 14px; border: none; border-radius: 14px; background: linear-gradient(135deg, #f5d98a 0%, #d8b25e 55%, #9f7628 100%); color: #090909; font-weight: 800; font-size: 1rem; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.26);">Accept my spot</button>
-        </div>
-    </div>`;
-}
-
-function renderCohortWaitingCard(cohort) {
-    const joined = cohort.participant_count || 1;
-    const needed = cohort.min_participants || COHORT_START_TARGET;
-    const remaining = Math.max(0, needed - joined);
-    const dots = Array.from({ length: needed }).map((_, i) => `
-        <div style="width: 14px; height: 14px; border-radius: 50%; background: ${i < joined ? '#f5d98a' : 'rgba(255,255,255,0.24)'}; ${i < joined ? 'box-shadow: 0 0 12px rgba(245,217,138,0.62);' : ''}"></div>
-    `).join('');
-    const subtitle = remaining === 0
-        ? 'Challenge is opening now.'
-        : `${remaining} ${remaining === 1 ? 'spot' : 'spots'} left. Starts when ${needed} people join.`;
-
-    return `
-    <div class="cohort-waiting-card" onclick="openCohortInfo('${cohort.challenge_id}')" style="cursor: pointer; border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #171717 0%, #0a0a0a 58%, #000000 100%); border: 1px solid rgba(245,217,138,0.18); box-shadow: 0 18px 42px rgba(0,0,0,0.42); margin-bottom: 14px; position: relative;">
-        <div style="padding: 18px 20px;">
-            <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 12px;">
-                <div style="width: 50px; height: 50px; background: rgba(255,255,255,0.22); border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.6rem;">🌱</div>
-                <div style="flex: 1; min-width: 0;">
-                    <div class="cohort-card-title" style="font-weight: 900; color: #fffaf2; -webkit-text-fill-color: #fffaf2; font-size: 1.02rem; margin-bottom: 2px;">${getCohortDisplayName(cohort)}</div>
-                    <div class="cohort-card-subtitle" style="font-size: 0.78rem; color: rgba(248,247,242,0.86); -webkit-text-fill-color: rgba(248,247,242,0.86);">${subtitle}</div>
-                </div>
-                <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: rgba(255,255,255,0.6); flex-shrink: 0;"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
-            </div>
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: linear-gradient(135deg, #22c55e 0%, #84cc16 46%, #facc15 100%); color: #07130b; border: 1px solid rgba(254,240,138,0.95); border-radius: 16px; padding: 10px 12px; font-weight: 950; margin-bottom: 12px; box-shadow: 0 10px 28px rgba(34,197,94,0.35), 0 0 0 1px rgba(255,255,255,0.08) inset;">
-                <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em;">1st Place</span>
-                <span style="font-size: 1.16rem; color: #ffffff; text-shadow: 0 2px 8px rgba(0,0,0,0.38); white-space: nowrap;">${COHORT_CASH_PRIZE_LABEL}</span>
-            </div>
-            <div style="background: rgba(245,217,138,0.12); border: 1px solid rgba(245,217,138,0.14); border-radius: 12px; padding: 10px 14px;">
-                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">${dots}</div>
-            </div>
-        </div>
-    </div>`;
-}
 
 async function acceptCohortInvitation(challengeId, btnEl) {
     if (!challengeId || !window.currentUser?.id || !window.supabaseClient) return;
@@ -5007,94 +4864,6 @@ async function acceptCohortInvitation(challengeId, btnEl) {
     }
 }
 window.acceptCohortInvitation = acceptCohortInvitation;
-
-function renderCohortActiveCard(cohort) {
-    const days = cohort.days_remaining || 0;
-    const rank = cohort.user_rank || 1;
-    const points = cohort.user_points || 0;
-    const participants = cohort.participant_count || 0;
-    return `
-    <div class="cohort-active-card" onclick="openChallengeLeaderboard('${cohort.challenge_id}')" style="cursor: pointer; border-radius: 20px; overflow: hidden; box-shadow: 0 18px 42px rgba(0,0,0,0.42); background: linear-gradient(135deg, #171717 0%, #0a0a0a 58%, #000000 100%); border: 1px solid rgba(245,217,138,0.18); margin-bottom: 14px; position: relative;">
-        <div style="padding: 18px 20px; display: flex; align-items: center; gap: 14px;">
-            <div style="width: 50px; height: 50px; background: rgba(255,255,255,0.22); border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.5rem;">🌱</div>
-            <div style="flex: 1; min-width: 0;">
-                <div class="cohort-card-title" style="font-weight: 900; color: #fffaf2; -webkit-text-fill-color: #fffaf2; font-size: 0.98rem; margin-bottom: 3px;">${getCohortDisplayName(cohort)}</div>
-                <div style="display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #22c55e 0%, #84cc16 48%, #facc15 100%); color: #07130b; border: 1px solid rgba(254,240,138,0.85); border-radius: 999px; padding: 4px 8px; font-size: 0.68rem; font-weight: 950; margin-bottom: 6px; box-shadow: 0 6px 18px rgba(34,197,94,0.28);"><span>1st Place</span><span style="color: #ffffff; text-shadow: 0 1px 6px rgba(0,0,0,0.38);">${COHORT_CASH_PRIZE_LABEL}</span></div>
-                <div style="display: flex; gap: 12px; font-size: 0.78rem; color: rgba(255,255,255,0.85);">
-                    <span>#${rank}</span>
-                    <span>⏱️ ${days}d left</span>
-                    <span>👥 ${participants}</span>
-                </div>
-            </div>
-            <div style="text-align: right;">
-                <div style="font-size: 1.3rem; font-weight: 800; color: white;">${points}</div>
-                <div style="font-size: 0.65rem; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 0.5px;">XP</div>
-            </div>
-        </div>
-    </div>`;
-}
-
-function _injectCohortChallengeCSS() {
-    if (document.getElementById('cohort-challenge-css')) return;
-    const style = document.createElement('style');
-    style.id = 'cohort-challenge-css';
-    style.textContent = `
-        @keyframes cohortTopPulse {
-            0%, 100% { transform: scale(1); filter: brightness(1); }
-            50% { transform: scale(1.008); filter: brightness(1.05); }
-        }
-        @keyframes cohortSpotlightPulse {
-            0%, 100% {
-                transform: scale(1);
-                filter: drop-shadow(0 0 9px rgba(245, 217, 138, 0.32)) brightness(1.02);
-            }
-            50% {
-                transform: scale(1.012);
-                filter: drop-shadow(0 0 22px rgba(245, 217, 138, 0.58)) brightness(1.08);
-            }
-        }
-        .cohort-invite-card,
-        .cohort-waiting-card,
-        .cohort-active-card,
-        .cohort-acceptance-card {
-            animation: cohortTopPulse 3.2s ease-in-out infinite;
-            transform-origin: center;
-            transition: transform 0.18s ease;
-            will-change: transform, filter;
-        }
-        #home-cohort-challenge-invite-top .cohort-waiting-card,
-        #home-cohort-challenge-invite-top .cohort-active-card,
-        #home-cohort-challenge-invite-top .cohort-acceptance-card {
-            margin-bottom: 0 !important;
-            box-shadow:
-                0 0 0 1px rgba(245, 217, 138, 0.34),
-                0 0 28px rgba(245, 217, 138, 0.42),
-                0 18px 46px rgba(57, 47, 31, 0.28) !important;
-            animation: cohortSpotlightPulse 2.8s ease-in-out infinite;
-        }
-        #home-cohort-challenge-invite-top .cohort-card-title {
-            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.68), 0 0 16px rgba(245, 217, 138, 0.32) !important;
-        }
-        .cohort-invite-card:active,
-        .cohort-waiting-card:active {
-            transform: scale(0.98);
-        }
-        .cohort-active-card:active,
-        .cohort-acceptance-card:active {
-            transform: scale(0.985);
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .cohort-invite-card,
-            .cohort-waiting-card,
-            .cohort-active-card,
-            .cohort-acceptance-card {
-                animation: none !important;
-                filter: none;
-            }
-        }
-    `;
-    document.head.appendChild(style);
-}
 
 // ============================================================
 // COHORT INFO MODAL — opens when the user taps the waiting card.
@@ -5460,7 +5229,6 @@ function renderChallengePrizesPage() {
     const cType = CHALLENGE_TYPES[challengeType] || CHALLENGE_TYPES.xp;
     const isCashCohort = isCohortCashPrizeChallenge(challenge);
     const rare = getCurrentChallengeRareReward();
-    const durationLabel = getChallengeDurationLabel(challenge);
 
     const titleEl = document.getElementById('challenge-prizes-title');
     const topLabelEl = document.getElementById('challenge-prizes-top-label');
@@ -5471,16 +5239,9 @@ function renderChallengePrizesPage() {
     if (titleEl) titleEl.textContent = 'Prizes';
 
     if (isCashCohort) {
-        if (topLabelEl) topLabelEl.textContent = COHORT_CASH_PRIZE_LABEL;
-        if (summaryEl) summaryEl.textContent = `${cType.name || 'Level Up'} Challenge: ${cType.desc || 'highest score wins'}. Highest score after ${durationLabel} wins the main prize.`;
-        if (listEl) {
-            listEl.innerHTML = [
-                renderChallengePrizeRow('&#129351;', '<strong style="color: #fbbf24;">1st place</strong> &middot; <strong style="color: #86efac;">$500 cash prize</strong>'),
-                renderChallengePrizeRow('&#129352;', '<strong style="color: #cbd5e1;">2nd place</strong> &middot; 2 weeks free online coaching'),
-                renderChallengePrizeRow('&#129353;', '<strong style="color: #d97706;">3rd place</strong> &middot; 1 week free online coaching'),
-                renderChallengePrizeRow('&#128170;', '<strong style="color: #5eead4;">Biggest effort</strong> &middot; most improved momentum'),
-            ].join('');
-        }
+        if (topLabelEl) topLabelEl.textContent = 'New challenge coming soon';
+        if (summaryEl) summaryEl.textContent = '';
+        if (listEl) listEl.replaceChildren();
     } else {
         if (topLabelEl) topLabelEl.textContent = rare ? (rare.name || 'Rare reward') : 'Winner rewards';
         if (summaryEl) summaryEl.textContent = `${cType.name || 'Challenge'}: ${cType.desc || 'highest score wins'}. Rank #1 wins when results are finalized.`;
