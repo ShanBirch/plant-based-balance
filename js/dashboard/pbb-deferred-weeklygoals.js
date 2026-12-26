@@ -1152,9 +1152,15 @@
   }
 
   function renderCard() {
+    renderWeeklyCard();
+    if (!state.loading) window.pbbNextSteps?.refresh?.();
+  }
+
+  function renderWeeklyCard() {
     const card = document.getElementById('weekly-goals-card');
     if (!card) return;
 
+    card.dataset.emptyGoals = String(!state.loading && !state.selected.length);
     card.classList.add('weekly-goals-home-card');
     card.style.display = 'block';
     card.style.removeProperty('background');

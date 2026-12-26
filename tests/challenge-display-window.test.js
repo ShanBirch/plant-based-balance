@@ -40,6 +40,11 @@ test('places the challenge launcher in Settings and removes the Home launcher', 
 test('Home announces the next challenge independently of past enrolments', () => {
     const dashboard = fs.readFileSync(path.join(__dirname, '..', 'dashboard.html'), 'utf8');
     const script = fs.readFileSync(path.join(__dirname, '..', 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js'), 'utf8');
+    const level = dashboard.indexOf('id="balance-level-bar"');
+    const stats = dashboard.indexOf('id="tamagotchi-stats-bar"');
+    const announcement = dashboard.indexOf('id="home-challenge-announcement"');
+    const tail = dashboard.indexOf('id="battle-stats-row"');
+    assert.ok(level >= 0 && level < stats && stats < announcement && announcement < tail);
     assert.match(dashboard, /id="home-challenge-announcement"[^>]*>New challenge coming soon<\/div>/);
     assert.doesNotMatch(dashboard + script, /home-cohort-challenge-invite-top|\$500 cash|6-week (transformation )?challenge/i);
     assert.match(dashboard, /id="home-challenges-list"/);

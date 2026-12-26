@@ -796,13 +796,18 @@
     if (complete || wasOpen) switchTab('dashboard');
   }
 
+  function weeklyGoalsDue() {
+    var state = window.weeklyGoals?.getState?.();
+    return !!(state && state.week && !state.loading && !state.saving && Array.isArray(state.selected) && !state.selected.length);
+  }
+
   function openWeeklyGoalsTarget() {
-    markOnboardingStepSeen('weekly_goals_intro');
     switchTab('dashboard');
     afterTab(function(){
       try {
         if (typeof window.openWeeklyGoalsModal === 'function') {
-          window.openWeeklyGoalsModal({ source:'meta_preview_setup', week:'current' });
+          if (window.metaAdTrialMode === true) window.openWeeklyGoalsModal({ source:'meta_preview_setup', week:'current' });
+          else window.openWeeklyGoalsModal();
         }
       } catch (_) {}
     }, 260);
@@ -927,6 +932,10 @@
     if (action.id === 'learn_weekly_action') return !getLearnCourseAction();
     if (action.id === 'balance_journey') return !getBalanceJourneyAction();
     if (action.id === 'imported_activity') return !getImportedActivityAction();
+    if (action.id === 'weekly_goals_intro') {
+      var goals = window.weeklyGoals?.getState?.();
+      if (goals?.week) return !!goals.selected?.length;
+    }
     if (visibleCompleteFallback(action.id)) return true;
     if (action.id === 'workout') return !!(dailyState.status && dailyState.status.workout && dailyState.status.workout_share);
     if (isOnboardingAction(action.id) || action.id === 'activity_insights_intro') return hasSeenOnboardingStep(action.id);
@@ -1055,7 +1064,7 @@
     {
       id: 'weekly_goals_intro',
       title: 'Choose your Weekly Goals',
-      body: 'Pick the few realistic actions you want Shannon to review with you this week.',
+      body: 'Pick one to three goals for the week.',
       cta: 'Choose Goals',
       accent: '#7c3aed',
       priority: 930,
@@ -1273,9 +1282,11 @@
     // The dedicated Learn action owns this reminder, including hiding saved plans.
     if (journeyAction && /^w\d+_experiment$/.test(journeyAction.taskId)) journeyAction = null;
     addUniqueAction(picked, getImportedActivityAction());
+    if (weeklyGoalsDue()) addUniqueAction(picked, ACTIONS.find(function(item){ return item.id === 'weekly_goals_intro'; }));
     var onboardingEligible = isOnboardingAccount();
     var hasIncompleteOnboarding = onboardingEligible && ONBOARDING_ACTION_IDS.some(function(id){
       var action = ACTIONS.find(function(item){ return item.id === id; });
+      if (id === 'weekly_goals_intro' && hasSeenOnboardingStep(id)) return false;
       return action && (!window.BalanceFreeStarter?.allowsAction || window.BalanceFreeStarter.allowsAction(action)) && !isActionComplete(action);
     });
     if (hasIncompleteOnboarding) {
@@ -1345,6 +1356,7 @@
     if (action.id === 'fitgotchi_intro') return !!getFitGotchiCourseAction();
     if (action.id === 'balance_journey') return !!getBalanceJourneyAction();
     if (action.id === 'imported_activity') return !!getImportedActivityAction();
+    if (action.id === 'weekly_goals_intro' && window.weeklyGoals?.getState?.()?.week) return weeklyGoalsDue();
     if (isActionComplete(action)) return false;
     if (isOnboardingAction(action.id) && !isOnboardingAccount()) return false;
     if (action.id === 'mood') {
@@ -1728,6 +1740,10 @@
       }
     }
     var suggestions = pickSuggestions();
+    // Keep the standalone chooser as a fallback when the plan cannot offer it.
+    if (weeklyGoals && weeklyGoals.dataset?.emptyGoals === 'true') {
+      weeklyGoals.style.display = suggestions.some(function(item){ return item.id === 'weekly_goals_intro'; }) ? 'none' : 'block';
+    }
     var showAll = isShowAllEnabled();
     var complete = hasCompletedDay();
     if (!suggestions.length) {
@@ -1944,7 +1960,10 @@
   } else {
     init();
   }
-  document.addEventListener('pbbWeeklyGoalsSaved', function(){ refreshSoon(120); });
+  window.addEventListener('pbbWeeklyGoalsSaved', function(){
+    if (isOnboardingAccount() && window.weeklyGoals?.getState?.()?.selected?.length) markOnboardingStepSeen('weekly_goals_intro');
+    refreshSoon(120);
+  });
   window.addEventListener('pbbCurrentUserReady', function(){
     refreshDailyStatus({ startup: true });
     refreshSoon(120);

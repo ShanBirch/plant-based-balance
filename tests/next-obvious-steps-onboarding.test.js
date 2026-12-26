@@ -17,7 +17,7 @@ const onboardingIds = [
   'weekly_goals_intro'
 ];
 
-function loadPlan({ createdAt, seen = [], week = 1, goals = [], metaTrial = false, loadingJourney = false, renderCard = false, accessPolicy=null, showAll=false, suggestions=false }) {
+function loadPlan({ createdAt, seen = [], week = 1, goals = [], planningWeek = null, metaTrial = false, loadingJourney = false, renderCard = false, accessPolicy=null, showAll=false, suggestions=false }) {
   const userId = 'test-user';
   const storage = new Map();
   if(showAll)storage.set('pbb_next_steps_show_all','1');
@@ -52,7 +52,7 @@ function loadPlan({ createdAt, seen = [], week = 1, goals = [], metaTrial = fals
     },
     weeklyGoals: {
       getState() {
-        return { selected: goals.map(id => ({ id })), progress: { goals: [] } };
+        return { week: planningWeek, selected: goals.map(id => ({ id })), progress: { goals: [] } };
       }
     },
     getCurrentCourseLessonDestination() {
@@ -206,4 +206,20 @@ test('water and sleep review are not Home actions even when selected as goals', 
   assert.equal(ids.includes('sleep'), false);
   assert.doesNotMatch(source, /title: 'Hit your water goal'/);
   assert.doesNotMatch(source, /title: 'Check your sleep trend'/);
+});
+
+test('weekly goals recur for returning members until a selection is saved', () => {
+  const options = {
+    createdAt: '2026-03-01T00:00:00Z',
+    seen: ['weekly_goals_intro'],
+    planningWeek: { start: '2026-12-21' },
+    suggestions: true
+  };
+  const prompts = overrides => loadPlan({ ...options, ...overrides })
+    .filter(item => item.id === 'weekly_goals_intro');
+  assert.equal(prompts({}).length, 1);
+  assert.equal(prompts({ goals: ['steps'] }).length, 0);
+  assert.equal(prompts({ planningWeek: { start: '2026-12-28' } }).length, 1);
+  assert.equal(prompts({ createdAt: '2026-11-01T00:00:00Z', seen: [] }).length, 1);
+  assert.equal(prompts({ createdAt: '2026-11-01T00:00:00Z', seen: [], goals: ['steps'] }).length, 0);
 });
