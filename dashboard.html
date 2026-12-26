@@ -7714,6 +7714,15 @@ if (window._pbbIsIOSSafari) {
     }
 </style>
 <!-- MOVEMENT VIEW (Shared Main Tab) -->
+<style>
+@media (max-width: 950px), (pointer: coarse) {
+    #movement-tab > .app-header, #view-cycle > .calendar-workout-header {
+        padding-top: calc(10px + max(42px, env(safe-area-inset-top, 0px))) !important;
+        padding-left: max(16px, env(safe-area-inset-left, 0px)) !important;
+        padding-right: max(16px, env(safe-area-inset-right, 0px)) !important;
+    }
+}
+</style>
 <div id="movement-tab" class="app-view" style="display:none;">
     <div class="app-header">
         <div class="app-logo">Movement Studio</div>
@@ -12408,7 +12417,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     <!-- CALENDAR VIEW -->
     <div id="view-cycle" class="app-view" style="display:none; padding-bottom: 90px; background: #f8fafc;">
         <!-- Header -->
-        <div style="padding: 20px 25px; padding-top: calc(20px + env(safe-area-inset-top, 0px)); background: white; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;">
+        <div class="calendar-workout-header" style="padding: 20px 25px; padding-top: calc(20px + env(safe-area-inset-top, 0px)); background: white; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;">
             <div>
                 <h2 style="margin:0; font-family:'Playfair Display'; color:var(--primary); font-size: 1.5rem;">Calendar</h2>
             </div>
@@ -13241,7 +13250,7 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261223-parallel-schedule&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13283,7 +13292,7 @@ if (window._pbbIsIOSSafari) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261223-parallel-schedule&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13302,7 +13311,7 @@ if (window._pbbIsIOSSafari) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261223-parallel-schedule"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -21733,12 +21742,12 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-12-program_builder_state.js?v=20261223-parallel-schedule';
+            s.src = 'js/dashboard/dashboard-script-12-program_builder_state.js?v=20261226-dated-workouts';
             document.head.appendChild(s);
         }, 2500);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-12-program_builder_state.js?v=20261223-parallel-schedule"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-12-program_builder_state.js?v=20261226-dated-workouts"><\/script>');
 }
 </script>
 

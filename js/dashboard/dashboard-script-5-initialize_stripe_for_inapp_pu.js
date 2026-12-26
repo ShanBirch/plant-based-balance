@@ -2118,6 +2118,19 @@ function readScheduleProgram(account) {
     return batch.read;
 }
 
+// Share only simultaneous Calendar and Movement reads. A later open must
+// see any edits made since the last visit.
+let scheduleReplacementBatch = null;
+function readScheduleReplacements(account) {
+    if (scheduleReplacementBatch?.account === account) return scheduleReplacementBatch.read;
+    const batch = { account, read: loadActiveReplacements() };
+    scheduleReplacementBatch = batch;
+    Promise.resolve().then(() => {
+        if (scheduleReplacementBatch === batch) scheduleReplacementBatch = null;
+    });
+    return batch.read;
+}
+
 function applyScheduleProgram(version, program) {
     if (version < appliedProgramVersion) return;
     appliedProgramVersion = version;
@@ -2173,7 +2186,7 @@ async function initCalendarView() {
                 ? window.getUserFacts() : dbHelpers.userFacts.get(userId)),
             readSchedulePart('calendar program', () => readScheduleProgram(account),
                 window.activeCustomProgramCache?.user_id === userId ? window.activeCustomProgramCache : null),
-            hasReplacements ? loadActiveReplacements() : null
+            hasReplacements ? readScheduleReplacements(account) : null
         ]);
         if (version !== calendarLoadVersion || scheduleAccountKey() !== account) return;
         applyScheduleProgram(version, program);
@@ -3442,6 +3455,9 @@ function renderWeeklyCalendar() {
             ? `<div class="cal-coaching-time" style="font-size:.75rem;color:var(--text-main,#24211b);-webkit-text-fill-color:var(--text-main,#24211b)">${escapeCalendarHtml(coachingTime)} · ${escapeCalendarHtml(window.BalanceFreeStarter.access().setup.timezone || 'agreed local time')}</div>`
             : '';
         const displayWorkoutArg = escapeCalendarJsArg(displayWorkoutName);
+        const directInline = replacement?.replacement_workout?.type === 'inline';
+        const openDay = directInline ? `openCalendarWorkout(${i}, '${dayDateStr}')`
+            : `openCalendarActionModal(${i}, '${displayWorkoutArg}', '${dayDateStr}')`;
         const replacementBadge = hasReplacement
             ? (isActivityReplacement
                 ? ' <span style="font-size: 0.68rem; color: #0369a1; font-weight: 700;" title="Activity scheduled">Activity</span>'
@@ -3453,7 +3469,7 @@ function renderWeeklyCalendar() {
                 <span class="cal-day-name">${WEEKLY_SCHEDULE[i].day}</span>
                 <span class="cal-day-num" style="color:${isToday ? (isBaseline ? '#046A38' : headerColor) : ''}">${d.getDate()}</span>
             </div>
-            <div class="cal-context" onclick="openCalendarActionModal(${i}, '${displayWorkoutArg}', '${dayDateStr}')" style="cursor: pointer;">
+            <div class="cal-context" onclick="${openDay}" style="cursor: pointer;">
                 <div style="font-size: 0.9em; margin-bottom: 2px;">
                     ${phaseDotHtml}
                 </div>
@@ -3464,6 +3480,15 @@ function renderWeeklyCalendar() {
                 <svg viewBox="0 0 24 24"><path d="M9 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM9 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM9 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z"/></svg>
             </button>
         `;
+        if (directInline) {
+            const options = document.createElement('button');
+            options.type = 'button';
+            options.setAttribute('aria-label', 'Workout options for ' + dayDateStr);
+            options.textContent = '⋯';
+            options.style.cssText = 'min-width:44px;min-height:44px;background:transparent;border:0;color:inherit;font-size:22px';
+            options.onclick = () => openCalendarActionModal(i, displayWorkoutName, dayDateStr);
+            row.insertBefore(options, row.querySelector('.cal-drag-handle'));
+        }
         attachCalendarDayDrag(row);
         grid.appendChild(row);
     }
@@ -3782,6 +3807,9 @@ window.openMonthlyDayDetail = function(dateStr) {
             workoutLabel = replacement.replacement_workout.name || workoutLabel;
         }
 
+        if (replacement?.replacement_workout?.type === 'inline') {
+            return window.openCalendarWorkout(dayIndex, dateStr);
+        }
         openCalendarActionModal(dayIndex, workoutLabel, dateStr);
     } else {
         // Different week - show info toast
@@ -16027,6 +16055,7 @@ async function renderMovementView() {
 
     const version = movementLoadVersion = ++scheduleLoadVersion;
     const account = scheduleAccountKey();
+    window._pbbDeferredMovementSwaps = typeof loadActiveReplacements === 'function' ? null : account;
     const isCurrent = () => version === movementLoadVersion && scheduleAccountKey() === account;
     const dateStr = getLocalDateString();
     // Only completion-gated programs need a second trip for history. Read the
@@ -16042,7 +16071,8 @@ async function renderMovementView() {
         }),
         window.getUserProfile(),
         readSchedulePart('equipment', () => dbHelpers.quizResults.getLatest(user.id)),
-        readSchedulePart('daily check-in', () => dbHelpers.checkins.get(user.id, dateStr))
+        readSchedulePart('daily check-in', () => dbHelpers.checkins.get(user.id, dateStr)),
+        typeof loadActiveReplacements === 'function' ? readScheduleReplacements(account) : null
     ]);
     if (!isCurrent()) return;
     if (dateStr !== getLocalDateString()) return renderMovementView();
@@ -16684,7 +16714,17 @@ async function renderMovementView() {
     let heroRestDay = false;
     const wasOverriddenToYoga = suggestedProgram === 'yoga' && scheduleItem.program !== 'yoga';
 
-    if (usingCustomProgram && (scheduleItem.isRest || suggestedProgram === 'rest') && !wasOverriddenToYoga) {
+    // A replacement belongs to the displayed day, not the reordered source template.
+    const scheduledSwap = typeof getReplacementForDay === 'function'
+        ? getReplacementForDay(calDayIndex, dateStr)?.replacement_workout : null;
+    if (scheduledSwap) {
+        heroRestDay = scheduledSwap.type === 'rest';
+        heroActivityWorkout = scheduledSwap.type === 'activity' ? scheduledSwap : null;
+        heroProg = { estimatedTime: parseInt(scheduledSwap.durationMinutes || scheduledSwap.duration, 10) || 0 };
+        heroSched = { title: scheduledSwap.name || (heroRestDay ? 'Rest Day' : 'Workout'), exercises: scheduledSwap.exercises || [] };
+        heroMeta = assets[scheduledSwap.category] || assets['recovery'];
+    }
+    if (!heroSched && usingCustomProgram && (scheduleItem.isRest || suggestedProgram === 'rest') && !wasOverriddenToYoga) {
         const restWorkout = scheduleItem.customWorkout || {};
         heroProg = { name: customProgramInfo?.name || 'Recovery', estimatedTime: 0 };
         heroMeta = assets['recovery'] || assets['yoga'];
@@ -16838,7 +16878,10 @@ async function renderMovementView() {
     }
     const heroExerciseCount = Array.isArray(heroSched?.exercises) ? heroSched.exercises.length : 0;
     const todayCardLabel = heroRestDay ? "Today's Plan" : (heroActivityWorkout ? "Today's Activity" : "Today's Workout");
-    const todayCardMeta = heroRestDay
+    const todayCardMeta = scheduledSwap && !heroRestDay
+        ? [scheduledSwap.duration || (heroProg.estimatedTime ? heroProg.estimatedTime + ' min' : ''),
+            heroExerciseCount ? heroExerciseCount + ' exercises' : ''].filter(Boolean).map(escapeCalendarHtml).join(' &middot; ')
+        : heroRestDay
         ? 'Recovery day'
         : heroActivityWorkout
         ? `${heroProg.estimatedTime} mins &middot; Activity`
@@ -16846,7 +16889,7 @@ async function renderMovementView() {
 
     let flexibleInlineWorkout = null;
     let flexibleInlineDay = '';
-    if (usingCustomProgram && !heroInlineWorkout && !heroLibraryInfo && Array.isArray(WEEKLY_SCHEDULE)) {
+    if (!scheduledSwap && usingCustomProgram && !heroInlineWorkout && !heroLibraryInfo && Array.isArray(WEEKLY_SCHEDULE)) {
         // A recovery recommendation can replace the hero card for today, but it
         // must not hide today's planned custom-program session. Start with the
         // current calendar day in that case; otherwise offer the next session.
@@ -16930,13 +16973,25 @@ async function renderMovementView() {
     // Add 'Today's Workout' Card as first item (red background)
     const todayDiv = document.createElement('div');
     todayDiv.id = 'today-workout-card';
-    todayDiv.onclick = () => { eval(heroOnclick); };
+    todayDiv.onclick = () => {
+        if (!isCurrent() || dateStr !== getLocalDateString()) return renderMovementView();
+        if (scheduledSwap) return window.openCalendarWorkout(calDayIndex, dateStr);
+        eval(heroOnclick);
+    };
     todayDiv.style.cssText = "cursor:pointer; position:relative; height:180px; border-radius:24px; overflow:hidden; box-shadow:0 8px 25px rgba(0,0,0,0.1); background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);";
+    if (scheduledSwap) {
+        todayDiv.style.gridColumn = '1 / -1';
+        todayDiv.style.height = 'auto';
+        todayDiv.style.minHeight = '145px';
+    }
+    const todayCopyStyle = scheduledSwap
+        ? 'position:relative;padding:52px 16px 16px;'
+        : 'position:absolute;bottom:15px;left:15px;';
     todayDiv.innerHTML = `
         <div style="position: absolute; inset:0; background: linear-gradient(to bottom right, rgba(0,0,0,0.1), transparent);"></div>
-        <div style="position: absolute; bottom: 15px; left: 15px; color: white; z-index: 1;">
+        <div style="${todayCopyStyle} color: white; z-index: 1;">
             <div style="font-size: 0.75rem; font-weight: 800; opacity: 0.9; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 5px;">${todayCardLabel}</div>
-            <div style="font-size: 1.2rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px;">${heroSched.title}</div>
+            <div style="font-size: 1.2rem; font-weight: 800; line-height: 1.1; margin-bottom: 8px; overflow-wrap:anywhere;">${escapeCalendarHtml(heroSched.title)}</div>
             <div style="font-size: 0.75rem; opacity: 0.9;">${todayCardMeta}</div>
         </div>
         <div style="position: absolute; top: 15px; right: 15px; color: white; opacity: 0.4; font-size: 3rem;">🏋️</div>

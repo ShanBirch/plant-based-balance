@@ -35,9 +35,10 @@ test('Movement omits the duplicate weekly panel and keeps the current custom wor
 
 test('the repaired Movement bundle is cache-busted', () => {
   assert.equal(
-    (dashboard.match(/dashboard-script-5-initialize_stripe_for_inapp_pu\.js\?v=20261107-timer-chime/g) || []).length,
+    (dashboard.match(/dashboard-script-5-initialize_stripe_for_inapp_pu\.js\?v=20261226-dated-workouts/g) || []).length,
     3
   );
+  assert.equal((dashboard.match(/dashboard-script-12-program_builder_state\.js\?v=20261226-dated-workouts/g) || []).length, 2);
 });
 
 test('all deployed functions are routed through the dedicated modern runtime directory', () => {

@@ -25,5 +25,6 @@ test('Form Check and Add an Exercise remain available inside workouts', () => {
 });
 
 test('returning phones receive the Movement cleanup', () => {
-assert.match(serviceWorker, /const CACHE_NAME = 'pbb-app-v456-imported-activity-todo'/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'pbb-app-v\d+[^']*' \+ \(self\.PBB_SHELL_VERSION/);
+  assert.match(dashboard, /dashboard-script-5-initialize_stripe_for_inapp_pu\.js\?v=\d{8}-/);
 });

@@ -103,10 +103,10 @@ test('deferred iOS scripts run Cycle Sync and fetch missing swaps once after the
     assert.deepEqual(renders, ['week', 'sync', 2]);
 });
 
-test('Movement starts four reads together; only gated plans wait for history', async () => {
+test('Movement reads dated swaps alongside the program; only gated plans wait for history', async () => {
     const { ctx, result, names, storage } = setup();
     const pending = ctx.renderMovementView();
-    assert.deepEqual(names(), ['program', 'profile', 'quiz', 'checkin']);
+    assert.deepEqual(names(), ['program', 'profile', 'quiz', 'checkin', 'swaps']);
     const { dbProfile, checkin } = await pending;
     assert.equal(dbProfile.equipment_access, 'gym');
     assert.equal(checkin.energy, 'high');
@@ -118,7 +118,53 @@ test('Movement starts four reads together; only gated plans wait for history', a
     assert.equal(fallback.checkin, null);
     assert.equal(fallback.dbProfile.program_start_date, '2026-12-01');
     assert.equal(ctx.window.activeCustomProgramCache.id, 'gated');
-    assert.deepEqual(names(), ['program', 'profile', 'quiz', 'checkin', 'program', 'profile', 'quiz', 'checkin', 'history']);
+    assert.deepEqual(names(), ['program', 'profile', 'quiz', 'checkin', 'swaps', 'program', 'profile', 'quiz', 'checkin', 'swaps', 'history']);
+});
+
+test('Movement alone loads the dated session and refreshes rest and expired swaps on return', async () => {
+    const { ctx, result } = setup();
+    const swap = {day_of_week: 0, start_date: '2026-12-28', end_date: '2027-01-03'};
+    result.swaps = [{...swap, replacement_workout: {type: 'inline', name: 'Temporary'}}];
+    await ctx.renderMovementView();
+    assert.equal(ctx.getReplacementForDay(0, '2026-12-28').replacement_workout.name, 'Temporary');
+    assert.equal(ctx.getReplacementForDay(0, '2027-01-04'), null);
+    result.swaps = [{...swap, replacement_workout: {type: 'rest'}}];
+    await ctx.renderMovementView();
+    assert.equal(ctx.getReplacementForDay(0, '2026-12-28').replacement_workout.type, 'rest');
+    result.swaps = [];
+    await ctx.renderMovementView();
+    assert.equal(ctx.getReplacementForDay(0, '2026-12-28'), null);
+});
+
+test('Movement card opens the dated inline workout in one tap over a rest or strength template', async () => {
+    const { ctx, result } = setup();
+    const temporary = { type: 'inline', name: 'Travel', exercises: [{ name: 'Push Up' }] };
+    result.swaps[0].replacement_workout = temporary;
+    result.program.start_date = '2027-01-04';
+    result.program.weekly_schedule = Array.from({ length: 7 }, () => ({ workout: { type: 'rest' } }));
+    let card, opened;
+    Object.assign(ctx, {
+        Date: class extends Date { constructor(value) { super(value ?? '2026-12-23T12:00:00'); } },
+        document: {
+            createElement: () => ({ style: {} }),
+            getElementById: () => ({ appendChild: child => { card = child; } })
+        },
+        workoutUsesCompletionGating: () => false, isMaleUser: () => false,
+        applyWorkoutDayOrder: x => x, getWorkoutSourceDayIndex: x => x,
+        getCustomProgramWorkoutWeekNumber: () => 1, getDateBasedCustomProgramWeekNumber: () => 1,
+        escapeCalendarHtml: String, startInlineWorkout: async workout => { opened = workout; }
+    });
+    vm.runInContext(section(app, 'async function renderMovementView(', 'void loadMovementSavedWorkouts(todayDiv') +
+        '}\n' + section(app, 'window.openCalendarWorkout = async function', '// Active custom program takes precedence') +
+        'throw Error("Unexpected base plan"); };', ctx);
+    for (const type of ['rest', 'inline']) {
+        result.program.weekly_schedule[2].workout = { type, name: 'Base', exercises: [{ name: 'Row' }] };
+        await ctx.renderMovementView();
+        assert.match(card.innerHTML, /Travel/);
+        opened = null;
+        await card.onclick();
+        assert.equal(opened, temporary);
+    }
 });
 
 test('check-in refresh shares only the same-turn program read; later opens see changes', async () => {

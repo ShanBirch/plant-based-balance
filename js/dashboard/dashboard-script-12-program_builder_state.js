@@ -1283,11 +1283,18 @@ window.removeCurrentReplacement = async function() {
 
 // Normally initCalendarView already includes swaps. Only fetch separately
 // when the iOS loader has actually deferred this script past calendar init.
+if (window._pbbDeferredMovementSwaps && typeof renderMovementView === 'function') {
+    const account = window._pbbDeferredMovementSwaps;
+    window._pbbDeferredMovementSwaps = null;
+    if (account === scheduleAccountKey()) {
+        renderMovementView().catch(error => console.warn('Unable to render deferred Movement swaps', error));
+    }
+}
 if (window._pbbDeferredCalendarSwaps && typeof scheduleAccountKey === 'function') {
     const account = window._pbbDeferredCalendarSwaps;
     window._pbbDeferredCalendarSwaps = null;
     if (account === scheduleAccountKey()) {
-        loadActiveReplacements().then(() => {
+        readScheduleReplacements(account).then(() => {
             if (account !== scheduleAccountKey()) return;
             renderWeeklyCalendar();
             const monthly = document.getElementById('monthly-calendar');
