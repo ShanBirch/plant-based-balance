@@ -12053,3 +12053,60 @@ html[data-pbb-theme="light"] #view-insights-metric-detail {
     box-sizing: border-box;
 }
 
+/* Home challenge announcement. Keep the lettering still as the gold catches light. */
+#home-challenge-announcement {
+    position: relative;
+    margin: 8px 25px 16px;
+    padding: 17px 32px;
+    border: 1px solid #ffdc75;
+    border-radius: 16px;
+    background:
+        linear-gradient(112deg, transparent 41%, #fffde4b8 49%, transparent 57%) 110% 0 / 300% 100% no-repeat,
+        linear-gradient(112deg, #e99b16, #ffcf46 18%, #ffed9a 43%, #ffcc43 74%, #f2a117);
+    color: #392000;
+    -webkit-text-fill-color: #392000;
+    text-shadow: 0 1px 0 #fff6c291;
+    font-size: clamp(.94rem, 4vw, 1.12rem);
+    line-height: 1.3;
+    text-wrap: balance;
+    text-align: center;
+    font-weight: 850;
+    box-shadow: inset 0 1px 2px #fff9cd, inset 0 -3px 4px #b35b0059, 0 3px 14px #ffaf0055;
+}
+#home-challenge-announcement::before,
+#home-challenge-announcement::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 11px;
+    width: 16px;
+    height: 22px;
+    transform: translateY(-50%);
+    background: #fffde1;
+    clip-path: polygon(50% 0, 62% 39%, 100% 50%, 62% 61%, 50% 100%, 38% 61%, 0 50%, 38% 39%);
+}
+#home-challenge-announcement::after {
+    left: auto;
+    right: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    #home-challenge-announcement {
+        animation: challenge-gold-pulse 2.2s ease-in-out infinite, challenge-gold-sweep 4.4s ease-in-out infinite;
+    }
+    #home-challenge-announcement::before,
+    #home-challenge-announcement::after {
+        animation: challenge-gold-sparkle 2.2s ease-in-out infinite alternate;
+    }
+    #home-challenge-announcement::after { animation-delay: -2.2s; }
+}
+@keyframes challenge-gold-pulse {
+    50% { box-shadow: inset 0 1px 2px #fff9cd, inset 0 -3px 4px #b35b0059, 0 0 0 3px #ffc83870, 0 2px 22px 3px #ffb00099; }
+}
+@keyframes challenge-gold-sweep {
+    0% { background-position: 110% 0, 0 0; }
+    42%, 100% { background-position: -10% 0, 0 0; }
+}
+@keyframes challenge-gold-sparkle {
+    from { transform: translateY(-50%) scale(.65); opacity: .65; }
+    to { transform: translateY(-50%) scale(1.12); opacity: 1; }
+}
