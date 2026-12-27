@@ -72,7 +72,22 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
     const cards = Object.fromEntries([...html.matchAll(/<article id="(zoom|online|face-to-face)"[\s\S]*?<\/article>/g)].map(match=>[match[1],match[0]]));
     assert.deepEqual(Object.keys(cards), ['face-to-face','online','zoom']);
     assert.deepEqual([...html.matchAll(/data-offer="(zoom|online|face-to-face)"/g)].map(match => match[1]), Object.keys(cards));
-    assert.match(cards['face-to-face'], /\$75<\/strong>[\s\S]*?first two sessions[\s\S]*?href="\/book-now#intro"/);
+    const pt = cards['face-to-face'];
+    assert.match(pt, /Snap Fitness Tweed South[\s\S]*?Keen to get started\?[\s\S]*?Claim your first two sessions for <strong>\$75 AUD<\/strong>[\s\S]*?Two 45-minute sessions from 4 January 2027[\s\S]*?href="\/book-now#intro"/);
+    assert.equal(pt.match(/\$75/g).length, 1);
+    assert.deepEqual([...pt.matchAll(/<h4>(.*?)<\/h4>/g)].map(m => m[1]), [
+        'Women’s Glutes &amp; Core', 'Men’s Strength &amp; Muscle', 'Balance &amp; Stability'
+    ]);
+    assert.match(pt, /Balance &amp; Stability[\s\S]*?Optional 10-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$60\/week[\s\S]*?30-minute coaching call each week/);
+    const styles = [...pt.matchAll(/<section>\s*<h4>([\s\S]*?)<\/section>/g)];
+    assert.equal(styles.length, 3);
+    for (const [, style] of styles) {
+        assert.match(style, /A\$125<\/strong> per week/);
+        assert.match(style, /60 minutes of personal training[\s\S]*?15-minute accountability check-in/);
+        assert.match(style, /Training program[\s\S]*?Calorie-tracking support[\s\S]*?Balance app access/);
+        assert.match(style, /Extra 45-minute sessions <strong>A\$90 each/);
+    }
+    assert.doesNotMatch(pt, /Coach Yourself|checkout|<form/i);
     assert.match(cards.zoom, /\$125<\/strong> <span>AUD for the first session[\s\S]*?\$90 each/);
     assert.match(cards.zoom, /href="\/book\?source=zoom_pt&amp;offer=zoom"/);
     assert.match(cards.online, /\$75<\/strong> <span>AUD per week/);
