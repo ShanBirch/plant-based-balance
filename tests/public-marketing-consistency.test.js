@@ -78,10 +78,11 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
     assert.deepEqual([...pt.matchAll(/<h4>(.*?)<\/h4>/g)].map(m => m[1]), [
         'Women’s Glutes &amp; Core', 'Men’s Strength &amp; Muscle', 'Balance &amp; Stability'
     ]);
-    assert.match(pt, /Balance &amp; Stability[\s\S]*?Optional 10-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$90\/week[\s\S]*?60-minute coaching call each week/);
-    assert.match(pt, /Weekly check-in support[\s\S]*Talk them through with me during our weekly check-in/);
-    assert.match(pt, /<video controls muted loop playsinline[^>]*brain-mri-slices\.webp[\s\S]*brain-mri-slices\.mp4[\s\S]*Christian R. Linder/);
-    assert.doesNotMatch(pt, /In-session support|\$60\/week|30-minute coaching call/);
+    const learn = html.slice(html.lastIndexOf("</article>"));
+    assert.match(learn, /Optional 10-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$90\/week[\s\S]*?60-minute coaching call each week/);
+    assert.match(learn, /Weekly check-in support[\s\S]*Talk them through with me during our weekly check-in/);
+    assert.match(learn, /<video controls muted loop playsinline[^>]*brain-mri-slices\.webp[\s\S]*brain-mri-slices\.mp4[\s\S]*Christian R. Linder/);
+    assert.doesNotMatch(html, /In-session support|\$60\/week|30-minute coaching call/);
     const styles = [...pt.matchAll(/<section>\s*<h4>([\s\S]*?)<\/section>/g)];
     assert.equal(styles.length, 3);
     for (const [, style] of styles) {
@@ -91,9 +92,24 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
         assert.match(style, /Extra 45-minute sessions <strong>A\$90 each/);
     }
     assert.doesNotMatch(pt, /Coach Yourself|checkout|<form/i);
-    assert.match(cards.zoom, /\$125<\/strong> <span>AUD for the first session[\s\S]*?\$90 each/);
+    assert.equal((html.match(/class="pt-learn"/g) || []).length, 1);
+    assert.match(html, /<footer class="public-footer">/);
+    for (const mode of ['online', 'zoom']) {
+        const panel = cards[mode];
+        assert.doesNotMatch(panel, /Snap Fitness|#intro|first two sessions|first session|Tweed South/);
+        assert.deepEqual([...panel.matchAll(/<h4>(.*?)<\/h4>/g)].map(m => m[1]), [...pt.matchAll(/<h4>(.*?)<\/h4>/g)].map(m => m[1]));
+        const options = [...panel.matchAll(/<section>([\s\S]*?)<\/section>/g)];
+        assert.equal(options.length, 3);
+        for (const [, option] of options) {
+            assert.match(option, /Personalised meal plan[\s\S]*Balance app access/);
+            if (mode === 'online') {
+                assert.match(option, /A\$75<\/strong> per week[\s\S]*updated weekly[\s\S]*Weekly voice-note check-in[\s\S]*13 weekly payments[\s\S]*A\$975 minimum/);
+            } else {
+                assert.match(option, /A\$125<\/strong> per week[\s\S]*45-minute live Zoom PT session each week[\s\S]*20-minute accountability check-in each week[\s\S]*Extra Zoom sessions <strong>A\$90 each/);
+            }
+        }
+    }
     assert.match(cards.zoom, /href="\/book\?source=zoom_pt&amp;offer=zoom"/);
-    assert.match(cards.online, /\$75<\/strong> <span>AUD per week/);
     assert.match(cards.online, /Weekly voice-note check-in[\s\S]*?13 weekly payments[\s\S]*?href="\/online-coaching\.html"/);
     assert.doesNotMatch(html, /free.challenge|four-week|home_pt|\$120/i);
     assert.doesNotMatch(html, /Included with online and Zoom coaching/);
