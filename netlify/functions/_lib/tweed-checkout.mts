@@ -159,6 +159,10 @@ export function createTweedCheckout(deps: {
         return json({ checkoutUrl: checkout.url }, 201);
     }
 
+    // Weekly signup rows carry frequency. Later credit bookings use their own ID as the batch (tweed_weekly_book).
+    const weeklyVisit = (row: Row) => row.metadata?.tweed_frequency === "weekly"
+        || Boolean(row.id && row.metadata?.tweed_batch === row.id && !row.metadata?.tweed_checkout);
+
     async function writeCalendarEvent(row: Row) {
         if (row.calendar_event_id) return;
         const { token, id } = await deps.calendar();
@@ -176,7 +180,9 @@ export function createTweedCheckout(deps: {
                 method: "POST", headers,
                 body: JSON.stringify({
                     id, summary: buffer ? "PT buffer" : "Tweed South PT with " + clean(row.name, 120), location: LOCATION,
-                    description: buffer ? "" : spec.title + " (" + spec.minutes + " minutes).\nMeet Shannon at the gym reception."
+                    description: buffer ? "" : spec === OFFERS.full && weeklyVisit(row)
+                        ? "Tweed South weekly coaching: 45 minutes of personal training in a 60-minute calendar booking.\nMeet Shannon at the gym reception. Shannon will arrange your separate 20-minute accountability check-in."
+                        : spec.title + " (" + spec.minutes + " minutes).\nMeet Shannon at the gym reception."
                         + (spec === OFFERS.full ? "\nShannon will arrange your separate 15-minute accountability check-in." : ""),
                     ...(buffer ? {} : { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } }),
                     start: { dateTime: buffer ? sessionEnd : row.starts_at, timeZone: "Australia/Sydney" },
@@ -212,7 +218,9 @@ export function createTweedCheckout(deps: {
                 text: labelFor(offer, bookings.length) + " for " + clean(first.name, 120)
                     + (meta.tweed_contact_phone ? "\nPhone: " + meta.tweed_contact_phone : "")
                     + (referralLabel ? "\nBooking link: " + referralLabel : "")
-                    + (offer === "full" ? "\nArrange the 15-minute accountability check-in with this client." : "")
+                    + (offer !== "full" ? "" : weeklyVisit(first)
+                        ? "\nWeekly PT: 45 minutes of training. Arrange the separate 20-minute accountability check-in with this client."
+                        : "\nArrange the 15-minute accountability check-in with this client.")
                     + "\n\n" + bookings.map(b => dateLabel(b.starts_at)).join("\n")
                     + "\nNSW local time. The sessions are in your Google Calendar.\n\n" + LOCATION,
             }),

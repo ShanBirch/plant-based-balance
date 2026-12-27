@@ -57,6 +57,7 @@ if (location.hash.startsWith('#weekly=')) {
 .tweed-count-options :disabled + span { opacity:.45; }
 .tweed-count-options :focus-visible + span { outline:2px solid var(--gold); outline-offset:2px }
 .tweed-price-row { display:flex; justify-content:space-between; align-items:start; gap:.65rem; margin-top:.7rem }
+@media(max-width:560px) { .tweed-price-row { flex-direction:column-reverse } }
 .card .tweed-price-row p { margin:0; padding:0; font-size:.82rem; line-height:1.4 }
 #tweed-price { color:var(--gold); white-space:nowrap; font-size:1.08rem }
 .tweed-options:has(> :only-child[hidden]) { display:none; }
@@ -125,7 +126,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
 <section class="booking-start" id="face-to-face" aria-labelledby="face-to-face-title" hidden>
   <h2 id="face-to-face-title" tabindex="-1">Face-to-face training</h2>
   <a class="booking-start-option" href="#sessions"><strong>One-off booking</strong><span>Pick up to five sessions</span></a>
-  <a class="booking-start-option" href="#recurring"><strong>Recurring sessions</strong><span>Choose how many times you train each week</span></a>
+  <a class="booking-start-option" href="#recurring"><strong>Recurring sessions</strong><span>A$125/week includes one 45-minute personal training session and a separate 20-minute accountability check-in each week.</span></a>
 </section>
 
 <section class="card choice" id="call" aria-labelledby="call-panel-title" hidden>
@@ -253,7 +254,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
     </fieldset>
     <div id="tweed-public-options">
       <div class="tweed-price-row">
-        <p id="tweed-price-detail">Coaching A$125 (60 min + 15 min check-in). Extras A$90 each (45 min).</p>
+        <p id="tweed-price-detail">One-off coaching A$125 (60 min + 15 min check-in). Extras A$90 each (45 min).</p>
         <strong id="tweed-price" aria-live="polite">A$125</strong>
       </div>
       <div class="tweed-options">
@@ -275,7 +276,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
       </div>
       <div id="tweed-dates" class="booking-date-list shared-booking-dates" role="group" aria-label="Available dates"></div>
       <label id="tweed-session-type-label" hidden>Session type
-        <select id="tweed-session-type"><option value="full">Coaching · 60 min + check-in</option><option value="followup">Extra PT · 45 min</option></select>
+        <select id="tweed-session-type"><option value="full">45 min PT + separate 20 min check-in</option><option value="followup">Extra PT · 45 min</option></select>
       </label>
       <p id="tweed-time-heading" class="tweed-time-heading">Select a date to see times.</p>
       <div id="tweed-slots" class="booking-slots shared-booking-times" role="group" aria-labelledby="tweed-time-heading"></div>
@@ -303,4 +304,4 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
     <a id="tweed-email-alternative" class="email-alternative" href="mailto:shannon@balanceneurosciencefitness.com?subject=Tweed%20South%20PT%20enquiry">Ask about sessions</a>
   </div>
 </div></section></section>
-</main><script src="/booking.js?v=20261217-shared-calendar" defer></script><script src="/tweed-south-availability.js?v=20261221-checkout-referral" defer></script></body></html>
+</main><script src="/booking.js?v=20261217-shared-calendar" defer></script><script src="/tweed-south-availability.js?v=20261227-weekly-pt" defer></script></body></html>

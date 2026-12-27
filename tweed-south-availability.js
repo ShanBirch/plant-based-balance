@@ -194,7 +194,9 @@
         extras.textContent = mode === "followup" ? "Include a coaching session" : "Book extras only";
         byId("tweed-price").textContent = "A$" + total(repeat ? weeklyCount() : count()) + (repeat ? "/week" : "");
         byId("tweed-price-detail").textContent = mode === "intro" ? "Intro offer · 2 × 45 min"
-            : mode === "followup" ? "Extra training · A$90 each (45 min)" : "Coaching A$125 (60 min + 15 min check-in). Extras A$90 each (45 min).";
+            : mode === "followup" ? "Extra training · A$90 each (45 min)"
+            : repeat ? "Each week includes one 45-minute personal training session and a separate 20-minute accountability check-in. The calendar reserves 60 minutes for your gym visit. Extras A$90 each (45 min)."
+            : "One-off coaching A$125 (60 min + 15 min check-in). Extras A$90 each (45 min).";
 
         const available = availability?.[offer()];
         paymentEnabled = !memberKey && Boolean(available?.checkoutEnabled)
@@ -204,7 +206,7 @@
         policy.hidden = !repeat;
         submit.textContent = memberKey ? "Book selected times"
             : paymentEnabled ? "Pay A$" + total(repeat ? weeklyCount() : count()) : repeat ? "Request weekly coaching by email" : count() === 1 ? "Request this time by email" : "Request these times by email";
-        note.textContent = memberKey ? "Paid credits are used first. Future sessions are confirmed when their weekly payment clears."
+        note.textContent = memberKey ? "The main weekly PT session lasts 45 minutes in a 60-minute calendar booking. Your 20-minute check-in is separate. Paid credits are used first. Future sessions are confirmed when their weekly payment clears."
             : repeat ? paymentEnabled ? "Pay the first week now. The next payment is one week after your first visit." : "Shannon will confirm your booking and set up weekly billing with you."
             : paymentEnabled ? "Your calendar invitations arrive after payment." : "Shannon will confirm your booking by email.";
     }

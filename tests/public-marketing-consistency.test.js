@@ -78,12 +78,15 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
     assert.deepEqual([...pt.matchAll(/<h4>(.*?)<\/h4>/g)].map(m => m[1]), [
         'Women’s Glutes &amp; Core', 'Men’s Strength &amp; Muscle', 'Balance &amp; Stability'
     ]);
-    assert.match(pt, /Balance &amp; Stability[\s\S]*?Optional 10-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$60\/week[\s\S]*?30-minute coaching call each week/);
+    assert.match(pt, /Balance &amp; Stability[\s\S]*?Optional 10-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$90\/week[\s\S]*?60-minute coaching call each week/);
+    assert.match(pt, /Weekly check-in support[\s\S]*Talk them through with me during our weekly check-in/);
+    assert.match(pt, /<video controls muted loop playsinline[^>]*brain-mri-slices\.webp[\s\S]*brain-mri-slices\.mp4[\s\S]*Christian R. Linder/);
+    assert.doesNotMatch(pt, /In-session support|\$60\/week|30-minute coaching call/);
     const styles = [...pt.matchAll(/<section>\s*<h4>([\s\S]*?)<\/section>/g)];
     assert.equal(styles.length, 3);
     for (const [, style] of styles) {
         assert.match(style, /A\$125<\/strong> per week/);
-        assert.match(style, /60 minutes of personal training[\s\S]*?15-minute accountability check-in/);
+        assert.match(style, /One 45-minute personal training session each week[\s\S]*?One 20-minute accountability check-in each week/);
         assert.match(style, /Training program[\s\S]*?Calorie-tracking support[\s\S]*?Balance app access/);
         assert.match(style, /Extra 45-minute sessions <strong>A\$90 each/);
     }

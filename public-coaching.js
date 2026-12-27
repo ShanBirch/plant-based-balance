@@ -28,3 +28,17 @@
     window.addEventListener('hashchange', selectFromUrl);
     selectFromUrl();
 })();
+
+// Keep the poster still for reduced motion and leave playback controls available.
+const lectureClip = document.querySelector('.pt-mri video');
+if (lectureClip && 'IntersectionObserver' in window) {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const visibility = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) lectureClip.pause();
+        else if (!reducedMotion.matches) lectureClip.play().catch(() => {});
+    });
+    visibility.observe(lectureClip);
+    reducedMotion.addEventListener('change', () => {
+        if (reducedMotion.matches) lectureClip.pause();
+    });
+}

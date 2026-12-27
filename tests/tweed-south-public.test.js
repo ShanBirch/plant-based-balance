@@ -3,7 +3,8 @@ const read=f=>fs.readFileSync(f,'utf8');
 
 test('one page offers the existing call flow and the in-person PT calendar',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/<strong>Recurring sessions<\/strong>/); assert.match(h,/60 min \+ 15 min check-in/); assert.match(h,/Book extras only/); assert.match(h,/Extras A\$90 each/);
+ assert.match(h,/<strong>Recurring sessions<\/strong>/); for (const source of [h,js]) assert.match(source,/one 45-minute personal training session and a separate 20-minute accountability check-in/);
+ assert.match(h,/60 min \+ 15 min check-in/); assert.match(h,/Book extras only/); assert.match(h,/Extras A\$90 each/);
  assert.match(h,/snap-fitness-logo\.svg/); assert.match(h,/A\$125/); assert.match(h,/A\$90/); assert.match(h,/A\$75/);
  assert.match(h,/<section[^>]+id="call"[\s\S]+?id="booking-form"/);
  assert.match(h,/<section[^>]+id="sessions"[\s\S]+?id="tweed-booking" hidden/);
@@ -37,7 +38,7 @@ test('marketing menu has one booking destination',()=>{
 
 test('face-to-face links to the intro deal and regular session chooser',()=>{
  const h=read('coaching.html'), panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
- assert.match(panel,/href="\/book-now#intro"/); assert.match(panel,/href="\/book-now#face-to-face"/); assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/15-minute accountability check-in/);
+ assert.match(panel,/href="\/book-now#intro"/); assert.match(panel,/href="\/book-now#face-to-face"/); assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/20-minute accountability check-in each week/);
  assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?source=zoom_pt&amp;offer=zoom"/);
 });
 

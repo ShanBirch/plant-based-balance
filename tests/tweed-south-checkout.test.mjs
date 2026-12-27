@@ -282,6 +282,10 @@ test("five weekly sessions charge A$485 now, renew one week after the chosen dat
     assert.equal(f.rpcCalls.length, 0);
     Object.assign(f.session(), { status:"complete", payment_status:"paid", subscription:"sub_fixture", customer:"cus_fixture" });
     await f.webhook("checkout.session.completed");
+    const invite = [...f.events.values()].find(event => event.attendees);
+    assert.match(invite.description, /45 minutes of personal training[\s\S]*separate 20-minute accountability check-in/);
+    assert.equal(Date.parse(invite.end.dateTime) - Date.parse(invite.start.dateTime), 60 * 60000);
+    assert([...f.notices.values()].some(n => n.text.includes("separate 20-minute accountability check-in")));
     assert.equal(f.rpcCalls[0].p_sessions, 5);
     assert.equal(f.rpcCalls[0].p_invoice, "in_first");
     assert.equal(f.notices.size, 2);
