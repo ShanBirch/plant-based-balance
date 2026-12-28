@@ -15,6 +15,7 @@ function setup(options = {}) {
     requestAuthorization: async () => { prompts++; return { readAuthorized: permissions }; },
     queryAggregated: async ({ dataType, startDate, endDate }) => {
       if (options.stepTest && dataType === 'steps') {
+        if (options.fallback && new Date(endDate).toDateString() !== new Date(startDate).toDateString()) throw new Error('range unsupported');
         return { samples: [10000, 8500].map(value => ({ startDate: endDate, value })) };
       }
       const start = new Date(startDate);
@@ -84,6 +85,9 @@ function setup(options = {}) {
     const phone = setup({ iphone, permissions: ['steps'], stepTest: true });
     await phone.context.window.NativeHealth.recoverConnection();
     assert.deepEqual(phone.stepWrites.map(row => row.p_steps), [10000]);
+    const fallback = setup({ iphone, permissions: ['steps'], stepTest: true, fallback: true });
+    await fallback.context.window.NativeHealth.recoverConnection();
+    assert.deepEqual(fallback.stepWrites.map(row => row.p_steps), [10000, 10000], 'one maximum per fallback day');
     const denied = setup({ iphone, permissions: [], stepTest: true });
     await denied.context.window.NativeHealth.recoverConnection();
     assert.equal(denied.stepWrites.length, 0);
