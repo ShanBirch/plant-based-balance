@@ -344,6 +344,8 @@ function renderWorkoutJournalDetail(entry) {
                 +     '<div>Set</div><div>' + (sorted.some(function(s) { return Number(s.time_duration) > 0; }) ? 'Reps / Time' : 'Reps') + '</div><div>Weight</div><div>Vol</div>'
                 +   '</div>'
                 +   rowsHtml
+                +   sorted.map(s => s.template_data?.exercise_note || s.template_data?.session_note)
+                        .filter(Boolean).map(note => '<p style="overflow-wrap:anywhere;color:var(--text-main)!important;-webkit-text-fill-color:var(--text-main)!important">' + escapeWorkoutHistoryHtml(note) + '</p>').join('')
                 + '</div>';
         });
 

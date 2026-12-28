@@ -130,17 +130,6 @@
             if (row) row.dataset.entered = '1';
         },true);
         window.loadAllCompletedWorkoutHistory = async () => snapshot.history;
-        window.openPreviousWorkout = index => {
-            const session = buildWorkoutHistorySessions(snapshot.history)[index];
-            renderWorkoutJournalDetail(session);
-            for (const row of session.sets) {
-                const note = row.template_data?.exercise_note;
-                if (!note && !row.template_data?.session_note) continue;
-                const line = document.createElement('p');
-                line.textContent = note ? row.exercise_name + ' · ' + note : row.template_data.session_note;
-                byId('journal-detail-body').append(line);
-            }
-        };
     }
 
     addEventListener('message',event => {
@@ -176,6 +165,17 @@
             const date = typeof when === 'string' ? when : getLocalDateString(when);
             return swaps.find(r => r.day_of_week === day && r.start_date <= date && date <= r.end_date);
         };
+        resolveReady();
+        window._pbbAuthIsReady = true;
+        window.dispatchEvent(new Event('pbbAuthReady'));
+    });
+    // iOS loads the actual workout scripts after pbbInitComplete. Bind
+    // only once that loader has installed the real functions, never stubs.
+    window.addEventListener('pbbInitComplete', async () => {
+        if (!snapshot || !window.isAdminViewing || window.currentUser?.id !== snapshot.client.id) return;
+        for (let i=0; i<200 && !window._pbbScript5Complete; i++)
+            await new Promise(resolve => setTimeout(resolve,75));
+        if (typeof window.normalizeHistoryCache !== 'function') return;
         if (snapshot.program?.order?.base) cacheWorkoutDayOrder(snapshot.program.order.base);
         if (snapshot.program?.order?.weeks) cacheWeeklyWorkoutDayOrders(snapshot.program.order.weeks);
         window.workoutHistoryCache = normalizeHistoryCache(snapshot.history);
@@ -188,10 +188,6 @@
         window.checkAllBadges = async () => {};
         window.attachCalendarDayDrag = () => {};
         installLogger();
-        resolveReady();
-    });
-    window.addEventListener('pbbInitComplete', () => {
-        if (!snapshot || !window.isAdminViewing || window.currentUser?.id !== snapshot.client.id) return;
         send({type:'ready'});
         switchAppTab('movement-tab',document.querySelector('.bottom-nav [onclick*="movement-tab"]'));
     },{once:true});

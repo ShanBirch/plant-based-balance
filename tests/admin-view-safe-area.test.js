@@ -28,3 +28,30 @@ test('both previews provide a visible return without closing the browser or chan
 test('expired starter offers explicit account selection', () => {
   assert.match(fs.readFileSync(path.join(root,'free-starter.html'),'utf8'),/login.html\?switch_account=1&redirect=%2Fdashboard.html/);
 });
+
+test('Settings opens the existing All Users directory only after the server verifies admin membership', () => {
+  const admin = fs.readFileSync(path.join(root,'admin-dashboard.html'),'utf8');
+  const host = fs.readFileSync(path.join(root,'js/dashboard/coach-workouts.js'),'utf8');
+  assert.match(dashboard, /id="coach-choose"[\s\S]{0,500}<strong>Users<\/strong>/);
+  assert.match(host, /isBalanceAdminEmail[\s\S]*admin-dashboard\.html\?tab=users&from=settings/);
+  assert.match(admin, /from\('admin_users'\)[\s\S]*data\?\.user_id !== user.id[\s\S]*showSection\('users'/);
+  assert.match(admin, /dbHelpers.admin.getAllUsers\(\),loggerReady[\s\S]*renderUserDirectory\(\)/);
+  assert.match(host, /clients.find\(c => c.id === user.id\)[\s\S]*if \(match\) return openClient\(match\)[\s\S]*view_as=/);
+});
+
+test('direct view-as keeps drafts isolated and refuses account mutations while allowing session refresh',async () => {
+  const vm = require('node:vm');
+  const source = fs.readFileSync(path.join(root,'js/dashboard/script_part_1.js'),'utf8');
+  const own = new Map([['myCurrentWorkout','coach draft']]);
+  const history = {replaceState(){}};
+  const window = {location:{search:'?view_as=fixture',href:'https://fixture.test/dashboard.html'},addEventListener(){},
+    localStorage:{getItem:k=>own.get(k)},fetch:async()=>new Response('ok')};
+  vm.runInNewContext(source,{window,history,location:window.location,URLSearchParams,URL,Response,
+    get localStorage(){return window.localStorage;}});
+  assert.equal(window.localStorage.getItem('myCurrentWorkout'),null);
+  window.localStorage.setItem('myCurrentWorkout','client draft');
+  assert.equal(own.get('myCurrentWorkout'),'coach draft');
+  window.isAdminViewing = true;
+  assert.equal((await window.fetch('/rest/v1/workouts',{method:'POST'})).status,403);
+  assert.equal((await window.fetch('/auth/v1/token',{method:'POST'})).status,200);
+});

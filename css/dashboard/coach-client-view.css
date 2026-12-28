@@ -1,5 +1,5 @@
 /* The trusted host displays the compact client identity in the banner space. */
-html body #admin-view-banner { visibility:hidden; height:44px!important; padding:0!important; box-sizing:border-box }
+html body #admin-view-banner { display:none!important }
 html body #view-active-workout.workout-focus-pilot .exercise-note-section { display:block!important }
 #view-active-workout .exercise-note-input { width:100%; font-size:16px }
 #view-active-workout .drop-set-container.visible { display:block!important }
@@ -14,7 +14,10 @@ html body #view-active-workout.workout-focus-pilot .exercise-note-section { disp
 }
 
 html body #view-active-workout.workout-focus-pilot #workout-focus-menu {
-    padding-top:50px!important; box-sizing:border-box;
+    padding-top:8px!important; box-sizing:border-box;
 }
 html body #view-active-workout .workout-focus-menu-card { max-height:100%; overflow:auto }
 #workout-focus-menu .workout-focus-menu-item:is(:nth-of-type(1),:nth-of-type(2),:nth-of-type(4)) { display:none!important }
+@media(max-height:500px) {
+    html.pbb-admin-view-active body nav.bottom-nav { height:52px!important; padding-bottom:4px!important }
+}

@@ -2265,8 +2265,35 @@
         .engagement-history ul, .engagement-history ol { padding-left:20px; }
     </style>
     <script src="/js/admin-engagement-history.js"></script>
+    <link rel="stylesheet" href="/css/dashboard/coach-workouts.css?v=3">
+    <style>
+        #directory-exit { display:none }
+        body.settings-directory { --directory-top: max(42px,env(safe-area-inset-top,0px)); --directory-bottom:max(24px,env(safe-area-inset-bottom,0px)); }
+        body.settings-directory :is(.hamburger,.sidebar,.sidebar-overlay,[data-user-action="open-dms"],[data-user-action="reset-password"]) { display:none!important }
+        body.settings-directory #directory-exit {
+            display:flex; align-items:center; min-height:44px; padding:0 14px; text-decoration:none; font:700 14px system-ui;
+            position:fixed; z-index:2147483646; top:var(--directory-top); right:max(12px,env(safe-area-inset-right,0px));
+            background:#ffdf94; color:#241804; -webkit-text-fill-color:#241804; border-radius:24px;
+        }
+        body.settings-directory .user-profile-scroll .ai-view-account-btn { min-height:44px; margin-bottom:8px; }
+        body.settings-directory .main-content {
+            margin:0; max-width:100%; padding:calc(var(--directory-top) + 50px) max(10px,env(safe-area-inset-right,0px))
+                var(--directory-bottom) max(10px,env(safe-area-inset-left,0px));
+        }
+        body.settings-directory #users.section.active,body.settings-directory .user-directory-layout {
+            height:calc(100dvh - var(--directory-top) - var(--directory-bottom) - 50px); min-height:0;
+        }
+        @media(max-width:768px),(max-height:500px) {
+            body.settings-directory .user-directory-layout { display:block }
+            body.settings-directory .user-directory-list-card,body.settings-directory .user-profile-card { height:100%; max-height:100%; min-height:0 }
+            body.settings-directory #users:not(.show-detail) .user-profile-card,body.settings-directory #users.show-detail .user-directory-list-card { display:none }
+            body.settings-directory #user-directory-search { font-size:16px!important }
+        }
+    </style>
 </head>
 <body class="admin-locked">
+    <a id="directory-exit" href="/dashboard.html" onclick="location.replace(this.href);return false">× &nbsp; Back to my account</a>
+    <dialog id="coach-workouts" aria-label="Users"></dialog>
     <div id="ptr-indicator" aria-hidden="true">
         <span class="ptr-arrow">↓</span>
         <span class="ptr-spinner"></span>
@@ -3747,6 +3774,8 @@
     <script src="/lib/supabase.js?v=20261221-coach-identity"></script>
     <script src="/lib/voice-feedback-playback.js?v=20261011-playback"></script>
     <script>
+        const settingsDirectory = new URLSearchParams(location.search).get('tab') === 'users' &&
+            new URLSearchParams(location.search).get('from') === 'settings';
         let allUsers = [], currentView = 'needs-you', analyticsData = null, currentConvoUserId = null, currentConvoTarget = null, convoTargetsCache = [], selectedDirectoryUserId = null;
         const IG_GRAPH_SUBSCRIBER_PREFIX = 'ig_graph:';
         const ADMIN_AUTH_TIMEOUT_MS = 3500;
@@ -3869,6 +3898,20 @@
                 window.location.replace('/dashboard.html');
                 return false;
             }
+            if (settingsDirectory) {
+                const {data,error} = await window.supabaseClient.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+                if (error || data?.user_id !== user.id || session.user.id !== user.id) {
+                    location.replace('/dashboard.html');
+                    return false;
+                }
+                window.directoryCoachId = user.id;
+                document.body.classList.add('settings-directory');
+                document.documentElement.dataset.pbbTheme = document.documentElement.dataset.adminTheme;
+                showSection('users',getNavItemForSection('users'));
+                window.supabaseClient.auth.onAuthStateChange((event,current) => {
+                    if (event === 'SIGNED_OUT' || current?.user?.id !== user.id) location.replace('/dashboard.html');
+                });
+            }
             document.body.classList.remove('admin-locked');
             return true;
         }
@@ -3882,7 +3925,22 @@
             if (!session?.access_token) throw new Error('Sign in required');
             return { 'Authorization': 'Bearer ' + session.access_token };
         }
-        (async function() { if (!(await requireAdminDashboardAccess())) return; loadDashboardData(); })();
+        (async function() { if (!(await requireAdminDashboardAccess())) return;
+            if (!settingsDirectory) return loadDashboardData();
+            const logger = document.createElement('script');
+            const loggerReady = new Promise(resolve => {
+                logger.onload = () => resolve(true);
+                logger.onerror = () => resolve(false);
+            });
+            logger.src = '/js/dashboard/coach-workouts.js?v=3';
+            document.head.append(logger);
+            try {
+                [allUsers] = await Promise.all([dbHelpers.admin.getAllUsers(),loggerReady]);
+                renderUserDirectory();
+            } catch {
+                document.getElementById('user-directory-list').textContent = 'Could not load users. Please refresh.';
+            }
+        })();
         async function loadDashboardData() {
             try {
                 const [analytics, users] = await Promise.all([dbHelpers.admin.getAnalytics(), dbHelpers.admin.getAllUsers()]);
@@ -6633,7 +6691,25 @@
             if (selectedDirectoryUserId !== userId) return;
             detail.innerHTML = renderUserProfile(user, data, loadError);
             const openBtn = detail.querySelector('[data-user-action="open-app"]');
-            if (openBtn) openBtn.addEventListener('click', () => openClientAccountPreview(userId));
+            if (settingsDirectory) {
+                const back = document.createElement('button');
+                back.type = 'button';
+                back.textContent = '‹ All Users';
+                back.className = 'ai-view-account-btn';
+                back.onclick = () => {
+                    document.getElementById('users').classList.remove('show-detail');
+                    document.getElementById('user-directory-search').focus();
+                };
+                detail.prepend(back);
+                document.getElementById('users').classList.add('show-detail');
+                detail.scrollTop = 0;
+            }
+            if (openBtn) openBtn.addEventListener('click', () => {
+                if (!settingsDirectory) return openClientAccountPreview(userId);
+                if (userId === window.directoryCoachId) return location.replace('/dashboard.html');
+                if (window.openDirectoryProfile) return window.openDirectoryProfile(user);
+                location.replace('/dashboard.html?view_as=' + encodeURIComponent(userId) + '&qa=1');
+            });
             const dmBtn = detail.querySelector('[data-user-action="open-dms"]');
             if (dmBtn) dmBtn.addEventListener('click', () => openUserDmsFromDirectory(userId, name));
             const resetBtn = detail.querySelector('[data-user-action="reset-password"]');
@@ -23517,14 +23593,14 @@
             else if (currentView === 'alerts') loadAlerts();
             else refreshFeedCounts();
         }
-        setTimeout(() => warmInitialApprovalCounts(), 100);
-        setTimeout(refreshNeedsYouCounts, 1200);
-        setTimeout(refreshChallengeCheckinCounts, 1400);
+        if (!settingsDirectory) setTimeout(() => warmInitialApprovalCounts(), 100);
+        if (!settingsDirectory) setTimeout(refreshNeedsYouCounts, 1200);
+        if (!settingsDirectory) setTimeout(refreshChallengeCheckinCounts, 1400);
 
         // Auto-refresh whichever feed Shannon is currently on, every 5 minutes.
         // refreshDmViewCounts also fires inside loadAlerts so the sidebar
         // DM badge stays warm even if he lands in the hidden action hub.
-        setInterval(() => {
+        if (!settingsDirectory) setInterval(() => {
             if (hasLiveAlertEdit()) {
                 refreshFeedCounts();
                 return;

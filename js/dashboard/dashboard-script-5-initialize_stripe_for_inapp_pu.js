@@ -19566,6 +19566,7 @@ window.addEventListener('pagehide', function() {
 // ===========================================
 
 async function finishWorkout() {
+    if (window.isAdminViewing) return showToast('Read-only preview. Log assigned workouts from Settings → Users.');
     clearInterval(workoutTimerInterval);
     clearAllYogaTimers(); // Clear any running yoga timers
     stopWorkoutAutoSave(); // Stop auto-save interval

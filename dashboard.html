@@ -8001,10 +8001,10 @@ if(!window._pbbIsIOSSafari) {
 
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-yourworkouts.js?v=6-direct-workout"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-yourworkouts.js?v=7-journal-notes"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-yourworkouts.js?v=6-direct-workout');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-yourworkouts.js?v=7-journal-notes');
 }
 </script>
 
@@ -12704,7 +12704,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 <div class="settings-v2-card">
                     <button class="settings-v2-row" type="button" aria-haspopup="dialog" id="coach-choose">
                         <span class="settings-v2-icon" aria-hidden="true">◎</span>
-                        <span class="settings-v2-copy"><strong>My clients</strong><small>Search clients and log a workout</small></span>
+                        <span class="settings-v2-copy"><strong>Users</strong><small>Find a user or open their profile</small></span>
                         <span class="settings-v2-chevron" aria-hidden="true">⌄</span>
                     </button>
                 </div>
@@ -13226,7 +13226,7 @@ if (window._pbbIsIOSSafari) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=1&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=3&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13268,7 +13268,7 @@ if (window._pbbIsIOSSafari) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=1&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=3&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13287,7 +13287,7 @@ if (window._pbbIsIOSSafari) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=1"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=3"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -19458,7 +19458,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 
-<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261216-direct-workout">
+<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261217-journal-notes">
 <link rel="stylesheet" href="css/dashboard/pbb-quiz-theme.css?v=5-shared-player">
 <link rel="stylesheet" href="css/dashboard/pbb-weighin-theme.css?v=1-balance-gold">
 <link rel="stylesheet" href="css/dashboard/pbb-meal-plan.css?v=20260918-compact-3-six-weeks">
@@ -22159,7 +22159,7 @@ if(!window._pbbIsIOSSafari) {
 
 <script src="js/dashboard/pbb-deferred-pickers.js?diet_library=3&v=5-preserve-saved-allergies"></script>
 <link rel="stylesheet" href="css/dashboard/coach-workouts.css?v=3">
-<dialog id="coach-workouts" aria-label="My clients"></dialog>
+<dialog id="coach-workouts" aria-label="Users"></dialog>
 <script src="js/dashboard/coach-workouts.js?v=3"></script>
 <script src="js/dashboard/pbb-settings-navigation.js?v=4-in-app-membership"></script>
 <link rel="stylesheet" href="css/dashboard/pbb-membership.css?v=20261101-v3">

@@ -21,6 +21,21 @@
     if (isViewAs) {
         // A client preview may coexist with the coach dashboard in another
         // tab. Keep all application state in this document except SDK auth.
+        // A direct admin preview never submits client changes. Preserve the
+        // real SDK refresh and the explicit read-only preview endpoints.
+        var fetchAsAdmin = window.fetch.bind(window);
+        window.fetch = function(input,options) {
+            var method = (options?.method || input.method || 'GET').toUpperCase();
+            if (window.isAdminViewing && !['GET','HEAD'].includes(method)) {
+                var path = new URL(input.url || input,location.href).pathname;
+                var allowed = method === 'POST' && (
+                    path === '/auth/v1/token' || path === '/.netlify/functions/admin-member-preview' ||
+                    /^\/rest\/v1\/rpc\/(get_network_active_stories|get_bulk_comment_counts|get_story_reactions|get_story_comments|get_learning_summary)$/.test(path)
+                );
+                if (!allowed) return Promise.resolve(Response.json({message:'Read-only account preview'},{status:403}));
+            }
+            return fetchAsAdmin(input,options);
+        };
         var store = window.localStorage;
         var authKey = 'sb-hzapaorxqboevxnumxkv-auth-token';
         function memoryStorage(auth) {

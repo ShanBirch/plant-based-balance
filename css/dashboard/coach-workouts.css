@@ -14,6 +14,8 @@ html[data-pbb-theme="light"] #coach-workouts {
 #coach-workouts * { box-sizing:border-box; -webkit-text-fill-color:currentColor; overflow-wrap:anywhere }
 #coach-workouts header, #coach-workouts .cw-body { width:min(100%,680px); color:var(--ink) }
 #coach-workouts header { position:static; display:flex; gap:8px; align-items:center; border-bottom:1px solid var(--line); padding-bottom:8px }
+#coach-workouts:not(:has(.cw-frame)) header:has(.cw-return) { flex-wrap:wrap }
+#coach-workouts:not(:has(.cw-frame)) header:has(.cw-return) div { flex-basis:100% }
 #coach-workouts header div { flex:1; min-width:0 }
 #coach-workouts header div > * { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 #coach-workouts strong { font-size:18px; color:var(--ink) }
@@ -50,7 +52,7 @@ html[data-pbb-theme] #coach-workouts :is(small, [role="alert"]) {
 }
 #coach-workouts .cw-frame { padding:0; overflow:hidden; flex:1; width:100%; max-width:none }
 #coach-workouts iframe { border:0; display:block; width:100%; height:100% }
-#coach-workouts:has(.cw-frame) { padding:max(42px,env(safe-area-inset-top,0px)) max(0px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(0px,env(safe-area-inset-left,0px)) }
+#coach-workouts:has(.cw-frame) { padding:calc(44px + max(42px,env(safe-area-inset-top,0px))) max(0px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(0px,env(safe-area-inset-left,0px)) }
 #coach-workouts:has(.cw-frame) header {
     position:absolute; z-index:1; top:max(42px,env(safe-area-inset-top,0px)); left:50%;
     transform:translateX(-50%); width:max-content; max-width:calc(100% - 12px); gap:0; padding:0;
@@ -69,4 +71,20 @@ html body #admin-view-banner button, html body #coach-workouts button.cw-return 
     background:#ffdf94!important; color:#241804!important; -webkit-text-fill-color:#241804!important;
     font:700 13px/1.25 system-ui,sans-serif!important; min-height:44px; padding:6px 10px;
     flex:none; border:none; border-radius:22px; cursor:pointer;
+}
+
+/* The banner has already reserved the physical top inset. */
+html.pbb-admin-view-active body .app-view .app-header,
+html.pbb-admin-view-active body #view-dashboard .app-header,
+html.pbb-admin-view-active body #movement-tab .app-header {
+    padding-top:10px!important;
+}
+html.pbb-admin-view-active body #view-meals .app-header { position:relative!important; top:auto!important }
+@media(max-height:500px) {
+    html.pbb-admin-view-active body .app-view .app-header,
+    html.pbb-admin-view-active body #movement-tab .app-header { position:relative!important; top:auto!important; padding-block:4px!important }
+    html.pbb-admin-view-active body .bottom-nav {
+        height:calc(52px + max(24px,env(safe-area-inset-bottom,0px)))!important;
+        padding-bottom:max(24px,env(safe-area-inset-bottom,0px))!important; box-sizing:border-box!important;
+    }
 }

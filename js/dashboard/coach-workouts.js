@@ -2,8 +2,9 @@
     'use strict';
     const coach = '00a6605e-8edb-4917-85ba-24a23f179059';
     const view = document.getElementById('coach-workouts');
+    const directory = document.body.classList.contains('settings-directory');
     const entry = document.getElementById('coach-entry');
-    const allowed = () => window.currentUser?.id === coach && !window.isAdminViewing;
+    const allowed = () => (directory ? window.directoryCoachId : window.currentUser?.id) === coach && !window.isAdminViewing;
     let port, revision = 0, dirty = false, saving = false;
     const el = (tag, text, cls) => {
         const node = document.createElement(tag);
@@ -51,6 +52,7 @@
     window.closeCoachWorkouts = close;
     view.oncancel = e => { e.preventDefault(); close(); };
     function refresh() {
+        if (!entry) return;
         entry.hidden = !allowed();
         if (entry.hidden && view.open) reset();
     }
@@ -59,7 +61,7 @@
         if (view.open && (event === 'SIGNED_OUT' || session?.user?.id !== coach)) reset();
     });
     window.addEventListener('focus', refresh);
-    new MutationObserver(refresh).observe(document.getElementById('view-profile'), {attributes:true, attributeFilter:['style','class']});
+    if (entry) new MutationObserver(refresh).observe(document.getElementById('view-profile'), {attributes:true, attributeFilter:['style','class']});
     refresh();
 
     function screen(client) {
@@ -68,7 +70,7 @@
         dirty = false;
         const head = el('header');
         const identity = el('div');
-        identity.append(el('small', client ? 'COACHING' : 'COACH TOOLS'), el('strong', client?.name || client?.email || 'My clients'));
+        identity.append(el('small', client ? 'COACHING' : 'COACH TOOLS'), el('strong', client?.name || client?.email || 'Users'));
         if (client?.name) identity.append(el('span', client.email));
         head.append(identity);
         if (client) head.append(button('Switch', choose));
@@ -76,7 +78,8 @@
             if (!canLeave()) return;
             window.syncAndroidHistoryAfterSwipe?.(view.id);
             reset();
-            window.switchAppTab('dashboard',document.querySelector('.bottom-nav .nav-item'));
+            if (directory) location.replace('/dashboard.html');
+            else window.switchAppTab('dashboard',document.querySelector('.bottom-nav .nav-item'));
         },'cw-return') : button('×', close);
         if (!client) exit.setAttribute('aria-label','Close to Settings');
         head.append(exit);
@@ -103,6 +106,21 @@
         }
     }
     function choose() {
+        if (directory) {
+            if (canLeave()) {
+                reset();
+                document.getElementById('users').classList.remove('show-detail');
+                const search = document.getElementById('user-directory-search');
+                search.value = '';
+                search.dispatchEvent(new Event('input'));
+                search.focus();
+            }
+            return;
+        }
+        if (window.isBalanceAdminEmail?.(window.currentUser?.email,window.currentUser?.id)) {
+            location.replace('/admin-dashboard.html?tab=users&from=settings');
+            return;
+        }
         load(null, {action:'list'}, (main, {clients}) => {
             const search = el('input');
             search.type = 'search';
@@ -124,7 +142,17 @@
             search.oninput();
         });
     }
-    document.getElementById('coach-choose').onclick = choose;
+    if (directory) {
+        if (!allowed()) return;
+        window.openDirectoryProfile = async user => {
+            if (!allowed()) return;
+            await load(user,{action:'list'},(main,{clients}) => {
+                const match = clients.find(c => c.id === user.id);
+                if (match) return openClient(match);
+                location.replace('/dashboard.html?view_as=' + encodeURIComponent(user.id) + '&qa=1');
+            });
+        };
+    } else document.getElementById('coach-choose').onclick = choose;
 
     function review(main, rows, saved = false) {
         const groups = new Map();
@@ -136,7 +164,7 @@
         for (const sets of [...groups.values()].slice(0,10)) {
             const details = el('details'), first = sets[0];
             details.open = saved;
-            details.append(el('summary', first.workout_date + ' · ' + (first.template_name || 'Workout') + ' · ' + sets.length + (sets.length === 1 ? ' set' : ' sets')));
+            details.append(el('summary', String(first.workout_date).slice(0,10) + ' · ' + (first.template_name || 'Workout') + ' · ' + sets.length + (sets.length === 1 ? ' set' : ' sets')));
             sets.sort((a,b) => (a.template_data?.exercise_order ?? 0) - (b.template_data?.exercise_order ?? 0) || a.set_number - b.set_number);
             for (const s of sets) {
                 const actual = [s.reps && s.reps + ' reps', s.weight_kg && s.weight_kg + ' kg', s.time_duration && s.time_duration + ' sec'];
@@ -169,7 +197,6 @@
             '<script src="/js/dashboard/coach-client-view.js?v=3" data-search="' + search + '" data-theme="' + theme + '"></script>')
             .replace(loader,'<script src="/lib/supabase.js?v=20261221-coach-identity"></script><script src="/lib/auth-guard.js?v=client3"></script>')
             .replace(/<script src="js\/dashboard\/coach-workouts.js[^"]*"><\/script>/,'')
-            .replaceAll('dated-workouts&coach=1','dated-workouts&coach=3')
             .replace('</body>','<link rel="stylesheet" href="/css/dashboard/coach-client-view.css?v=3"></body>');
     }
 
