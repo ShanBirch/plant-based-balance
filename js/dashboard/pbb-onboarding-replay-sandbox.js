@@ -29,14 +29,52 @@
  try{Object.defineProperty(navigator,'sendBeacon',{value:()=>false});Object.defineProperty(navigator,'serviceWorker',{value:{register:async()=>{throw Error('Preview only');},getRegistrations:async()=>[],addEventListener(){}}});}catch{}
  try{Object.defineProperty(window,'indexedDB',{value:{open(){const request={};setTimeout(()=>request.onerror?.({target:{error:Error('Preview only')}}),0);return request;},deleteDatabase(){return this.open();}}});Object.defineProperty(window,'caches',{value:{open:async()=>({match:async()=>undefined,put:async()=>{},delete:async()=>false}),keys:async()=>[],delete:async()=>false,match:async()=>undefined}});}catch{}
  window.open=()=>null;document.addEventListener('submit',event=>event.preventDefault(),true);document.addEventListener('click',event=>{const link=event.target.closest?.('a[href]');if(link&&!link.getAttribute('href').startsWith('#'))event.preventDefault();},true);
- let readySent=false;const decorate=()=>{if(!readySent&&document.getElementById('onboarding-wizard')?.classList.contains('active')){readySent=true;parent.postMessage({type:'balance_preview_ready'},'*');}const header=document.querySelector('#onboarding-wizard .wizard-header');if(header&&!header.querySelector('[data-replay-label]')){const label=document.createElement('p');label.dataset.replayLabel='true';label.textContent='Preview only · changes are not saved';label.style.cssText='font:600 11px/1.4 system-ui;color:#70551f!important;-webkit-text-fill-color:#70551f!important;margin:4px 0;text-align:center';const exit=document.createElement('button');exit.type='button';exit.textContent='Back to Settings';exit.style.cssText='display:block;margin:4px auto;background:transparent;border:0;text-decoration:underline;color:#70551f!important;-webkit-text-fill-color:#70551f!important;font:600 11px system-ui';exit.onclick=()=>parent.postMessage({type:'balance_preview_exit'},'*');label.append(exit);header.append(label);}if(typeof window.initOnboardingWizard==='function'&&!document.getElementById('onboarding-wizard')?.classList.contains('active'))window.initOnboardingWizard();};
+ let readySent=false;const decorate=()=>{const header=document.querySelector('#onboarding-wizard .wizard-header');if(header&&!header.querySelector('[data-replay-label]')){const label=document.createElement('p');label.dataset.replayLabel='true';label.textContent='Preview only · changes are not saved';label.style.cssText='font:600 11px/1.4 system-ui;color:#70551f!important;-webkit-text-fill-color:#70551f!important;margin:4px 0;text-align:center';const exit=document.createElement('button');exit.type='button';exit.textContent='Back to Settings';exit.style.cssText='display:block;margin:4px auto;background:transparent;border:0;text-decoration:underline;color:#70551f!important;-webkit-text-fill-color:#70551f!important;font:600 11px system-ui';exit.onclick=()=>parent.postMessage({type:'balance_preview_exit'},'*');label.append(exit);header.append(label);}if(typeof window.initOnboardingWizard==='function'&&!document.getElementById('onboarding-wizard')?.classList.contains('active'))window.initOnboardingWizard();
+  if(!readySent&&document.getElementById('onboarding-wizard')?.classList.contains('active')){readySent=true;parent.postMessage({type:'balance_preview_ready'},'*');}
+ };
+ // The preview already has its in-memory user. Start once the real template
+ // and wizard script are parsed, independent of Home and deferred libraries.
+ window.BalanceOnboardingReplay.open=()=>{
+  const template=document.getElementById('tmpl-onboarding');
+  if(!template || typeof window.initOnboardingWizard!=='function')return;
+  template.insertAdjacentHTML('afterend',template.textContent);
+  template.remove();
+  const style=document.createElement('style');
+  style.textContent=`
+   #login-loading-overlay {display:none!important}
+   @media(max-height:700px){
+    html body #onboarding-wizard.onboarding-overlay.active .wizard-container .wizard-header {padding:8px 12px!important}
+    html body #onboarding-wizard.onboarding-overlay.active .wizard-container #wizard-title,
+    html body #onboarding-wizard.onboarding-overlay.active .wizard-container .wizard-brand-lockup {display:none!important}
+    html body #onboarding-wizard.onboarding-overlay.active .wizard-container .wizard-content {
+     display:block!important;overflow-y:auto!important;min-height:0!important;padding:4px 16px 16px!important
+    }
+    html body #onboarding-wizard.onboarding-overlay.active .wizard-container #slide-1.active,
+    html body #onboarding-wizard.onboarding-overlay.active .wizard-container #wizard-chat-intake {
+     height:auto!important;min-height:0!important;overflow:visible!important;justify-content:flex-start!important
+    }
+   }
+   @media(max-height:500px){
+    #onboarding-wizard.active #slide-1 #wizard-chat-messages {min-height:0!important;height:auto!important;padding:0!important;gap:4px!important}
+    #onboarding-wizard.active #slide-1 .wizard-chat-choice {min-height:44px!important;padding:8px!important}
+    #onboarding-wizard.active #slide-1 .wizard-chat-intake {gap:6px!important}
+    #onboarding-wizard.active #wizard-chat-choices {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    #onboarding-wizard.active .wizard-chat-choice:only-child {grid-column:1/-1!important}
+    #onboarding-wizard.active #wizard-chat-messages .wizard-chat-bubble.coach {font-size:17px!important;line-height:1.15!important}
+    #onboarding-wizard.active .wizard-comeback-hero-copy {font-size:14px!important;line-height:1.25!important}
+    #onboarding-wizard [data-replay-label] {margin:0!important}
+    #onboarding-wizard [data-replay-label] button {display:inline-block!important;margin:0 8px!important}
+   }`;
+  document.head.appendChild(style);
+  decorate();
+ };
  let setupOpened=false,reviewFinished=false;
  document.addEventListener('DOMContentLoaded',()=>{const timer=setInterval(()=>{
   const active=document.getElementById('onboarding-wizard')?.classList.contains('active');
-  if(active)setupOpened=true;
+  if(active){setupOpened=true;if(!readySent)decorate();}
   if(setupOpened&&!active&&!reviewFinished){
    reviewFinished=true;clearInterval(timer);parent.postMessage({type:'balance_preview_complete'},'*');
   }
  },250);setTimeout(()=>clearInterval(timer),600000);});
- document.addEventListener('pbbInitComplete',decorate);document.addEventListener('DOMContentLoaded',()=>{const t=setInterval(()=>{decorate();if(document.querySelector('[data-replay-label]')&&document.getElementById('onboarding-wizard')?.classList.contains('active'))clearInterval(t);},500);setTimeout(()=>clearInterval(t),30000);});
+ document.addEventListener('pbbInitComplete',decorate);document.addEventListener('DOMContentLoaded',()=>{const t=setInterval(()=>{decorate();if(readySent)clearInterval(t);},500);setTimeout(()=>clearInterval(t),30000);});
 })();

@@ -13192,7 +13192,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
 // Script-5 (678KB) - Stripe/IAP, switchAppTab, initProgramDate, checkAndTriggerOnboarding.
 // On iOS Safari, defer to reduce memory pressure during page parsing.
 // Stubs defined in <head> handle calls during init; replayed when script loads.
-if (window._pbbIsIOSSafari) {
+if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
     window.addEventListener('pbbInitComplete', function() {
         var script5Delay = window._pendingBalanceShortcutAction || window._pbbShortcutLaunchAction ? 50 : 1500;
         function replayScript5DeferredInit() {
@@ -14191,6 +14191,9 @@ if(!window._pbbIsIOSSafari) {
 <button id="app-tour-exit" type="button" onclick="exitAppTour()">Exit tour</button>
 <style>#app-tour-exit{display:none;position:fixed;right:18px;top:max(48px,calc(12px + var(--safe-area-top,env(safe-area-inset-top,0px))));z-index:2147483000;pointer-events:auto;min-height:42px;padding:10px 16px;border:1px solid #b8892b;border-radius:24px;background:#fffaf0;color:#243c30;-webkit-text-fill-color:#243c30;font:700 14px system-ui;cursor:pointer}body:has(#guided-tour-overlay.active) #app-tour-exit{display:block}</style>
 </script><!-- end tmpl-onboarding -->
+<script>
+if (window.__PBB_ONBOARDING_REPLAY__) window.BalanceOnboardingReplay?.open?.();
+</script>
 <script>
 (function(){
   function getMetaPreviewStrengthDayIndex(){
