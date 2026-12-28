@@ -1527,7 +1527,8 @@ window.addEventListener('load', function() {
         <!-- Home announcement is independent of past challenge enrolments. -->
         <section id="home-challenge-announcement" aria-label="Balance Level Up" hidden>
             <strong>Balance Level Up</strong>
-            <div>18 Jan – 14 Feb 2027</div>
+            <div>18 Jan – 7 Feb 2027</div>
+            <div id="level-up-count" aria-live="polite">Checking entries…</div>
             <div id="level-up-status" role="status">Scoring starts 18 January, Brisbane time.</div>
             <button type="button" id="level-up-join" disabled>Checking entry…</button>
             <button type="button" id="level-up-guide" onclick="openXpGuidePage(event)">How to Earn XP</button>
@@ -19516,13 +19517,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v3';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v4';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v3"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v4"><\/script>');
 }
 </script>
 

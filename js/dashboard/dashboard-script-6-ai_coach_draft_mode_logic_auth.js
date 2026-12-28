@@ -4363,12 +4363,14 @@ async function refreshJanuaryLevelUp(action = 'read') {
     const uid = window.currentUser?.id;
     if (!card || januarySaving) return;
     if (!uid || !window.supabaseClient || window.isAdminViewing || window.guestMode ||
-        window.getBrisbaneDateKey() > '2027-02-14') {
+        window.getBrisbaneDateKey() > '2027-02-07') {
         card.hidden = true;
         return;
     }
     const button = document.getElementById('level-up-join');
     const status = document.getElementById('level-up-status');
+    const count = document.getElementById('level-up-count');
+    count.textContent = 'Checking entries…';
     const leave = document.getElementById('level-up-withdraw');
     const request = ++januaryRequest;
     const writing = action === 'join' || action === 'leave';
@@ -4392,9 +4394,13 @@ async function refreshJanuaryLevelUp(action = 'read') {
         if (error || !data) throw error || Error('Entry unavailable');
         if (!data.open) { card.hidden = true; return; }
         if (data.id !== JANUARY_LEVEL_UP_ID || (action === 'join' && !data.joined)) throw Error('Entry unavailable');
+        const n = data.participants;
+        count.textContent = Number.isSafeInteger(n) && n >= (data.joined ? 1 : 0)
+            ? n + (n === 1 ? ' person joined' : ' people joined')
+            : 'Participant count unavailable';
         const ranking = data.joined && data.started;
         status.textContent = data.started
-            ? (data.joined ? 'You’re in. Scoring ends 14 February, Brisbane time.' : 'Join now to start scoring today.')
+            ? (data.joined ? 'You’re in. Scoring ends 7 February, Brisbane time.' : 'Join now to start scoring today.')
             : (data.joined ? 'You’re in! ' : '') + 'Scoring starts 18 January, Brisbane time.';
         button.textContent = ranking ? 'View leaderboard' : data.joined ? '✓ Joined' : 'Join';
         button.disabled = data.joined && !ranking;
@@ -4405,6 +4411,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
         };
     } catch (error) {
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
+        count.textContent = 'Participant count unavailable';
         status.textContent = 'Couldn’t confirm your entry. Check your connection and retry.';
         button.disabled = false;
         button.textContent = 'Check entry again';
@@ -4420,6 +4427,17 @@ if (window.currentUser?.id) refreshJanuaryLevelUp();
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshJanuaryLevelUp();
 });
+
+// Refresh on return to Home even if the app stayed foregrounded.
+if (window.IntersectionObserver && document.getElementById('home-challenge-announcement')) {
+    let wasVisible = false;
+    new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) {
+            if (wasVisible) refreshJanuaryLevelUp();
+            wasVisible = true;
+        }
+    }).observe(document.getElementById('home-challenge-announcement'));
+}
 
 // Load challenges for home screen (compact version)
 async function loadHomeChallenges() {

@@ -6,15 +6,15 @@ declare
   receipt jsonb;
 begin
   insert into challenges(id,status,entry_fee,start_date,end_date,challenge_type)
-    values(c,'pending',0,'2027-01-18','2027-02-14','xp');
-  assert january_level_up(false) @> '{"open":true,"joined":false,"started":false}';
+    values(c,'pending',0,'2027-01-18','2027-02-07','xp');
+  assert january_level_up(false) @> '{"open":true,"joined":false,"participants":0,"started":false}';
   assert not exists(select from challenge_participants where challenge_id=c);
   receipt:=january_level_up(true);
-  assert receipt @> '{"open":true,"joined":true,"started":false}';
+  assert receipt @> '{"open":true,"joined":true,"participants":1,"started":false}';
   assert january_level_up(true)=receipt and january_level_up(false)=receipt;
   assert (select count(*)=1 from challenge_participants where challenge_id=c);
   perform leave_january_level_up();
-  assert january_level_up(false) @> '{"joined":false,"open":true}';
+  assert january_level_up(false) @> '{"joined":false,"participants":0,"open":true}';
   assert january_level_up(true)=receipt;
   update challenges set status='active' where id=c;
   assert (select status='pending' from challenges where id=c);
