@@ -47,17 +47,19 @@
 
             const membership = await request();
             const plan = membership.catalog.find(item => item.key === 'voice');
+            if (membership.isTest) {
+                switchAccount.hidden = false;
+                status.textContent = 'This test account can try the signature and payment preview. No money will be taken.';
+                document.getElementById('coaching-practice').hidden = false;
+                return;
+            }
             if (membership.hasBilling) {
                 manage.hidden = false;
                 switchAccount.hidden = false;
                 status.textContent = 'You already have a membership. Open it to review your coaching options.';
                 return;
             }
-            if (membership.isTest) {
-                switchAccount.hidden = false;
-                status.textContent = 'You are signed in with a test account. You can review the offer here. Use a regular Balance account to complete a purchase.';
-                return;
-            }
+
             if (!plan?.ready || plan.termsVersion !== termsVersion) {
                 status.textContent = 'Checkout is temporarily unavailable. Contact Shannon at shannon@balanceneurosciencefitness.com for help.';
                 return;
@@ -83,6 +85,7 @@
     window.addEventListener('pageshow', event => {
         if (!event.persisted) return;
         form.reset();
+        document.getElementById('coaching-practice').hidden = true;
         button.disabled = false;
         agreement.disabled = false;
         form.hidden = true;

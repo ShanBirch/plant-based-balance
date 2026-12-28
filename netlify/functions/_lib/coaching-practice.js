@@ -1,0 +1,41 @@
+'use strict';
+// Dedicated test credentials only. Never select a live key or reuse client records.
+const origin='https://balanceneurosciencefitness.com';
+function testKey(env){
+    return [env.STRIPE_TEST_SECRET_KEY,env.STRIPE_SECRET_KEY_TEST,env.STRIPE_SANDBOX_SECRET_KEY]
+        .find(value=>/^sk_test_[a-zA-Z0-9]{16,}$/.test(value||''));
+}
+async function hostedPreview({env,doc,requestId,send=fetch}){
+    const key=testKey(env);
+    if(!key||!doc||!/^([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.test(requestId))return null;
+    const headers={Authorization:'Bearer '+key};
+    const account=await send('https://api.stripe.com/v1/account',{headers,redirect:'error'});
+    if(!account.ok||(await account.json()).id!=='acct_1GmycUCGCyRUsOfK')return null;
+    const query=new URLSearchParams({tier:doc.tier,style:doc.style});
+    const base=origin+'/coaching-agreement?'+query;
+    const body=new URLSearchParams({
+        mode:'subscription',success_url:base+'&practice=complete',cancel_url:base+'&practice=1',
+        'payment_method_types[0]':'card',customer_email:'preview@example.invalid',
+        'metadata[purpose]':'balance_practice_only','subscription_data[metadata][purpose]':'balance_practice_only',
+        'custom_text[submit][message]':'TEST ONLY. No real payment. '+doc.clauses[1][1],
+        'line_items[0][price_data][recurring][interval]':'week'
+    });
+    for(const [index,name,amount] of [[0,doc.title+' · '+doc.delivery,doc.weekly],[1,'One-time onboarding',99]]){
+        const item='line_items['+index+']';
+        body.set(item+'[quantity]','1');
+        body.set(item+'[price_data][currency]','aud');
+        body.set(item+'[price_data][tax_behavior]','inclusive');
+        body.set(item+'[price_data][product_data][name]',name);
+        body.set(item+'[price_data][unit_amount]',String(amount*100));
+    }
+    const response=await send('https://api.stripe.com/v1/checkout/sessions',{method:'POST',redirect:'error',body,
+        headers:{...headers,'Idempotency-Key':'balance-practice-'+requestId}});
+    if(!response.ok)return null;
+    const s=await response.json();
+    if(s.livemode!==false||s.mode!=='subscription'||s.currency!=='aud'||s.amount_total!==(doc.weekly+99)*100||
+       !/^cs_test_[a-zA-Z0-9]+$/.test(s.id)||typeof s.url!=='string')return null;
+    const url=new URL(s.url);
+    if(url.origin!=='https://checkout.stripe.com'||url.pathname!=='/c/pay/'+s.id)return null;
+    return url.href;
+}
+module.exports={testKey,hostedPreview};

@@ -2,6 +2,7 @@
 (function () {
     'use strict';
 
+    if (document.currentScript?.dataset?.skipPractice === 'true' && new URLSearchParams(window.location.search).has('practice')) return;
     if (window.__balanceAnalyticsLoaded) return;
     window.__balanceAnalyticsLoaded = true;
     const firstPartyOnly = document.currentScript?.dataset?.firstPartyOnly === 'true';

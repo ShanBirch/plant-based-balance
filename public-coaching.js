@@ -4,6 +4,21 @@
     const panels = options.map(option => document.getElementById(option.dataset.offer));
     const aliases = { 'zoom-pt': 'zoom', 'programming-nutrition': 'online', 'ongoing-coaching': 'online' };
 
+    if (new URLSearchParams(location.search).has('practice')) {
+        document.querySelector('h1').textContent = 'Preview packages · No charge';
+        for (const link of document.querySelectorAll('#starting-packages a:not([data-offer])')) {
+            if (!link.classList.contains('pt-sign')) {
+                link.remove();
+                continue;
+            }
+            const url = new URL(link.href);
+            url.searchParams.set('practice','1');
+            link.href = url.href;
+            link.textContent = 'Preview & sign · No charge';
+        }
+        document.querySelector('.pt-intro')?.remove();
+    }
+
     function selectFromUrl() {
         const fragment = location.hash.slice(1);
         const offer = Object.hasOwn(aliases, fragment) ? aliases[fragment] : fragment;

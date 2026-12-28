@@ -22,3 +22,8 @@ button:disabled { opacity:.6 }
 #qr svg { display:block; width:min(100%,430px); height:auto; margin:16px auto; background:white }
 footer { margin-top:20px }
 @media print { nav,footer,form,#pay,#print,#access,#status { display:none!important } main,article { padding:0; border:none } article { break-after:page } canvas { max-width:360px } }
+.practice-note { background:#fff0c6; color:#493410; border-left:4px solid #966517; padding:14px; border-radius:8px; font-weight:600 }
+.preview-row { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--border) }
+.preview-row:last-of-type { font-size:1.25rem; margin-bottom:16px }
+#documents button { display:block; width:100%; margin-top:16px; white-space:normal }
+#documents .pt-sign, #pay .pt-sign { text-align:center; padding:8px }

@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const plans=require('../lib/coaching-memberships.json');
 function harness(opts={}){const calls=[];let tier='text';class Stripe{constructor(){this.prices={retrieve:async id=>{const p=plans.find(p=>p.price===id);return {active:true,product:p.product,unit_amount:opts.badPrice?1:p.amount,currency:'aud',tax_behavior:'inclusive',recurring:{interval:'week',interval_count:1}};}};this.subscriptions={list:async()=>({data:opts.subscriptions||[]})};this.subscriptionSchedules={retrieve:async()=>({})};this.checkout={sessions:{retrieve:async()=>({id:'old',status:opts.oldComplete?'complete':'open'}),expire:async id=>calls.push({expired:id}),create:async params=>{calls.push({checkout:params});return {id:'new-checkout',url:'https://checkout.stripe.com/fake'};}}};}}
 const query=async(path,options)=>{calls.push({path,options});if(path==='balance_signed_coaching')return [{...options.body,signed_at:'2026-12-27T00:00:00Z'}];if(path.startsWith('users?'))return [{id:'own',is_test_account:!!opts.qa,subscription_status:'free',...(opts.subscriptions?{stripe_customer_id:'cus_own'}:{})}];if(path.startsWith('balance_free_starters'))return opts.free||opts.expiredFree&&!path.includes('ends_at=gt.')?[{ends_at:opts.expiredFree?'2026-10-01':'2026-12-01'}]:[];if(path.startsWith('coach_clients'))return opts.relationship?[{id:'rel'}]:[];if(path==='rpc/claim_coaching_checkout')return {claimed:!opts.busy,session_id:opts.old?'old':null};return [];};
-const c={exports:{},process:{env:{SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',STRIPE_SECRET_KEY:'fixture'}},fetch:async()=>({ok:opts.auth!==false,json:async()=>({id:'own',email:'qa@example.test',email_confirmed_at:'2026-12-25'})}),require:name=>name.includes('coaching-agreement')?require('../netlify/functions/_lib/coaching-agreement'):name.includes('client-context')?{supabaseQuery:query}:name.includes('stripe-checkout-client')?Stripe:name==='node:crypto'?{randomUUID:()=> 'lease-own'}:plans};vm.runInNewContext(fs.readFileSync('netlify/functions/coaching-membership.js','utf8'),c);return {calls,handler:c.exports.handler};}
+const c={exports:{},process:{env:{SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',STRIPE_SECRET_KEY:'fixture'}},fetch:async()=>({ok:opts.auth!==false,json:async()=>({id:'own',email:'qa@example.test',email_confirmed_at:'2026-12-25'})}),require:name=>name.includes('coaching-practice')?require('../netlify/functions/_lib/coaching-practice'):name.includes('coaching-agreement')?require('../netlify/functions/_lib/coaching-agreement'):name.includes('client-context')?{supabaseQuery:query}:name.includes('stripe-checkout-client')?Stripe:name==='node:crypto'?{randomUUID:()=> 'lease-own'}:plans};vm.runInNewContext(fs.readFileSync('netlify/functions/coaching-membership.js','utf8'),c);return {calls,handler:c.exports.handler};}
 function event(p,extra={}){return {httpMethod:'POST',headers:{authorization:'Bearer fixture',origin:'https://balanceneurosciencefitness.com'},body:JSON.stringify({tier:p.key,termsVersion:p.termsVersion,paidAgreement:true,...(p.onboarding?{document:documentFor(p.key,'strength'),style:'strength',signer:'Test Client',signature:[[[1,1],[100,60],[148,85]]],requestId:'cd1602a0-cbfb-493c-a792-7a53e9f2764e',electronicConsent:true}:{}),...extra})};}
 for(const p of plans)test(p.key+': exact price, inclusions, paid agreement and account binding reach checkout',async()=>{const h=harness({free:true,relationship:true});const r=await h.handler(event(p));assert.equal(r.statusCode,200);const c=h.calls.find(x=>x.checkout).checkout;assert.equal(c.line_items[0].price,p.price);assert.equal(c.client_reference_id,'own');assert.equal(c.subscription_data.metadata.checkin_format,p.checkinFormat);assert.equal(c.subscription_data.metadata.calls_per_week,String(p.calls));assert.equal(c.subscription_data.metadata.commitment_weeks,String(p.minimumWeeks));assert.equal(c.line_items.length,p.key==='text'?1:2);if(p.key!=='text'){assert.equal(c.line_items[1].price_data.unit_amount,9900);assert.equal(c.line_items[1].price_data.recurring,undefined);assert.equal(c.metadata.minimum_total_minor,p.key==='voice'?'99900':'159900');}assert.equal(c.subscription_data.metadata.renewal_policy,'weekly');assert.equal(c.subscription_data.metadata.outreach_enrolment,'none');assert.ok(h.calls.find(x=>x.path==='rpc/finish_coaching_checkout').options.body.p_session_id==='new-checkout');});
 test('QA can see all three tiers but cannot create live checkout',async()=>{const h=harness({qa:true});const r=await h.handler({httpMethod:'GET',headers:{authorization:'Bearer fixture'}});const d=JSON.parse(r.body);assert.equal(d.catalog.length,3);assert.equal(d.canBuy,false);assert.equal((await h.handler(event(plans[1]))).statusCode,409);assert.equal(h.calls.some(x=>x.checkout),false);});
@@ -58,4 +58,58 @@ test('all nine public links preview exact terms and copies are bound to the auth
  assert.equal((await h.handler({...e,headers:{authorization:'Bearer owner'}})).statusCode,200);
  assert.match(h.calls.at(-1).path,/user_id=eq.own&/);
  assert.equal(h.calls.some(c=>c.checkout),false);
+});
+
+test('test account mode is authenticated, read only, and blocks even a complete signed request before Stripe',async()=>{
+ const h=harness({qa:true,subscriptions:[]});
+ const e={httpMethod:'GET',queryStringParameters:{accountMode:'1'}};
+ assert.equal((await h.handler(e)).statusCode,401);
+ const r=await h.handler({...e,headers:{authorization:'Bearer fixture'}});
+ assert.deepEqual(JSON.parse(r.body),{isTest:true});
+ for(const plan of [local,plans[1],plans[2]]){
+  assert.equal((await h.handler(event(plan,{practice:true}))).statusCode,409);
+ }
+ assert(h.calls.every(c=>c.path?.startsWith('users?')&&!c.options));
+ const real=await harness().handler({...e,headers:{authorization:'Bearer fixture'}});
+ assert.deepEqual(JSON.parse(real.body),{isTest:false});
+});
+
+test('preview checkout requires test mode, the Balance account, verified totals and a matching hosted test link',async()=>{
+ const {hostedPreview}=require('../netlify/functions/_lib/coaching-practice');
+ const env={STRIPE_TEST_SECRET_KEY:'sk_test_'+'x'.repeat(30)};
+ const requestId='cd1602a0-cbfb-493c-a792-7a53e9f2764e';
+ for(const tier of ['voice','zoom','local']){
+  const doc=documentFor(tier,'glutes');
+  const calls=[];
+  let id='acct_1GmycUCGCyRUsOfK';
+  const session={livemode:false,id:'cs_test_ABC',mode:'subscription',amount_total:(doc.weekly+99)*100,currency:'aud',url:'https://checkout.stripe.com/c/pay/cs_test_ABC#example'};
+  let change={};
+  const send=async(url,options)=>{
+   calls.push(options);
+   assert.match(options.headers.Authorization,/^Bearer sk_test_/);
+   return {ok:true,json:async()=>url.endsWith('/account')?{id}:{...session,...change}};
+  };
+  const invoke=other=>hostedPreview({env,doc,requestId,send,...other});
+  assert.equal(await invoke({env:{STRIPE_SECRET_KEY:'sk_live_mock',STRIPE_TEST_SECRET_KEY:'sk_live_mock'}}),null);
+  assert.equal(calls.length,0);
+  assert.equal(await invoke(),session.url);
+  const body=calls[1].body;
+  assert.equal(body.get('line_items[0][price_data][unit_amount]'),String(doc.weekly*100));
+  assert.equal(body.get('line_items[1][price_data][unit_amount]'),'9900');
+  assert(!body.has('line_items[1][price_data][recurring][interval]'));
+  assert(!body.has('customer'));assert(!body.has('metadata[user_id]'));
+  for(change of [{livemode:true},{id:'cs_live_ABC'},{url:'https://example.org/c/pay/cs_test_ABC'},{amount_total:99},{currency:'usd'},{url:'https://checkout.stripe.com/c/pay/cs_test_other'}]){
+   assert.equal(await invoke(),null);
+  }
+  change={};id='other';calls.length=0;assert.equal(await invoke(),null);assert.equal(calls.length,1);
+ }
+});
+test('practice API cannot fall through to a live checkout',async()=>{
+ for(const qa of [true,false]){
+  const h=harness({qa});
+  const r=await h.handler({...event(local),queryStringParameters:{practice:'1'}});
+  assert.equal(r.statusCode,qa?200:403);
+  if(qa)assert.deepEqual(JSON.parse(r.body),{url:null,practice:true});
+  assert(h.calls.every(c=>c.path?.startsWith('users?')&&!c.options));
+ }
 });

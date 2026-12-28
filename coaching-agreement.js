@@ -38,6 +38,81 @@
     if(!response.ok)throw Error(data.error||'Please try again.');
     return data;
  }
+ function handoff(url){
+    const qr=qrcode(0,'M');qr.addData(url);qr.make();
+    $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
+    $('same').href=url;$('pay').hidden=false;
+    $('pay').scrollIntoView();
+ }
+ function practiceHeader(tier){
+    const mode=({local:'face-to-face',voice:'online',zoom:'zoom'})[tier]||'face-to-face';
+    const nav=document.querySelector('nav');
+    nav.firstElementChild.href='/coaching?practice=1#'+mode;
+    nav.firstElementChild.textContent='‹ Packages';
+    nav.lastElementChild.textContent='Reset preview';
+    nav.lastElementChild.href=location.href;
+    document.querySelector('footer').hidden=true;
+    $('title').textContent='Preview agreement';
+    message('No-charge preview · No membership, booking or payment will be created. Practice signatures stay on this screen.');
+    $('status').className='practice-note';
+ }
+ function previewCheckout(doc){
+    $('title').textContent='Checkout preview';
+    const card=add($('documents'),'article','');
+    add(card,'p','Balance simulation · No charge','pt-label');
+    add(card,'h2',doc.title);
+    add(card,'p',doc.delivery);
+    const money=n=>'A$'+n.toLocaleString('en-AU');
+    for(const [label,value] of [['First week',doc.weekly],['One-time onboarding',99],['Due today',doc.weekly+99]]){
+        const row=add(card,'div','','preview-row');
+        add(row,'span',label);add(row,'strong',money(value));
+    }
+    add(card,'p','Then '+money(doc.weekly)+'/week · 12 weekly payments minimum · '+money(doc.weekly*12+99)+' minimum total including onboarding. All prices in AUD including GST.');
+    add(card,'p',doc.clauses.find(([key])=>key==='Renewal and cancellation')[1]);
+    add(card,'p','This practice screen does not collect payment details. No money will be taken.');
+    const complete=add(card,'button','Simulate payment · '+money(doc.weekly+99),'public-cta');
+    const retry=add(card,'a','Start again','pt-sign');
+    retry.href='?'+new URLSearchParams({practice:'1',tier:doc.tier,style:doc.style});
+    complete.onclick=()=>{
+        $('title').textContent='Preview complete';
+        card.replaceChildren();
+        add(card,'p','Simulation only · A$0 charged','pt-label');
+        add(card,'h2',doc.title);
+        add(card,'p',doc.delivery+' · '+money(doc.weekly+99)+' initial payment simulated. No payment was made and no membership or booking was created.');
+        card.append(retry);
+        const again=add(card,'button','Retry checkout');again.onclick=()=>location.reload();
+        scrollTo(0,0);
+    };
+ }
+ async function practiceSign(doc,ink,configured,requestId){
+    const length=ink.reduce((total,stroke)=>total+stroke.slice(1).reduce((sum,[x,y],i)=>
+        sum+Math.hypot(x-stroke[i][0],y-stroke[i][1]),0),0);
+    if(length<40){$('issue').textContent='Please draw a practice signature.';return}
+    const url=new URL('/coaching-agreement','https://balanceneurosciencefitness.com');
+    url.search=new URLSearchParams({practice:'checkout',tier:doc.tier,style:doc.style});
+    const submit=$('sign').querySelector('[type=submit]');
+    if(submit.disabled)return;
+    submit.disabled=true;
+    $('issue').textContent='Preparing your no-charge preview…';
+    let hosted;
+    if(configured){
+        try{
+            const session=(await window.supabaseClient.auth.getSession()).data.session;
+            if(session&&!session.user.is_anonymous){
+                const result=await request('?practice=1',session,{tier:doc.tier,style:doc.style,requestId});
+                if(result.practice===true&&/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_[a-zA-Z0-9]+(?:#|$)/.test(result.url))hosted=result.url;
+            }
+        }catch{ /* Always fall back to the non-billing simulation. */ }
+    }
+    $('pay').querySelector('h2').textContent=hosted?'Stripe test mode · No charge':'Preview payment · No charge';
+    $('pay').querySelector('p').textContent=hosted?'Use Stripe test cards only. No real payment or Balance membership will be created.':'Scan with your phone or continue here to try a simulated checkout. Your practice signature has been cleared.';
+    $('documents').replaceChildren();
+    $('clear').click();$('sign').reset();$('sign').hidden=true;
+    $('title').textContent='Practice signature complete';
+    handoff(hosted||url.href);
+    const retry=add($('pay'),'a','Try signing again','pt-sign');
+    retry.href=location.href;
+ }
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  $('print').onclick=()=>window.print();
  try{
@@ -45,12 +120,14 @@
     if(!location.search&&sessionStorage.getItem(key)){
         location.replace(location.pathname+sessionStorage.getItem(key));return;
     }
-    if(location.search)sessionStorage.setItem(key,location.search);
+    const practice=params.has('practice');
+    if(location.search&&!practice)sessionStorage.setItem(key,location.search);
     const copies=params.has('copies'),tier=params.get('tier'),style=params.get('style');
+    if(practice)practiceHeader(tier);
     if(!copies && !style && ['zoom','local','voice'].includes(tier)){
-        message('Choose a training style to review your agreement.');
+        if(!practice)message('Choose a training style to review your agreement.');
         for(const [id,name] of Object.entries({glutes:'Women’s Glutes & Core',strength:'Men’s Strength & Muscle',stability:'Balance & Stability'})){
-            const a=add($('documents'),'a',name,'pt-sign');a.href='?tier='+tier+'&style='+id;
+            const a=add($('documents'),'a',name,'pt-sign');a.href=(practice?'?practice=1&tier=':'?tier=')+tier+'&style='+id;
         }
         return;
     }
@@ -59,14 +136,31 @@
         const mode=({voice:'online',local:'face-to-face',zoom:'zoom'})[tier]||'face-to-face';
         const a=add($('documents'),'a','Choose a style','public-cta');a.href='/coaching#'+mode;return;
     }
-    let doc;
+    let doc,configured=false;
     if(copies)$('title').textContent='My signed agreements';
     else{
-        doc=(await request('?preview=1&'+new URLSearchParams({tier,style}))).document;
+        const data=await request('?preview=1&'+new URLSearchParams({tier,style})+(practice?'&practice=1':''));
+        doc=data.document;configured=data.testCheckoutConfigured===true;
+        if(practice&&params.get('practice')==='complete'){
+            $('title').textContent='Test checkout return';
+            message('Practice only. No real payment, membership or booking was created.');
+            const a=add($('documents'),'a','Start again','pt-sign');
+            a.href='?'+new URLSearchParams({practice:'1',tier,style});
+            return;
+        }
+        if(practice&&params.get('practice')==='checkout'){previewCheckout(doc);return}
         render(doc);$('consent').textContent=doc.clauses.at(-1)[1];
     }
-    const auth=window.supabaseClient.auth;
-    const session=(await auth.getSession()).data.session;
+    let auth,session;
+    if(practice){
+        $('sign').querySelector('h2').textContent='Practice signature · No charge';
+        $('identity').textContent='Use a sample name and signature. Nothing you enter will be saved.';
+        $('signer').autocomplete='off';
+        $('consent').textContent='I have reviewed these sample terms. This practice signature does not form an agreement or authorise payment.';
+        $('sign').querySelector('[type=submit]').textContent='Sign and continue · Preview';
+    }else{
+    auth=window.supabaseClient.auth;
+    session=(await auth.getSession()).data.session;
     if(!session||session.user.is_anonymous){message('');$('access').hidden=false;return}
     auth.onAuthStateChange((event,next)=>{if(!next||next.user.id!==session.user.id)location.reload()});
     if(copies){
@@ -75,8 +169,15 @@
         for(const row of records)render(row.document,row);
         return;
     }
+    const mode=await request('?accountMode=1',session);
+    if(mode.isTest===true){
+        location.replace('?'+new URLSearchParams({practice:'1',tier,style}));return;
+    }
+    if(mode.isTest!==false)throw Error('Unable to confirm account type. Please refresh.');
     message('Review the terms, then sign below. No payment is taken on this page.');
-    $('sign').hidden=false;$('identity').textContent='Signing as '+session.user.email;
+    $('identity').textContent='Signing as '+session.user.email;
+    }
+    $('sign').hidden=false;
     const pad=$('pad'),ink=[];
     let pointer=null,requestId=crypto.randomUUID();
     function point(e){
@@ -96,6 +197,7 @@
     $('sign').onsubmit=async e=>{
         e.preventDefault();
         if(!ink.length||pointer!==null){$('issue').textContent='Please finish signing first.';return}
+        if(practice){await practiceSign(doc,ink,configured,requestId);return}
         const button=e.target.querySelector('[type=submit]');
         if(button.disabled)return;
         button.disabled=true;$('issue').textContent='Saving your signed copy…';
@@ -107,10 +209,7 @@
             if(!data.signed?.signed_at||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error('Cannot verify checkout.');
             $('documents').replaceChildren();render(data.signed.document,data.signed);
             $('sign').hidden=true;message('Signed copy saved. Payment is still required.');
-            $('same').href=data.url;$('pay').hidden=false;
-            const qr=qrcode(0,'M');qr.addData(data.url);qr.make();
-            $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
-            $('pay').scrollIntoView();
+            handoff(data.url);
         }catch(err){$('issue').textContent=err.message;button.disabled=false}
     };
  }catch(err){message(err.message||'Could not open the agreement. Please refresh.')}

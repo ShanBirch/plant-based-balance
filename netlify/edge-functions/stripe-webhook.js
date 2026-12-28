@@ -1248,6 +1248,10 @@ export default async (request, context) => {
         return new Response(`Webhook Error: ${err.message}`, { status: 400 });
     }
 
+    // Test checkouts never enter live billing, fulfilment or notifications.
+    if (stripeEvent.livemode === false || stripeEvent.data.object?.livemode === false ||
+        stripeEvent.data.object?.metadata?.purpose === 'balance_practice_only') return new Response('Test event ignored');
+
     // Tweed training uses its own billing and calendar records.
     const tweedData = stripeEvent.data.object;
     const tweedCheckoutEvent = stripeEvent.type.startsWith("checkout.session.") && tweedData?.metadata?.purpose === "balance_tweed_intro_v1";

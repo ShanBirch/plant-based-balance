@@ -22,7 +22,7 @@ test('the download CTA selects the store for mobile devices, with a choice page 
 });
 
 async function renderCheckout(membership, session = { user: { id: 'member' }, access_token: 'fixture' }) {
-    const elements = Object.fromEntries(['coaching-status', 'coaching-account', 'coaching-manage', 'coaching-switch', 'coaching-agreement'].map(id => [id, {
+    const elements = Object.fromEntries(['coaching-practice', 'coaching-status', 'coaching-account', 'coaching-manage', 'coaching-switch', 'coaching-agreement'].map(id => [id, {
         hidden: true,
         textContent: '',
         addEventListener() {},
@@ -43,6 +43,7 @@ test('public checkout explains account restrictions and preserves normal checkou
     assert.match(testAccount['coaching-status'].textContent, /test account/);
     assert.equal(testAccount['coaching-switch'].hidden, false);
     assert.equal(testAccount['coaching-agreement'].hidden, true);
+    assert.equal(testAccount['coaching-practice'].hidden, false);
 
     const customer = await renderCheckout({ catalog, canBuy: true, isTest: false });
     assert.equal(customer['coaching-agreement'].hidden, false);

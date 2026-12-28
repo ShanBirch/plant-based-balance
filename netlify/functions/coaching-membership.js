@@ -1,3 +1,4 @@
+const {testKey,hostedPreview}=require('./_lib/coaching-practice');
 const {local,documentFor,validInk}=require('./_lib/coaching-agreement');
 const {supabaseQuery:query}=require('./_lib/client-context');
 const Stripe=require('./_lib/stripe-checkout-client');
@@ -16,7 +17,7 @@ exports.handler=async event=>{
  const params=event.queryStringParameters||{};
  if(event.httpMethod==='GET'&&params.preview==='1'){
   const document=documentFor(params.tier,params.style);
-  return document?reply(200,{document}):reply(400,{error:'Choose a training style.'});
+  return document?reply(200,{document,...(params.practice==='1'?{testCheckoutConfigured:!!testKey(process.env)}:{})}):reply(400,{error:'Choose a training style.'});
  }
  const authorization=event.headers?.authorization||event.headers?.Authorization||'';
  if(!/^Bearer \S+$/i.test(authorization))return reply(401,{error:'Please sign in.'});
@@ -29,6 +30,15 @@ exports.handler=async event=>{
    return reply(200,{copies});
   }
   const profile=(await query(`users?id=eq.${encodeURIComponent(uid)}&select=id,is_test_account,subscription_plan,subscription_status,stripe_customer_id&limit=1`))?.[0];if(!profile)return reply(409,{error:'Your account could not be loaded.'});
+  if(event.httpMethod==='GET'&&params.accountMode==='1')return reply(200,{isTest:!!profile.is_test_account});
+  if(params.practice!=null){
+   if(params.practice!=='1'||event.httpMethod!=='POST'||profile.is_test_account!==true||
+      (event.headers?.origin||event.headers?.Origin)!=='https://balanceneurosciencefitness.com')return reply(403,{error:'Preview unavailable.'});
+   const {tier,style,requestId}=JSON.parse(event.body||'{}');
+   const url=await hostedPreview({env:process.env,doc:documentFor(tier,style),requestId}).catch(()=>null);
+   return reply(200,{url,practice:true});
+  }
+  if(profile.is_test_account&&event.httpMethod==='POST')return reply(409,{error:'Test accounts can preview memberships but cannot make live purchases.'});
   const stripe=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-10-28.endive'});
   const [links,free,relationship,freeHistory]=await Promise.all([query(`stripe_subscription_links?user_id=eq.${uid}&subscription_status=in.(active,trialing,past_due,unpaid,incomplete,paused)&select=stripe_subscription_id&limit=100`),query(`balance_free_starters?user_id=eq.${uid}&revoked_at=is.null&ends_at=gt.${encodeURIComponent(new Date().toISOString())}&select=ends_at&limit=1`),query(`coach_clients?client_id=eq.${uid}&select=id&limit=1`),query(`balance_free_starters?user_id=eq.${uid}&revoked_at=is.null&select=ends_at&limit=1`)]);
   let subscriptions=[];
