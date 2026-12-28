@@ -3,7 +3,7 @@ const read=f=>fs.readFileSync(f,'utf8');
 
 test('one page offers the existing call flow and the in-person PT calendar',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/<strong>Recurring sessions<\/strong>/); for (const source of [h,js]) assert.match(source,/one 65-minute session each week.*20-minute accountability check-in then 45 minutes of PT/);
+ assert.match(h,/<strong>Weekly personal training<\/strong>/); for (const source of [h,js]) assert.match(source,/one 65-minute session each week.*20-minute accountability check-in then 45 minutes of PT/);
  assert.match(h,/45 min PT \+ separate 20 min check-in/); assert.match(h,/Book extras only/); assert.match(h,/Extras A\$90 each/);
  assert.match(h,/snap-fitness-logo\.svg/); assert.match(h,/A\$125/); assert.match(h,/A\$90/); assert.match(h,/A\$75/);
  assert.match(h,/<section[^>]+id="call"[\s\S]+?id="booking-form"/);
@@ -62,7 +62,10 @@ test('booking home offers training formats, a general call and the two-visit int
  for(const f of ['balance.html','online-coaching.html'])assert.match(read(f),/book-now#call"[^>]*>Book a free consultation/);
  assert.match(menu,/href="\/coaching#online"[^>]*><strong>Sign up for online coaching/);
  const faceToFace=h.match(/<section class="booking-start" id="face-to-face"[^]*?<\/section>/)[0];
- for (const route of ['sessions','recurring']) assert.ok(faceToFace.includes('href="#'+route+'"'));
+ assert.match(faceToFace,/href="#sessions"/);
+ assert.doesNotMatch(faceToFace,/href="#recurring"/);
+ assert.equal(faceToFace.split('href="/coaching#face-to-face"').length-1,1);
+ assert.match(read('tweed-south-availability.js'),/section === "recurring"[\s\S]*?new URL\('\/coaching#face-to-face'[\s\S]*?location.replace\(target.href\)/);
  assert.match(menu,/New client coaching special · A\$75/);
  assert.match(menu,/Book two 45-minute sessions/);
 });
@@ -98,6 +101,14 @@ test('booking track shrinks below its dates and the redundant PT copy is removed
  assert.doesNotMatch(js,/Times are shown in NSW local time/);
 });
 
+test('review summarises the selected package without a second set of upsells',()=>{
+ const page=read('coaching-agreement.html'),js=read('coaching-agreement.js');
+ assert.doesNotMatch(page,/<select|id="add-learn"|id="learn-plans"/);
+ assert.match(page,/id="package-summary"[\s\S]+Edit package[\s\S]+Book your sessions/);
+ assert.match(js,/new URLSearchParams\(\{tier,style,\.\.\.withExtras\(doc\)\}\)/);
+ assert.match(js,/next.extras!==doc.extras\|\|next.learn!==doc.learn/);
+ assert.match(read('public-coaching.js'),/incoming.get\('style'\)===url.searchParams.get\('style'\)/);
+});
 test('booking page ends after the booking choices',()=>{
  const page=read('tweed-south.html');
  assert.doesNotMatch(page, /Meet Shannon|<footer/);

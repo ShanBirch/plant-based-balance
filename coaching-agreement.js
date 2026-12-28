@@ -17,21 +17,32 @@
         c.beginPath();for(const point of stroke)c.lineTo(...point);c.stroke();
     }
  }
- function learnRate(node,doc){
+ function learnRate(node,doc,review=false){
     const weekly=doc.during!==doc.weekly;
     node.replaceChildren();
     add(node,'span','A$'+doc.during+'/week'+(doc.learnWeeks===12?' for 12 weeks':weekly?' · weeks 1–10':'') ,'learn-headline');
+    if(review){
+        add(node,'span','A$'+doc.first+' today including A$99 onboarding · A$'+doc.minimum.toLocaleString('en-AU')+' minimum over 12 weeks.');
+        return;
+    }
     if(weekly&&doc.learnWeeks!==12)add(node,'span','A$'+doc.weekly+'/week from week 11','learn-transition');
     else if(!weekly)add(node,'span','Plus A$249 once for Learn','learn-transition');
     add(node,'span','A$'+doc.first+' today including week one, A$99 onboarding'+(weekly?'':' and A$249 Learn')+'. Minimum 12 weekly payments, A$'+doc.minimum.toLocaleString('en-AU')+' total.');
  }
  function render(doc,signed){
     const card=add($('documents'),'article','');
-    add(card,'p',doc.delivery,'pt-label');
-    add(card,'h2',doc.title);
-    if(doc.learn)learnRate(add(card,'p','','rate'),doc);
-    else add(card,'p','A$'+doc.weekly+'/week · A$'+(doc.weekly+99)+' initially · 12 payments minimum','rate');
-    for(const [heading,text] of doc.clauses){add(card,'h3',heading);add(card,'p',text)}
+    if(signed){
+        add(card,'p',doc.delivery,'pt-label');
+        add(card,'h2',doc.title);
+        if(doc.learn)learnRate(add(card,'p','','rate'),doc);
+        else add(card,'p','A$'+doc.weekly+'/week · A$'+(doc.weekly+99)+' initially · 12 payments minimum','rate');
+    }
+    for(const [heading,text] of doc.clauses){
+        // Consent appears in full beside the checkbox. Keep it in printed and saved copies.
+        const css=!signed&&heading==='Electronic signature'?'print-consent':'';
+        add(card,!signed&&heading==='Your coaching'?'h2':'h3',heading,css);
+        add(card,'p',text,css);
+    }
 
     if(signed){
         add(card,'h3','Signed by '+signed.signer);
@@ -50,7 +61,8 @@
     return data;
  }
  function handoff(url){
-    $('package-calendar').hidden=true;$('pt-options').hidden=true;$('learn-options').hidden=true;
+    document.querySelector('nav a').href='/coaching'+(params.has('practice')?'?practice=1':'');
+    $('review-label').hidden=true;$('package-calendar').hidden=true;$('package-summary').hidden=true;
     const qr=qrcode(0,'M');qr.addData(url);qr.make();
     $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
     $('same').href=url;$('pay').hidden=false;
@@ -73,7 +85,7 @@
     const card=add($('documents'),'article','');
     add(card,'p','Balance simulation · No charge','pt-label');
     add(card,'h2',doc.title);
-    add(card,'p',doc.delivery+' '+ptSummary(doc));
+    add(card,'p',doc.delivery);
     const money=n=>'A$'+n.toLocaleString('en-AU');
     for(const [label,value] of [['First week',doc.weekly],['One-time onboarding',99],...(doc.learn?[[doc.learn==='upfront'?'Learn upfront':'Learn week 1',doc.learnCost]]:[]),['Due today',doc.first||doc.weekly+99]]){
         const row=add(card,'div','','preview-row');
@@ -163,11 +175,11 @@
         const mode=({voice:'online',local:'face-to-face',zoom:'zoom'})[tier]||'face-to-face';
         const a=add($('documents'),'a','Choose a style','public-cta');a.href='/coaching#'+mode;return;
     }
-    let doc,choices,configured=false;
+    let doc,configured=false;
     if(copies)$('title').textContent='My signed agreements';
     else{
-        const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras,times:params.get('times')||'',checkin:params.get('checkin')||'',call:params.get('call')||'',learn:params.get('learn')||'none',choices:'1'})+(practice?'&practice=1':''));
-        doc=data.document;choices=data.choices;configured=data.testCheckoutConfigured===true;
+        const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras,times:params.get('times')||'',checkin:params.get('checkin')||'',call:params.get('call')||'',learn:params.get('learn')||'none'})+(practice?'&practice=1':''));
+        doc=data.document;configured=data.testCheckoutConfigured===true;
         if(practice&&params.get('practice')==='complete'){
             $('title').textContent='Test checkout return';
             message('Practice only. '+ptSummary(doc)+' No real payment, membership or booking was created.');
@@ -230,19 +242,26 @@
     if(mode.isTest!==false)throw Error('Unable to confirm account type. Please refresh.');
     guest=!signedIn||params.get('guest')==='1';
     if(guest){
-        message('Review the agreement, then sign below. No Balance account is needed to pay.');
+        message(doc.delivery+' · No Balance account needed.');
         $('member-login').hidden=signedIn===true;
         $('email-field').hidden=false;$('email').required=true;
-        $('identity').textContent='Use your own email. After payment, we’ll send a private link to set up your account and access your signed copy.';
+        $('identity').textContent='After payment, we’ll email a private link for account setup and your signed copy.';
         $('discard').hidden=false;
         document.querySelector('nav a:last-child').hidden=true;
         document.querySelector('footer a:last-child').hidden=true;
     }else{
-        message('Review the terms, then sign below. No payment is taken on this page.');
+        message(doc.delivery);
         $('identity').textContent='Signing as '+session.user.email;
         $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1',...withExtras(doc)});
         $('other-client').hidden=false;
     }
+    }
+    if(!practice){
+        $('review-label').hidden=false;
+        $('title').textContent=doc.title;
+    }else{
+        $('title').textContent=doc.title;
+        message(doc.delivery+' · Practice only. No charge, membership or booking.');
     }
     $('sign').hidden=false;
     const pad=$('pad'),ink=[];
@@ -261,61 +280,51 @@
     pad.onpointermove=e=>{if(e.pointerId===pointer)point(e)};
     pad.onlostpointercapture=()=>{pointer=null};
     $('clear').onclick=()=>{ink.length=0;draw(pad,ink);$('issue').textContent='';requestId=crypto.randomUUID()};
-    if(choices){
-        const select=$('pt-extra');
-        const update=()=>{
-            select.value=String(doc.extras||0);
-            $('pt-summary').textContent='A$'+(doc.weekly+99)+' today · A$'+doc.weekly+'/week · A$'+(doc.weekly*12+99).toLocaleString('en-AU')+' minimum including A$99 onboarding once';
-        };
-        const toggle=$('add-learn'),options=$('learn-plans'),radios=[...options.querySelectorAll('input')];
-        $('pt-options').hidden=tier==='voice';$('learn-options').hidden=false;
-        toggle.checked=!!doc.learn;options.hidden=!doc.learn;
-        for(const r of radios)r.checked=r.value===doc.learn;
-        const totals=()=>{
-            update();$('pt-summary').hidden=!!doc.learn;
-            if(doc.learn)learnRate($('learn-summary'),doc);else $('learn-summary').replaceChildren();
-        };
-        totals();
-        const calendar=window.packageCalendar?.({
-            getDoc:()=>doc,
-            reset:()=>{$('accept').checked=false;$('clear').click();$('sign').hidden=true;lockOptions(true)},
-            apply:async times=>{
-                try{
-                    const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras:select.value,learn:doc.learn||'none',choices:'1',...times}));
-                    choices=data.choices;
-                    for(const [key,value] of Object.entries(times))value?params.set(key,value):params.delete(key);
-                    change();
-                }finally{lockOptions(false)}
-            }
-        });
-        calendar?.();
-        const change=()=>{
-            requestId=crypto.randomUUID();
-            $('pay').hidden=true;$('qr').replaceChildren();$('same').removeAttribute('href');
-            if(!toggle.checked)for(const r of radios)r.checked=false;
-            options.hidden=!toggle.checked;
-            const learn=toggle.checked?radios.find(r=>r.checked)?.value:'none';
-            $('sign').hidden=!learn;
-            $('accept').checked=false;$('clear').click();
-            $('pt-summary').hidden=!learn;
-            $('documents').replaceChildren();
-            if(!learn){$('package-calendar').hidden=true;$('learn-summary').textContent='Choose a Learn option to see your total and sign.';return}
-            doc=choices[learn][Number(select.value)];
-            render(doc);totals();$('sign').querySelector('[type=submit]').disabled=false;calendar?.();
-            $('consent').textContent=practice?$('consent').textContent:doc.clauses.at(-1)[1];
-            $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1',...withExtras(doc)});
-            params.set('extras',select.value);
-            if(doc.preferred)params.set('times',doc.preferred.join(','));else params.delete('times');
-            if(doc.learn)params.set('learn',doc.learn);else params.delete('learn');
-            if(doc.callTime)params.set('call',doc.callTime);else params.delete('call');
-            history.replaceState(null,'','?'+params);
-            if(!practice)sessionStorage.setItem(key,location.search);
-            $('issue').textContent='Package changed. Review your new total and sign again.';
-        };
-        for(const el of [select,toggle,...radios])el.onchange=change;
+    const modeName={local:'face-to-face',zoom:'zoom',voice:'online'}[tier];
+    function summary(){
+        $('package-summary').hidden=false;
+        const parts=[tier==='voice'?'Weekly voice-note check-in':'65 minutes · 20 min check-in + 45 min PT'];
+        if(doc.extras)parts.push(doc.extras+' extra 45-minute PT session'+(doc.extras>1?'s':'')+' (+A$'+90*doc.extras+'/week)');
+        if(doc.learn)parts.push('Balance Learn · '+({weekly:'weekly check-in support (+A$30/week)',upfront:'weekly check-in support (+A$249 once)',call:'weekly 60-minute call (+A$90/week)'})[doc.learn]);
+        $('inclusions').textContent=parts.join('\n');
+        const total=$('total');
+        total.replaceChildren();
+        if(doc.learn)learnRate(total,doc,true);
+        else{
+            add(total,'span','A$'+doc.weekly+'/week','learn-headline');
+            add(total,'span','A$'+(doc.weekly+99)+' today including A$99 onboarding · A$'+(doc.weekly*12+99).toLocaleString('en-AU')+' minimum over 12 weeks.');
+        }
+        const edit=new URLSearchParams({tier,style,...withExtras(doc)});
+        if(practice)edit.set('practice','1');
+        if(guest&&session)edit.set('guest','1');
+        $('edit-package').href='/coaching?'+edit+'#'+modeName;
+        document.querySelector('nav a').href=$('edit-package').href;
     }
+    summary();
+    const calendar=window.packageCalendar?.({
+        getDoc:()=>doc,
+        reset:()=>{$('accept').checked=false;$('clear').click();$('sign').hidden=true;lockOptions(true)},
+        apply:async times=>{
+            try{
+                const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras,learn:doc.learn||'none',...times}));
+                const next=data.document;
+                if(next.tier!==tier||next.style!==style||next.extras!==doc.extras||next.learn!==doc.learn||next.weekly!==doc.weekly||next.first!==doc.first)throw Error('Package changed.');
+                doc=next;
+                for(const [key,value] of Object.entries(times))value?params.set(key,value):params.delete(key);
+                history.replaceState(null,'','?'+params);
+                if(!practice)sessionStorage.setItem(key,location.search);
+                $('documents').replaceChildren();render(doc);summary();
+                if(!practice)$('consent').textContent=doc.clauses.at(-1)[1];
+                $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1',...withExtras(doc)});
+                $('sign').hidden=false;
+                calendar?.();
+            }finally{lockOptions(false)}
+        }
+    });
+    calendar?.();
     function lockOptions(locked){
-        for(const el of document.querySelectorAll('#pt-extra,#learn-options input,#package-calendar select,#package-calendar button'))el.disabled=locked;
+        $('package-calendar').inert=locked;
+        $('edit-package').inert=locked;
     }
     function clearGuest(){
         ink.length=0;draw(pad,ink);$('sign').reset();
@@ -362,7 +371,7 @@
                 electronicConsent:$('accept').checked,paidAgreement:true,termsVersion:doc.termsVersion,source:'website_coaching'});
             if(!data.signed?.signed_at||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error('Cannot verify checkout.');
             $('documents').replaceChildren();render(data.signed.document,data.signed);
-            $('sign').hidden=true;message('Signed copy saved. Payment is still required.');
+            $('title').textContent='Coaching agreement';$('sign').hidden=true;message('Signed copy saved. Payment is still required.');
             handoff(data.url);
         }catch(err){$('issue').textContent=err.message;button.disabled=false;lockOptions(false)}
     };

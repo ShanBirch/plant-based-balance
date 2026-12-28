@@ -458,8 +458,24 @@
         }
     }
 
+    // Use one package selector and one agreement calendar for both weekly entry points.
+    const practice = new URLSearchParams(location.search).has('practice');
+    if (practice) {
+        for (const link of document.querySelectorAll('.booking-start a[href^="/coaching#"]')) {
+            link.search = '?practice=1';
+        }
+    }
     function openChoice(focus = false) {
         const section = location.hash.slice(1);
+        if (section === "recurring") {
+            const target = new URL('/coaching#face-to-face', location.origin);
+            const params = new URLSearchParams(location.search);
+            for (const key of ['local_extras','times','practice']) {
+                if (params.has(key)) target.searchParams.set(key, params.get(key));
+            }
+            location.replace(target.href);
+            return;
+        }
         const next = ["face-to-face", "call", "sessions", "recurring", "intro"].includes(section) ? section : "";
         if (route === next) return;
         route = next;

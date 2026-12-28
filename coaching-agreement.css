@@ -30,17 +30,14 @@ footer { margin-top:20px }
 #email-field:not([hidden]), #other-client:not([hidden]), #finish:not([hidden]) { display:block; margin:16px auto; }
 #other-client, #member-login { display:block; padding-block:12px; }
 #discard { margin-top:14px }
-#learn-options label { display:flex; min-height:48px; align-items:center; gap:12px; padding-block:8px; cursor:pointer }
-#learn-options input { width:24px; height:24px; min-height:24px; flex:none; margin:0; accent-color:#73511e }
-#learn-plans { margin:12px 0; min-width:0; border:0; padding:0 }
-#learn-plans label { border-top:1px solid var(--border) }
 .learn-headline,.learn-transition { display:block; line-height:1.35; font-weight:700 }
 .learn-headline { font-size:clamp(1.25rem,3vw,1.55rem) }
 .learn-transition { margin:4px 0 10px; font-size:1.05rem; color:var(--text-main) }
-#learn-summary { color:var(--secondary); display:block; margin-top:10px }
-@media print { #learn-options { display:none } }
-#package-calendar label { display:block; margin-top:12px }
-#package-calendar select,#pt-extra { width:100%; margin:10px 0; min-height:48px; padding:10px; font:inherit; font-size:17px; color:#372812; background:#fffaf2; border:1px solid #967241; border-radius:10px }
-#pt-options p { margin:4px 0 12px }
-#pt-summary { display:block; color:var(--secondary); font-size:1.1rem }
-@media print { #package-calendar,#pt-options { display:none } }
+#inclusions { margin:0 0 10px; white-space:pre-line }
+#total { display:block; color:var(--secondary) }
+#edit-package { display:inline-flex; min-height:46px; align-items:center; margin-top:4px }
+#package-summary { padding-block:18px 6px }
+#review-label { margin-bottom:4px }
+@media screen { .print-consent { display:none } }
+@media print { #review-label:not([hidden]) ~ #status { display:block } }
+@media print { #package-calendar,#package-summary { display:none } }

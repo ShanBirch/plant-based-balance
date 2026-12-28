@@ -56,7 +56,16 @@
         after.style.cssText='display:block;font-size:1rem;font-weight:650;line-height:1.4';
         headline.replaceChildren(price,period,after);
         const first=card.querySelector('li'),base=first.textContent;
-        const n=incoming.get(tier+'_extras');
+        const editing=incoming.get('tier')===tier&&incoming.get('style')===url.searchParams.get('style');
+        const n=editing?incoming.get('extras'):incoming.get(tier+'_extras');
+        if(editing){
+            const selected=incoming.get('learn');
+            if(['weekly','upfront','call'].includes(selected)){
+                toggle.checked=true;choice.value=selected;
+            }
+            if(incoming.get('guest')==='1')url.searchParams.set('guest','1');
+            window.addEventListener('load',()=>card.scrollIntoView({block:'center'}),{once:true});
+        }
         select.value=/^[1-4]$/.test(n)?n:'0';
         const update=()=>{
             const extras=Number(select.value),weekly=(tier==='voice'?75:125)+90*extras;
@@ -64,7 +73,8 @@
             choice.style.display=toggle.checked?'block':'none';choice.required=toggle.checked;
             if(!toggle.checked)choice.value='';
             if(plan)url.searchParams.set('learn',plan);else url.searchParams.delete('learn');
-            if(tier==='local'&&incoming.get('times'))url.searchParams.set('times',incoming.get('times').split(',').slice(0,1+extras).join(','));
+            if(plan==='call'&&editing&&incoming.get('call'))url.searchParams.set('call',incoming.get('call'));else url.searchParams.delete('call');
+            if((editing||(!incoming.has('tier')&&tier==='local'))&&incoming.get('times'))url.searchParams.set('times',incoming.get('times').split(',').slice(0,1+extras).join(','));
             const once=plan==='upfront'?249:0,rate=plan==='call'?90:plan==='weekly'?30:0;
             cost.innerHTML=baseCost;
             if(extras)url.searchParams.set('extras',select.value);else url.searchParams.delete('extras');

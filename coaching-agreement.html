@@ -5,45 +5,29 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <title>Coaching agreement · Balance</title>
 <link rel="stylesheet" href="/public-coaching.css?v=20261227-sign">
-<link rel="stylesheet" href="/coaching-agreement.css?v=10">
+<link rel="stylesheet" href="/coaching-agreement.css?v=11">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="/lib/supabase.js?v=3"></script>
 <script defer src="/lib/vendor/qrcode.js"></script>
 <link rel="stylesheet" href="/session-calendar.css?v=65dates">
 <script defer src="/session-calendar.js?v=65dates"></script>
 <script defer src="/coaching-calendar.js?v=65dates"></script>
-<script defer src="/coaching-agreement.js?v=guest-card"></script>
+<script defer src="/coaching-agreement.js?v=review-light"></script>
 </head>
 <body class="public-coaching">
 <main>
 <nav><a href="/coaching">‹ Coaching</a><strong>Balance</strong><a href="?copies=1">Signed copies</a></nav>
+<p class="pt-label" id="review-label" hidden>Review &amp; sign</p>
 <h1 id="title">Coaching agreement</h1>
 <p role="status" id="status">Loading your agreement…</p>
-<section id="pt-options" hidden>
-<label for="pt-extra">Extra 45-minute PT sessions per week</label>
-<select id="pt-extra" autocomplete="off">
-<option value="0">None · 1 session included</option>
-<option value="1">+1 · 2 sessions/week</option>
-<option value="2">+2 · 3 sessions/week</option>
-<option value="3">+3 · 4 sessions/week</option>
-<option value="4">+4 · 5 sessions/week</option>
-</select>
-<p>A$90 per extra session each week. These extras renew with your plan and share its 12-payment minimum. Your first session each week includes the check-in.</p>
-<strong id="pt-summary" aria-live="polite"></strong>
-</section>
-<section id="learn-options" hidden>
-<label><input type="checkbox" id="add-learn" autocomplete="off"> Add Balance Learn</label>
-<p>Twelve weeks of app lessons on motivation, your brain and building habits.</p>
-<fieldset hidden id="learn-plans"><legend>Choose one option</legend>
-<label><input type="radio" name="learn" value="weekly"> A$30/week for 12 weeks · weekly check-in support</label>
-<label><input type="radio" name="learn" value="upfront"> A$249 upfront once · weekly check-in support</label>
-<label><input type="radio" name="learn" value="call"> A$90/week for 12 weeks · includes a dedicated weekly 60-minute coaching call</label>
-</fieldset>
-<strong id="learn-summary" aria-live="polite"></strong>
+<section id="package-summary" hidden>
+<p id="inclusions"></p>
+<strong id="total"></strong>
+<a id="edit-package">Edit package</a>
 </section>
 <section id="package-calendar" hidden>
 <h2>Book your sessions</h2>
-<p>Choose times now or after joining. Times are held for up to 35 minutes at checkout. Look for your calendar invitation after payment.</p>
+<p>Choose times now or after payment. Checkout holds your times for up to 35 minutes.</p>
 <div></div><p role="status"></p><button type="button">Refresh times</button>
 </section>
 <div id="documents"></div>
@@ -58,9 +42,9 @@
 <a id="member-login" hidden href="/login.html?redirect=%2Fcoaching-agreement.html">Already have a Balance account? Sign in</a>
 <a id="other-client" hidden>Signing up someone else? Use guest checkout</a>
 <label>Full name<input id="signer" autocomplete="off" required minlength="2" maxlength="120"></label>
-<label id="email-field" hidden>Email for payment and private account setup<input type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" id="email"></label>
+<label id="email-field" hidden>Email address<input type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" id="email"></label>
 <label class="accept"><input type="checkbox" id="accept" required><span id="consent"></span></label>
-<p>Sign below with your Apple Pencil, finger or mouse.</p>
+<p>Sign below by hand.</p>
 <canvas id="pad" width="800" height="240" aria-label="Handwritten signature"></canvas>
 <div class="actions"><button type="button" id="clear">Clear and retry</button><button class="public-cta" type="submit">Sign and continue</button></div>
 <p id="issue" role="alert"></p>
