@@ -5243,7 +5243,7 @@ const CHALLENGE_XP_INFO_GROUPS = [
         rows: [
             { amount: '+1', title: 'Fitness diary', body: 'Submit the daily fitness diary card.' },
             { amount: '+1 each', title: 'Mood check-ins', body: 'Complete morning, afternoon, and evening check-ins for up to 3 XP per day.' },
-            { amount: '+2', title: '10,000 Fitbit steps', body: 'Synced Fitbit steps can award once per day.' },
+            { amount: '+2', title: '10,000 daily steps', body: 'Apple Health, Health Connect, Fitbit, Oura or a manual entry. Once per Brisbane day across all sources.' },
         ],
     },
     {
@@ -8023,7 +8023,7 @@ async function syncNativeStepsForChallenges() {
                     p_date:    dateStr,
                     p_steps:   Math.round(steps),
                 });
-                // Award 2 XP for hitting 10k steps today
+                // The server awards lifetime XP atomically. Refresh the display only.
                 if (daysBack === 0 && typeof window.checkStepXpReward === 'function') {
                     window.checkStepXpReward(steps);
                 }

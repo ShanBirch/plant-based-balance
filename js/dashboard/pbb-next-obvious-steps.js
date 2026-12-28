@@ -1096,8 +1096,8 @@
     },
     {
       id: 'connect_health',
-      title: 'Connect Android Health or your watch',
-      body: 'Bring steps, activity and sleep into Balance automatically.',
+      title: 'Connect your phone or watch',
+      body: 'Allow step access in Apple Health on iPhone or Health Connect on Android to sync with Balance.',
       cta: 'Connect Health',
       accent: '#0f766e',
       priority: 920,

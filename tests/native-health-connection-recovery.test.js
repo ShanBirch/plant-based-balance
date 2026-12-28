@@ -5,6 +5,7 @@ const path = require('node:path');
 const source = fs.readFileSync(process.env.NATIVE_HEALTH_SOURCE || path.join(__dirname, '../lib/native-health.js'), 'utf8');
 
 function setup(options = {}) {
+  const stepWrites = [];
   const diagnostics = [], saved = [], painted = [], energyWrites = [];
   let checks = 0, prompts = 0;
   const permissions = options.permissions || ['steps', 'calories', 'sleep', 'workouts'];
@@ -13,6 +14,9 @@ function setup(options = {}) {
     checkAuthorization: async () => { checks++; return { readAuthorized: permissions }; },
     requestAuthorization: async () => { prompts++; return { readAuthorized: permissions }; },
     queryAggregated: async ({ dataType, startDate, endDate }) => {
+      if (options.stepTest && dataType === 'steps') {
+        return { samples: [10000, 8500].map(value => ({ startDate: endDate, value })) };
+      }
       const start = new Date(startDate);
       const end = new Date(endDate);
       if (options.iphone && dataType === 'calories' && end - start > 86400000) {
@@ -35,6 +39,10 @@ function setup(options = {}) {
   };
   const client = {
     async rpc(name, payload) {
+      if (name === 'upsert_native_daily_steps') {
+        stepWrites.push(payload);
+        return { data: null };
+      }
       energyWrites.push({ name, ...payload });
       return options.energySaveError ? { error: new Error('network failed') } : { data: 1 };
     },
@@ -68,10 +76,18 @@ function setup(options = {}) {
   };
   vm.createContext(context);
   vm.runInContext(source, context);
-  return { context, diagnostics, saved, painted, energyWrites, checks: () => checks, prompts: () => prompts };
+  return { context, diagnostics, saved, painted, energyWrites, stepWrites, checks: () => checks, prompts: () => prompts };
 }
 
 (async () => {
+  for (const iphone of [false, true]) {
+    const phone = setup({ iphone, permissions: ['steps'], stepTest: true });
+    await phone.context.window.NativeHealth.recoverConnection();
+    assert.deepEqual(phone.stepWrites.map(row => row.p_steps), [10000]);
+    const denied = setup({ iphone, permissions: [], stepTest: true });
+    await denied.context.window.NativeHealth.recoverConnection();
+    assert.equal(denied.stepWrites.length, 0);
+  }
   const connected = setup();
   await Promise.all([connected.context.window.NativeHealth.recoverConnection(), connected.context.window.NativeHealth.recoverConnection()]);
   assert.equal(connected.checks(), 1, 'concurrent resume callbacks share one fresh authorization check');

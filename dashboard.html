@@ -843,7 +843,7 @@ if (window._pbbIsIOSSafari) {
         var deferredLibs = [
             'lib/vegan-meal-safety.js?v=2',
             'lib/migrate-localstorage.js',
-            'lib/native-health.js?v=20261128-apple-active-energy',
+            'lib/native-health.js?v=20261229-phone-steps',
             'lib/native-push.js?v=42-client-checkin',
             'lib/native-iap.js',
             'lib/stories.js?v=six-weeks-v2',
@@ -887,7 +887,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 <link rel="stylesheet" href="css/level-up-today.css?v=1">
-<script src="lib/level-up-today.js?v=1"></script>
+<script src="lib/level-up-today.js?v=2"></script>
 <script src="lib/challenge-display-window.js?v=1"></script>
 <script src="lib/meal-plan-shopping-list.js?v=2&diet_library=3"></script>
 <script src="lib/meal-plan-family-servings.js?v=1"></script>
@@ -900,7 +900,7 @@ if (window._pbbIsIOSSafari) {
 <script>
 if (!window._pbbIsIOSSafari) {
     // Non-iOS: load native scripts synchronously
-    document.write('<script src="lib/native-health.js?v=20261128-apple-active-energy"><\/script>');
+    document.write('<script src="lib/native-health.js?v=20261229-phone-steps"><\/script>');
     document.write('<script src="lib/native-push.js?v=42-client-checkin"><\/script>');
     document.write('<script src="lib/native-iap.js"><\/script>');
 }
@@ -2129,10 +2129,10 @@ window.addEventListener('load', function() {
     <script defer src="js/dashboard/pbb-session-replay.js?v=3-app-diagnostics"></script>
     <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-fitbit.js?v=3-latest-import-only"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-fitbit.js?v=4-step-award"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-fitbit.js?v=3-latest-import-only');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-fitbit.js?v=4-step-award');
 }
 </script>
 
@@ -2220,12 +2220,12 @@ if(!window._pbbIsIOSSafari) {
         window.addEventListener('pbbInitComplete', function() {
             setTimeout(function() {
                 var s = document.createElement('script');
-                s.src = 'js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-chart-clarity-v14';
+                s.src = 'js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-steps-v15';
                 document.head.appendChild(s);
             }, 4000);
         }, { once: true });
     } else {
-        document.write('<script src="js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-chart-clarity-v14"><\/script>');
+        document.write('<script src="js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-steps-v15"><\/script>');
     }
     </script>
 
@@ -2252,7 +2252,7 @@ document.write('<script src="js/dashboard/pbb-deferred-weeklygoals.js?v=39-todo"
     document.write('<script src="lib/learn-weekly-actions.js?v=retired-20261008"><\/script>');
     document.write('<script src="lib/learn-action-review.js?v=retired-20261008"><\/script>');
     document.write('<script src="js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff&entry=2"><\/script>');
-    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=2"><\/script>');
+    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=3"><\/script>');
     document.write('<script src="js/dashboard/pbb-weekly-checkin-preview.js?v=42-pt-terms"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
@@ -2264,7 +2264,7 @@ window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-weeklygoals.js?v=39-tod
     window._pbbDeferredQueue.push('lib/learn-weekly-actions.js?v=retired-20261008');
     window._pbbDeferredQueue.push('lib/learn-action-review.js?v=retired-20261008');
     window._pbbDeferredQueue.push('js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff&entry=2');
-    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=2');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=3');
     window._pbbDeferredQueue.push('js/dashboard/pbb-weekly-checkin-preview.js?v=42-pt-terms');
 }
 </script>
@@ -11543,7 +11543,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+4</b><span>One logged workout per day. Extra sets, sessions and PBs add nothing.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+1</b><span>Per distinct meal, up to 3 daily. Log meals and workouts on the day.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Daily nutrition within 20% of all four goals for calories, protein, carbs and fat.</span></div>
-                    <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>10,000 synced Fitbit or Oura steps. Devices count together once per day.</span></div>
+                    <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Sync 10,000 steps with Apple Health on iPhone, Health Connect on Android, Fitbit or Oura. Allow step access in the Balance app. One source must reach the goal. You earn this once per Brisbane day, even with multiple devices. Manual entries don’t count for Level Up.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Complete a new course lesson with a perfect score, submit a Master assessment or ace the daily quiz. One learning award daily. Browsing and repeats earn zero.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+1</b><span>Each for a weigh-in, a fitness diary and all three mood check-ins. Up to 3 daily.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Save weekly check-in photos privately, once per Monday–Sunday week. Sharing is optional.</span></div>
@@ -19571,13 +19571,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v7';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v8';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v7"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v8"><\/script>');
 }
 </script>
 

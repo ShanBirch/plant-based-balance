@@ -595,7 +595,7 @@
         }
         if (button) { button.disabled = true; button.textContent = 'Saving...'; }
         try {
-            const result = await window.supabaseClient.rpc('upsert_native_daily_steps', {
+            const result = await window.supabaseClient.rpc('upsert_manual_daily_steps', {
                 p_user_id: window.currentUser.id,
                 p_date: date.value,
                 p_steps: steps
@@ -2998,7 +2998,7 @@
             container.innerHTML = `
                 <div style="text-align: center; padding: 16px 0;">
                     <div style="font-size: 2rem; margin-bottom: 8px; opacity: 0.4;">🦶</div>
-                    <div style="font-size: 0.85rem; color: var(--text-muted);">No step data yet. Connect Health, Fitbit or Oura to start tracking your daily steps.</div>
+                    <div style="font-size: 0.85rem; color: var(--text-muted);">No step data yet. Allow Balance to read steps in Apple Health (iPhone) or Health Connect (Android), or connect Fitbit or Oura.</div>
                 </div>`;
             return;
         }

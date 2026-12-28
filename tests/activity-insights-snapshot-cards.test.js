@@ -45,7 +45,7 @@ test('members can add steps and review dated totals', () => {
   assert.match(dashboard, />Add your steps<\/button>/);
   assert.match(dashboard, /id="insights-steps-history"/);
   assert.match(insights, /function saveManualSteps\(\)/);
-  assert.match(insights, /rpc\('upsert_native_daily_steps'/);
+  assert.match(insights, /rpc\('upsert_manual_daily_steps'/);
   assert.match(insights, /p_date: date\.value/);
   assert.match(insights, /p_steps: steps/);
   assert.match(insights, /<h3>Daily totals<\/h3>/);
@@ -68,7 +68,7 @@ test('new and returning members discover snapshots and manual steps', () => {
 
 test('returning phones receive the snapshot release', () => {
   assert.match(dashboard, /dashboard-style-1\.css\?v=\d+[-\w]*/);
-  assert.ok((dashboard.match(/dashboard-script-2-activity_insights_view\.js\?v=insights-chart-clarity-v14/g) || []).length >= 2);
+  assert.ok((dashboard.match(/dashboard-script-2-activity_insights_view\.js\?v=insights-steps-v15/g) || []).length >= 2);
 assert.match(serviceWorker, /pbb-app-v604-insights-charts/);
 });
 
