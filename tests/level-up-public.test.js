@@ -7,9 +7,24 @@ test('public Level Up is discoverable and leads to the app without a checkout', 
   assert.match(read('balance.html'), /href="\/level-up"/);
   assert.match(read('netlify.toml'), /from = "\/level-up"\s+to = "\/level-up.html"\s+status = 200/);
   const page = read('level-up.html');
-  for (const phrase of ['18 Jan – 7 Feb 2027','Brisbane time','50 places','Home → Level Up → Join',
+  for (const phrase of ['18 Jan – 7 Feb 2027','Brisbane time','Limited spots available.','Home → Level Up → Join',
     'Apple Health','Health Connect','Fitbit','Oura','10,000 steps','leaderboard','/download-balance.html']) {
     assert.ok(page.includes(phrase), phrase);
   }
   assert.doesNotMatch(page, /\bfree\b|checkout|stripe|snap-fitness-logo|\$\d/i);
+});
+
+test('launch film is on demand with captions and no public headcount', () => {
+  const page = read('level-up.html');
+  const promo = read('balance.html').match(/<a href="\/level-up"[^>]*>[^<]+<\/a>/)[0];
+  const video = page.match(/<video [^>]*>/)[0];
+  assert.match(video, /controls playsinline preload="none"/);
+  assert.doesNotMatch(video, /autoplay/);
+  assert.match(page, /kind="captions"/);
+  assert.ok(page.indexOf('leaderboard') < page.indexOf('Coaching is included.'));
+  for (const ext of ['mp4','jpg','vtt']) {
+    const asset = 'photos/level-up-2027.' + ext;
+    assert.ok(page.includes(asset) && fs.statSync(require('node:path').join(__dirname, '..', asset)).size > 0);
+  }
+  assert.doesNotMatch(page + promo + read('photos/level-up-2027.vtt'), /fifty|\b50\s+(?:people|places|spots|participants)|\d+\s+joined|capacity|sign up now/i);
 });
