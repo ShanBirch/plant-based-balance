@@ -1,5 +1,5 @@
 const {holdTimes}=require('./_lib/coaching-times');
-const {guestCheckout,claimGuest,ORIGIN}=require('./_lib/guest-coaching');
+const {guestCheckout,claimGuest,ORIGIN,checkoutVersion}=require('./_lib/guest-coaching');
 const {testKey,hostedPreview}=require('./_lib/coaching-practice');
 const {appointmentSummary,local,learnItems,ptPackage,documentFor,validInk}=require('./_lib/coaching-agreement');
 const {supabaseQuery:query}=require('./_lib/client-context');
@@ -27,7 +27,7 @@ exports.handler=async event=>{
   if(params.guest!=='1'||authorization||event.httpMethod!=='POST'||params.practice!=null||
      (event.headers?.origin||event.headers?.Origin)!==ORIGIN)return reply(403,{error:'Open checkout from Balance.'});
   if(!event.body||event.body.length>110000)return reply(400,{error:'Please clear and sign again.'});
-  try{return await guestCheckout({event,query,reply,stripe:new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-10-28.endive'})});}
+  try{return await guestCheckout({event,query,reply,stripe:new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:checkoutVersion})});}
   catch{return reply(503,{error:'Unable to open checkout. Retry on this device or contact Shannon before paying again.'});}
  }
  if(!/^Bearer \S+$/i.test(authorization))return reply(401,{error:'Please sign in.'});
@@ -54,7 +54,7 @@ exports.handler=async event=>{
    return reply(200,{url,practice:true,reason,...(url?{verifiedTest:true}:{})});
   }
   if(profile.is_test_account&&event.httpMethod==='POST')return reply(409,{error:'Test accounts can preview memberships but cannot make live purchases.'});
-  const stripe=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-10-28.endive'});
+  const stripe=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:checkoutVersion});
   if(params.claim!=null){
    if(params.claim!=='1'||event.httpMethod!=='POST'||(event.headers?.origin||event.headers?.Origin)!==ORIGIN)return reply(403,{error:'Open your private setup link.'});
    return await claimGuest({event,query,reply,stripe,user});
@@ -93,7 +93,7 @@ exports.handler=async event=>{
   }
   lease=randomUUID();const locked=await query('rpc/claim_coaching_checkout',{method:'POST',body:{p_user_id:uid,p_lease:lease}});if(!locked?.claimed)return reply(409,{error:'A checkout is already opening. Please try again shortly.'});
   if(user.email){
-   const pending=await query('balance_guest_coaching?select=id&closed=eq.false&email=eq.'+encodeURIComponent(user.email.trim().toLowerCase())+'&limit=1');
+   const pending=await query('balance_guest_coaching?select=id&closed=eq.false&or=(session_id.not.is.null,paid_at.not.is.null,review.eq.true,expires_at.gt.'+encodeURIComponent(new Date().toISOString())+')&email=eq.'+encodeURIComponent(user.email.trim().toLowerCase())+'&limit=1');
    if(pending?.length)return reply(409,{error:'You have a guest checkout in progress. Use your original device or check your email for setup instructions.'});
   }
   if(locked.session_id){const previous=await stripe.checkout.sessions.retrieve(locked.session_id);if(previous.status==='complete')return reply(409,{error:'Your previous purchase is being confirmed. Please refresh your membership.'});if(previous.status==='open'&&signed&&previous.metadata?.agreement_id===signed.id){

@@ -231,6 +231,7 @@
     guest=!signedIn||params.get('guest')==='1';
     if(guest){
         message('Review the agreement, then sign below. No Balance account is needed to pay.');
+        $('member-login').hidden=signedIn===true;
         $('email-field').hidden=false;$('email').required=true;
         $('identity').textContent='Use your own email. After payment, we’ll send a private link to set up your account and access your signed copy.';
         $('discard').hidden=false;
@@ -327,7 +328,8 @@
         location.replace('/coaching#'+({local:'face-to-face',zoom:'zoom',voice:'online'})[tier]);
     }
     if(guest){
-        clearGuest();$('finish').onclick=finish;$('discard').onclick=finish;
+        clearGuest();$('member-login').onclick=()=>{clearGuest();params.delete('guest');sessionStorage.setItem(key,'?'+params)};
+        $('finish').onclick=finish;$('discard').onclick=finish;
         window.addEventListener('pagehide',clearGuest);
         window.addEventListener('pageshow',event=>{if(event.persisted)finish()});
         let timer;

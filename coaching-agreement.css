@@ -28,7 +28,7 @@ footer { margin-top:20px }
 #documents button { display:block; width:100%; margin-top:16px; white-space:normal }
 #documents .pt-sign, #pay .pt-sign { text-align:center; padding:8px }
 #email-field:not([hidden]), #other-client:not([hidden]), #finish:not([hidden]) { display:block; margin:16px auto; }
-#other-client { padding-block:12px; }
+#other-client, #member-login { display:block; padding-block:12px; }
 #discard { margin-top:14px }
 #learn-options label { display:flex; min-height:48px; align-items:center; gap:12px; padding-block:8px; cursor:pointer }
 #learn-options input { width:24px; height:24px; min-height:24px; flex:none; margin:0; accent-color:#73511e }

@@ -23,6 +23,8 @@ function fixture(tier='local',style='glutes',extras=0,learn='none'){
  const stripe={prices:{retrieve:async()=>({...price,unit_amount:plan.amount})},customers:{listByEmail:async()=>({data:[]})},checkout:{sessions:{create:async(params,options)=>{
   assert.equal(options.idempotencyKey,'guest-coaching:'+requestId);
   assert.equal(params.customer_email,email);
+  assert.deepEqual(params.allowed_payment_method_types,['card']);
+  assert(!('payment_method_types' in params));
   assert.equal(params.line_items[1].price_data.unit_amount,9900);
   assert.equal(params.line_items[0].price||params.line_items[0].price_data.unit_amount,extras?document.weekly*100:tier==='local'?12500:plan.price);
   assert(!JSON.stringify(params.metadata).includes(email));
@@ -63,6 +65,26 @@ for(const tier of ['local','voice','zoom'])for(const extras of (tier==='voice'?[
   row.user_id='verified';assert.equal(await sync(),'verified');
  });
 }
+test('expired failed request needs fresh consent, while an open session is reused only on its own device',async()=>{
+ const {body,row,session,stripe,run}=fixture();
+ row.expires_at=new Date(Date.now()-60000).toISOString();
+ assert.equal((await run()).code,409);
+ const query=async path=>path==='rpc/reserve_guest_coaching'?{id:body.requestId,session:session.id}:[row];
+ row.session_id=session.id;
+ row.expires_at=new Date(Date.now()+300000).toISOString();
+ stripe.checkout.sessions.create=async()=>assert.fail('duplicate checkout');
+ stripe.checkout.sessions.retrieve=async()=>({...session,metadata:{agreement_id:body.requestId}});
+ assert.equal((await guest.guestCheckout({event:{body:JSON.stringify(body)},query,reply,stripe})).code,200);
+});
+test('an old Stripe customer with no current billing still needs an eligible reservation',async()=>{
+ const {run,stripe,body,query}=fixture();
+ stripe.customers.listByEmail=async()=>({data:[{id:'former'}]});
+ stripe.subscriptions={list:async()=>({data:[{status:'canceled'}]})};
+ const denied=await guest.guestCheckout({event:{body:JSON.stringify(body)},query:(path,opts)=>path==='rpc/reserve_guest_coaching'?null:query(path,opts),reply,stripe});
+ assert.equal(denied.code,409);
+ assert.match(denied.data.error,/sign in/);
+ assert.equal((await run()).code,200);
+});
 test('no altered terms, duplicate subscriptions, missing ink or missing consent',async()=>{
  const {stripe,body,run}=fixture();
  body.electronicConsent=false;assert.equal((await run()).code,400);body.electronicConsent=true;

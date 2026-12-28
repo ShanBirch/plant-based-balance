@@ -98,9 +98,12 @@ test('practice checkout keeps exact PT and Learn times without creating calendar
  const {default:practice}=await import('../netlify/functions/_lib/coaching-practice.js');
  for(const tier of ['local','zoom']){
   const doc=agreement.documentFor(tier,'glutes',1,'call',['2027-01-04T01:00:00.000Z','2027-01-04T04:00:00.000Z'],'','2027-01-05T01:00:00.000Z');
-  const send=async(url,{body})=>{
+  const send=async(url,{body,headers})=>{
+   assert.equal(headers['Stripe-Version'],'2026-10-28.endive');
    if(url.endsWith('/account'))return Response.json({id:'acct_1GmycUCGCyRUsOfK'});
    assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');
+   assert.equal(body.get('allowed_payment_method_types[0]'),'card');
+   assert(!body.has('payment_method_types[0]'));
    for(const field of ['success_url','cancel_url']){
     const params=new URL(body.get(field)).searchParams;
     assert.equal(params.get('times'),doc.preferred.join(','));assert.equal(params.get('call'),doc.callTime);

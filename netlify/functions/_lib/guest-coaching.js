@@ -4,7 +4,7 @@ const plans=require('../../../lib/coaching-memberships.json');
 const ORIGIN='https://balanceneurosciencefitness.com';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const planFor=tier=>tier==='local'?local:plans.find(p=>p.key===tier&&p.onboarding);
-const unavailable='We can’t open another checkout for this email. Check for an existing payment link or contact Shannon before retrying.';
+const unavailable='We can’t open another checkout for this email. Use your existing payment link or sign in to check your membership. An unfinished guest checkout may take 35 minutes to expire. If you may have paid, contact Shannon before retrying.';
 const deny=(reply)=>reply(409,{error:unavailable});
 const table='balance_guest_coaching';
 async function guestCheckout({event,query,stripe,reply}){
@@ -31,6 +31,9 @@ async function guestCheckout({event,query,stripe,reply}){
     }
     // Reclaim only a Stripe-confirmed expired hold. Never return another device's session.
     const prior=(await query(table+'?select=id,expires_at,session_id&closed=eq.false&paid_at=is.null&email=eq.'+encodeURIComponent(email)))[0];
+    if(prior?.id===requestId&&!prior.session_id&&Date.parse(prior.expires_at)<Date.now()+1800000){
+        return reply(409,{error:'This checkout window has ended. Refresh the page to review your details and sign again. If you may have paid, contact Shannon first.'});
+    }
     if(prior?.session_id&&Date.parse(prior.expires_at)<=Date.now()){
         const old=await stripe.checkout.sessions.retrieve(prior.session_id);
         if(old.status==='expired'&&old.metadata?.agreement_id===prior.id){
@@ -43,22 +46,9 @@ async function guestCheckout({event,query,stripe,reply}){
         await query(table+'?id=eq.'+requestId+'&session_id=is.null&paid_at=is.null',{method:'PATCH',body:{closed:true},prefer:'return=minimal'});
         return reply(409,{error:'A selected time is no longer available. Refresh times or remove the selection and sign again.'});
     }
-    const metadata={guest_coaching:'v1',agreement_id:requestId,training_style:style,balance_plan:p.plan,
-        balance_product:'standard_'+tier+'_coaching',checkin_format:p.checkinFormat,checkins_per_week:'1',calls_per_week:String(p.calls),
-        programme_updates:'weekly',commitment_weeks:'12',commitment_label:'12 weekly payments',onboarding_minor:'9900',
-        initial_amount_minor:String(p.amount+9900),minimum_total_minor:String(12*p.amount+9900),
-        cancellation_notice_days:tier==='local'?'30':'0',paid_agreement:p.termsVersion,terms_version:p.termsVersion,
-        renewal_policy:'weekly',acquisition_lane:'guest_membership',outreach_enrolment:'none'};
-    const main=p.price?{quantity:1,price:p.price}:{quantity:1,price_data:{currency:'aud',unit_amount:12500,tax_behavior:'inclusive',
-        recurring:{interval:'week'},product_data:{name:'Balance · Snap Fitness Tweed South PT',description:'65 minutes each week (20-minute accountability check-in then 45 minutes of PT)'}}};
-    const session=lock.session?await stripe.checkout.sessions.retrieve(lock.session):await stripe.checkout.sessions.create({
-        mode:'subscription',payment_method_types:['card'],customer_email:email,expires_at:lock.expires,
-        line_items:[ptPackage(doc,metadata,main),{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}},...learnItems(doc,metadata)],
-        metadata,subscription_data:{metadata},client_reference_id:requestId,
-        custom_text:{submit:{message:doc.title+' · '+doc.delivery+'. '+doc.clauses[1][1]+appointmentSummary(doc)}},
-        success_url:ORIGIN+'/coaching-start#{CHECKOUT_SESSION_ID}',
-        cancel_url:ORIGIN+'/coaching-agreement?cancelled=1'
-    },{idempotencyKey:'guest-coaching:'+requestId});
+    const params=guestPayload(doc,email,requestId,lock.expires);
+    const {metadata}=params;
+    const session=lock.session?await stripe.checkout.sessions.retrieve(lock.session):await stripe.checkout.sessions.create(params,{idempotencyKey:'guest-coaching:'+requestId});
     if(session.status!=='open'||session.livemode!==true||!/^cs_live_[a-zA-Z0-9]+$/.test(session.id)||
        session.metadata?.agreement_id!==requestId||session.currency!=='aud'||session.amount_total!==Number(metadata.initial_amount_minor)||
        !session.url?.startsWith('https://checkout.stripe.com/'))return deny(reply);
@@ -92,4 +82,23 @@ async function claimGuest({event,query,stripe,reply,user}){
         p_subscription:s.id,p_price:price.id,p_end:new Date(end).toISOString()}});
     return claimed===true?reply(200,{linked:true,tier:row.document.tier,learnCall:row.document.learn==='call'}):failed();
 }
-module.exports={guestCheckout,claimGuest,ORIGIN};
+function guestPayload(doc,email,requestId,expires){
+    const {tier,style}=doc,p=planFor(tier);
+    const metadata={guest_coaching:'v1',agreement_id:requestId,training_style:style,balance_plan:p.plan,
+        balance_product:'standard_'+tier+'_coaching',checkin_format:p.checkinFormat,checkins_per_week:'1',calls_per_week:String(p.calls),
+        programme_updates:'weekly',commitment_weeks:'12',commitment_label:'12 weekly payments',onboarding_minor:'9900',
+        initial_amount_minor:String(p.amount+9900),minimum_total_minor:String(12*p.amount+9900),
+        cancellation_notice_days:tier==='local'?'30':'0',paid_agreement:p.termsVersion,terms_version:p.termsVersion,
+        renewal_policy:'weekly',acquisition_lane:'guest_membership',outreach_enrolment:'none'};
+    const main=p.price?{quantity:1,price:p.price}:{quantity:1,price_data:{currency:'aud',unit_amount:12500,tax_behavior:'inclusive',
+        recurring:{interval:'week'},product_data:{name:'Balance · Snap Fitness Tweed South PT',description:'65 minutes each week (20-minute accountability check-in then 45 minutes of PT)'}}};
+    return {
+        mode:'subscription',allowed_payment_method_types:['card'],customer_email:email,expires_at:expires,
+        line_items:[ptPackage(doc,metadata,main),{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}},...learnItems(doc,metadata)],
+        metadata,subscription_data:{metadata},client_reference_id:requestId,
+        custom_text:{submit:{message:doc.title+' · '+doc.delivery+'. '+doc.clauses[1][1]+appointmentSummary(doc)}},
+        success_url:ORIGIN+'/coaching-start#{CHECKOUT_SESSION_ID}',
+        cancel_url:ORIGIN+'/coaching-agreement?cancelled=1'
+    };
+}
+module.exports={guestCheckout,guestPayload,claimGuest,ORIGIN,checkoutVersion:'2026-10-28.endive'};

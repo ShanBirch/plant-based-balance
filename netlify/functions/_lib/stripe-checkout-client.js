@@ -1,11 +1,7 @@
 // Bounded Stripe REST operations for the two coaching checkout routes. Native
 // fetch keeps these modern-function bundles independent of runtime npm loading.
 class StripeCheckoutClient {
- constructor(secret,{apiVersion}={}) {
-  const request=async(path,method='GET',params=null,options={})=>{
-   const headers={Authorization:`Bearer ${secret}`,'Stripe-Version':apiVersion};
-   const init={method,headers};
-   if(params){
+ static encode(params){
     const body=new URLSearchParams();
     function append(key,value){
      if(value===undefined||value===null)return;
@@ -14,6 +10,14 @@ class StripeCheckoutClient {
      else body.append(key,String(value));
     }
     Object.entries(params).forEach(([key,value])=>append(key,value));
+    return body;
+ }
+ constructor(secret,{apiVersion}={}) {
+  const request=async(path,method='GET',params=null,options={})=>{
+   const headers={Authorization:`Bearer ${secret}`,'Stripe-Version':apiVersion};
+   const init={method,headers};
+   if(params){
+    const body=StripeCheckoutClient.encode(params);
     headers['Content-Type']='application/x-www-form-urlencoded';init.body=body;
    }
    if(options.idempotencyKey)headers['Idempotency-Key']=options.idempotencyKey;

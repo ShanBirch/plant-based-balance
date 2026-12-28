@@ -5,14 +5,14 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <title>Coaching agreement · Balance</title>
 <link rel="stylesheet" href="/public-coaching.css?v=20261227-sign">
-<link rel="stylesheet" href="/coaching-agreement.css?v=9">
+<link rel="stylesheet" href="/coaching-agreement.css?v=10">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="/lib/supabase.js?v=3"></script>
 <script defer src="/lib/vendor/qrcode.js"></script>
 <link rel="stylesheet" href="/session-calendar.css?v=65dates">
 <script defer src="/session-calendar.js?v=65dates"></script>
 <script defer src="/coaching-calendar.js?v=65dates"></script>
-<script defer src="/coaching-agreement.js?v=65qr"></script>
+<script defer src="/coaching-agreement.js?v=guest-card"></script>
 </head>
 <body class="public-coaching">
 <main>
@@ -55,6 +55,7 @@
 <form id="sign" autocomplete="off" hidden>
 <h2>Your signature</h2>
 <p id="identity"></p>
+<a id="member-login" hidden href="/login.html?redirect=%2Fcoaching-agreement.html">Already have a Balance account? Sign in</a>
 <a id="other-client" hidden>Signing up someone else? Use guest checkout</a>
 <label>Full name<input id="signer" autocomplete="off" required minlength="2" maxlength="120"></label>
 <label id="email-field" hidden>Email for payment and private account setup<input type="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" id="email"></label>
