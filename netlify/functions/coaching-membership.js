@@ -38,7 +38,7 @@ exports.handler=async event=>{
    let reason;
    const unavailable=label=>{reason=label;return null};
    const url=await hostedPreview({env:process.env,doc:documentFor(tier,style),requestId,unavailable}).catch(()=>unavailable('connection'));
-   return reply(200,{url,practice:true,reason});
+   return reply(200,{url,practice:true,reason,...(url?{verifiedTest:true}:{})});
   }
   if(profile.is_test_account&&event.httpMethod==='POST')return reply(409,{error:'Test accounts can preview memberships but cannot make live purchases.'});
   const stripe=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-10-28.endive'});

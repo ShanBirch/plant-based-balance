@@ -117,3 +117,18 @@ test('practice API cannot fall through to a live checkout',async()=>{
   assert(h.calls.every(c=>c.path?.startsWith('users?')&&!c.options));
  }
 });
+
+test('opaque Stripe routes require independent open test-session confirmation',async()=>{
+ const {hostedPreview}=require('../netlify/functions/_lib/coaching-practice');
+ const env={STRIPE_TEST_SECRET_KEY:'sk_test_'+'x'.repeat(30)};
+ const session={livemode:false,id:'cs_test_fixture',mode:'subscription',amount_total:22400,currency:'aud',status:'open',metadata:{purpose:'balance_practice_only'},url:'https://checkout.stripe.com/c/pay/opaque#fixture'};
+ const run=change=>hostedPreview({env,doc:localDoc,requestId:'cd1602a0-cbfb-493c-a792-7a53e9f2764e',send:async path=>{
+  if(path.endsWith('/account'))return Response.json({id:'acct_1GmycUCGCyRUsOfK'});
+  if(path.endsWith('/sessions'))return Response.json(session);
+  assert.equal(path,'https://api.stripe.com/v1/checkout/sessions/cs_test_fixture');
+  return Response.json({...session,...change});
+ }});
+ const localDoc=documentFor('local','glutes');
+ assert.equal(await run({}),session.url);
+ for(const change of [{id:'cs_test_other'},{livemode:true},{metadata:{}},{url:'https://checkout.stripe.com/c/pay/other'},{url:'https://example.com/c/pay/opaque'},{amount_total:1},{status:'complete'}])assert.equal(await run(change),null);
+});

@@ -101,10 +101,10 @@
             if(session&&!session.user.is_anonymous){
                 const result=await request('?practice=1',session,{tier:doc.tier,style:doc.style,requestId});
                 reason=result.reason;
-                if(result.practice===true&&result.url){
+                if(result.practice===true&&result.verifiedTest===true&&result.url){
                     const target=new URL(result.url);
                     if(target.origin==='https://checkout.stripe.com'&&!target.username&&!target.password&&
-                        /^\/(?:c\/)?pay\/cs_test_[a-zA-Z0-9]+$/.test(target.pathname))hosted=target.href;
+                        target.pathname!=='/'&&!target.href.includes('cs_live_'))hosted=target.href;
                     else reason='test link';
                 }
             }

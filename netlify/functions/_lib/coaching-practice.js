@@ -36,7 +36,22 @@ async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}
        !/^cs_test_[a-zA-Z0-9]+$/.test(s.id)||typeof s.url!=='string')return unavailable('test session details');
     const url=new URL(s.url);
     if(url.origin!=='https://checkout.stripe.com'||url.username||url.password)return unavailable('hosted domain');
-    if(!['/c/pay/'+s.id,'/pay/'+s.id].includes(url.pathname))return unavailable('session path');
+    if(url.href.includes('cs_live_')||url.pathname==='/')return unavailable('test link');
+    // A hosted path can be opaque. Verify it against a second Stripe read
+    // using only the server-created test ID, never a browser-supplied URL.
+    if(!['/c/pay/'+s.id,'/pay/'+s.id].includes(url.pathname)){
+        const read=await send('https://api.stripe.com/v1/checkout/sessions/'+s.id,{headers,redirect:'error'});
+        if(!read.ok)return unavailable('test session lookup');
+        const verified=await read.json();
+        if(verified.id!==s.id||verified.livemode!==false||verified.mode!=='subscription'||
+           verified.status!=='open'||verified.metadata?.purpose!=='balance_practice_only'||
+           verified.amount_total!==s.amount_total||verified.currency!=='aud'||!verified.url)
+            return unavailable('session confirmation');
+        const hosted=new URL(verified.url);
+        if(hosted.origin!==url.origin||hosted.username||hosted.password||hosted.pathname!==url.pathname||
+           hosted.href.includes('cs_live_'))return unavailable('hosted path confirmation');
+        return hosted.href;
+    }
     return url.href;
 }
 module.exports={testKey,hostedPreview};
