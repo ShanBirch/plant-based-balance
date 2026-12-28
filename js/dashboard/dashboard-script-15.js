@@ -1781,6 +1781,7 @@
 
     // Award a badge and show toast if new
     function awardBadge(id) {
+        if (window.isAdminViewing) return;
         const badge = BADGES.find(b => b.id === id);
         if (!badge) return;
         const isNew = earnBadge(id);

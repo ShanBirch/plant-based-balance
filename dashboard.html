@@ -3,6 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
+<script src="js/dashboard/script_part_1.js?v=2-isolated-preview"></script>
 <meta name="balance-build" content="development"/>
 <meta name="balance-shell" content="development"/>
 <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
@@ -516,7 +517,7 @@ if(window._crumb)window._crumb('deploy_v3_native=' + !!window._pbbNativeViewerAv
 </script>
 
 <!-- CRITICAL: Admin view-as localStorage isolation — runs BEFORE any other localStorage reads -->
-<script src="js/dashboard/script_part_1.js"></script>
+
 <!-- Paid-Facebook preview attribution must be available before auth-guard decides guest vs member mode. -->
 <script src="lib/onboarding-progress.js?v=13-no-app-tour"></script>
 <script defer src="js/dashboard/pbb-course-access.js?v=20261228-v2"></script>
@@ -3211,7 +3212,7 @@ if (window._pbbIsIOSSafari) {
     function _doLoadScript3() {
         if(window._crumb)window._crumb('script3_loading');
         var s = document.createElement('script');
-    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=71-native-startup';
+    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=72-account-return';
         document.head.appendChild(s);
     }
     if (window._pbbAuthIsReady) {
@@ -3222,7 +3223,7 @@ if (window._pbbIsIOSSafari) {
         }, { once: true });
     }
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=71-native-startup"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=72-account-return"><\/script>');
 }
 </script>
 
@@ -21130,7 +21131,7 @@ if (window._pbbIsIOSSafari) {
             }
 
             var s = document.createElement('script');
-        s.src = 'js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=46-parallel-nutrition';
+        s.src = 'js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=47-parallel-nutrition';
             s.dataset.pbbCalorieTracker = '1';
             s.onload = function() {
                 if (window._crumb) window._crumb('script11_loaded');
@@ -21190,7 +21191,7 @@ if (window._pbbIsIOSSafari) {
             }, window._pbbIsMealShortcutLaunch ? 250 : 2500);
         }, { once: true });
     } else {
-    document.write('<script src="js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=46-parallel-nutrition" data-pbb-calorie-tracker="1"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-11-calorie_tracker_functions.js?v=47-parallel-nutrition" data-pbb-calorie-tracker="1"><\/script>');
         document.write('<script src="js/dashboard/dashboard-script-meal-builder.js?v=6-custom-foods-community" data-pbb-meal-builder="1"><\/script>');
     }
 })();
@@ -21816,12 +21817,12 @@ if(!window._pbbIsIOSSafari) {
         window.addEventListener('pbbInitComplete', function() {
             setTimeout(function() {
                 var s = document.createElement('script');
-                s.src = 'js/dashboard/dashboard-script-15.js?v=20261101-free-challenges-10-startup-colour-policy';
+                s.src = 'js/dashboard/dashboard-script-15.js?v=20261101-free-challenges-11-startup-colour-policy';
                 document.head.appendChild(s);
             }, 3500);
         }, { once: true });
     } else {
-        document.write('<script src="js/dashboard/dashboard-script-15.js?v=20261101-free-challenges-10-startup-colour-policy"><\/script>');
+        document.write('<script src="js/dashboard/dashboard-script-15.js?v=20261101-free-challenges-11-startup-colour-policy"><\/script>');
     }
     </script>
 
@@ -22157,9 +22158,9 @@ if(!window._pbbIsIOSSafari) {
 </style>
 
 <script src="js/dashboard/pbb-deferred-pickers.js?diet_library=3&v=5-preserve-saved-allergies"></script>
-<link rel="stylesheet" href="css/dashboard/coach-workouts.css?v=2">
+<link rel="stylesheet" href="css/dashboard/coach-workouts.css?v=3">
 <dialog id="coach-workouts" aria-label="My clients"></dialog>
-<script src="js/dashboard/coach-workouts.js?v=2"></script>
+<script src="js/dashboard/coach-workouts.js?v=3"></script>
 <script src="js/dashboard/pbb-settings-navigation.js?v=4-in-app-membership"></script>
 <link rel="stylesheet" href="css/dashboard/pbb-membership.css?v=20261101-v3">
 <script src="js/dashboard/pbb-membership.js?v=20261228-first65"></script>

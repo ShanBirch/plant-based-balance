@@ -72,8 +72,13 @@
         if (client?.name) identity.append(el('span', client.email));
         head.append(identity);
         if (client) head.append(button('Switch', choose));
-        const exit = button('×', close);
-        exit.setAttribute('aria-label','Close to Settings');
+        const exit = client ? button('Back to my account', () => {
+            if (!canLeave()) return;
+            window.syncAndroidHistoryAfterSwipe?.(view.id);
+            reset();
+            window.switchAppTab('dashboard',document.querySelector('.bottom-nav .nav-item'));
+        },'cw-return') : button('×', close);
+        if (!client) exit.setAttribute('aria-label','Close to Settings');
         head.append(exit);
         const main = el('div', null, 'cw-body');
         view.replaceChildren(head, main);
@@ -148,41 +153,24 @@
             main.append(details);
         }
     }
-    // Parse the pristine dashboard, never the coach's populated DOM. No auth,
-    // native bridges, analytics, account bootstrap or service worker in the frame.
-    let shell;
-    async function dashboardShell() {
-        if (shell) return shell;
-        const response = await fetch('/dashboard.html', {credentials:'omit'});
-        if (!response.ok) throw Error('Could not load the Balance dashboard.');
-        const template = el('template');
-        template.innerHTML = await response.text();
-        const root = template.content;
-        const sharedStyles = [...root.querySelectorAll('style')].filter(n => /\.calendar-day-row|\.exercise-note-toggle|\.drop-set-container|\.cal-context|\.cal-drag-handle/.test(n.textContent)).map(n => n.outerHTML).join('');
-        root.querySelectorAll('script,iframe,object,embed,form[action],link,base,model-viewer,style').forEach(n => n.remove());
-        const selectors = ['#video-modal','#movement-tab','#view-active-workout','#view-your-workouts','#view-workout-journal-detail',
-            '#view-dashboard','#view-learning','#view-meals','#view-cycle','#view-friends','.bottom-nav'];
-        shell = sharedStyles + selectors.map(selector => {
-            const node = root.querySelector(selector);
-            if (!node) throw Error('Dashboard update required. Refresh Balance.');
-            node.remove();
-            return node.outerHTML;
-        }).join('');
-        return shell;
-    }
-
-    function frameSource(markup) {
+    // Load the complete Admin > View Account document. In the opaque frame
+    // only the data transport changes. Never give the frame a session token.
+    async function dashboardSource(id) {
+        const search = '?view_as=' + encodeURIComponent(id) + '&qa=1';
+        const response = await fetch('/dashboard.html' + search, {credentials:'omit'});
+        if (!response.ok) throw Error('Could not load Balance.');
+        const html = await response.text();
+        const loader = /<script src="js\/dashboard\/script_part_2\.js[^"]*"><\/script>/;
+        if (!loader.test(html)) throw Error('Refresh Balance to update the dashboard.');
         const theme = document.documentElement.dataset.pbbTheme === 'light' ? 'light' : 'dark';
-        const styles = ['dashboard-style-1','dashboard-style-2','pbb-premium-overlays','coach-client-view'];
-        const scripts = ['js/dashboard/coach-client-view.js','lib/balance-curriculum.js','lib/balance-course-layout.js','lib/balance-course-weeks.js','exercise_videos.js','js/dashboard/script_part_4.js',
-            'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js','js/dashboard/dashboard-script-7-video_logic.js',
-            'js/dashboard/pbb-deferred-yourworkouts.js','js/dashboard/pbb-workout-swipe-player.js'];
-        return '<!doctype html><html class="pbb-theme-' + theme + '" data-pbb-theme="' + theme + '"><head><meta charset="utf-8">' +
-            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; style-src \'unsafe-inline\' ' +
-            location.origin + '; script-src ' + location.origin + '; script-src-attr \'unsafe-inline\'; img-src data: blob: https:; media-src blob: https:; font-src data: https:">' +
-            styles.map(name => '<link rel="stylesheet" href="/css/dashboard/' + name + '.css?v=client2">').join('') +
-            '<link rel="stylesheet" href="/css/balance-course-layout.css?v=1"></head><body><div class="container">' + markup + '</div>' + '<div id="client-status" role="status" hidden></div>' +
-            scripts.map(name => '<script src="/' + name + '?v=client2"></script>').join('') + '</body></html>';
+        const policy = "default-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; " +
+            "script-src 'unsafe-inline' " + location.origin + "; style-src 'unsafe-inline' https:; img-src data: blob: https:; media-src blob: https:; font-src data: https:";
+        return html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
+            '<script src="/js/dashboard/coach-client-view.js?v=3" data-search="' + search + '" data-theme="' + theme + '"></script>')
+            .replace(loader,'<script src="/lib/supabase.js?v=20261221-coach-identity"></script><script src="/lib/auth-guard.js?v=client3"></script>')
+            .replace(/<script src="js\/dashboard\/coach-workouts.js[^"]*"><\/script>/,'')
+            .replaceAll('dated-workouts&coach=1','dated-workouts&coach=3')
+            .replace('</body>','<link rel="stylesheet" href="/css/dashboard/coach-client-view.css?v=3"></body>');
     }
 
     function openClient(client) {
@@ -193,7 +181,15 @@
             frame.title = 'Balance · ' + (client.name || client.email);
             frame.setAttribute('sandbox','allow-scripts');
             frame.referrerPolicy = 'no-referrer';
-            frame.srcdoc = frameSource(await dashboardShell());
+            const [source,session,...sections] = await Promise.all([
+                dashboardSource(client.id), window.supabaseClient.auth.getSession(),
+                ...['dashboard','learning','meals','friends'].map(tab => request({action:'tab',client:client.id,tab}))
+            ]);
+            const user = session.data?.session?.user;
+            if (user?.id !== coach || sections.some(r => r.id !== client.id)) throw Error('Client mismatch.');
+            data.viewer = {id:user.id,email:user.email};
+            Object.assign(data,...sections.map(r => r.data));
+            frame.srcdoc = source;
             if (current !== revision || !allowed()) return;
             const channel = new MessageChannel();
             port = channel.port1;
@@ -203,23 +199,10 @@
             }, {once:true});
             port.onmessage = async ({data:msg}) => {
                 if (current !== revision || !allowed() || msg.client !== client.id) return;
+                if (msg.type === 'ready') { clearTimeout(timeout); return; }
                 if (msg.type === 'active') { dirty = true; return; }
                 if (msg.type === 'cancel') {
                     if (canLeave()) openClientAfterDiscard();
-                    return;
-                }
-                if (msg.type === 'tab') {
-                    try {
-                        const result = await request({action:'tab',tab:msg.tab,client:client.id});
-                        if (msg.tab === 'dashboard' && window.calculateLevel && window.getLevelTitle) {
-                            const level = window.calculateLevel(result.data.points.lifetime_points);
-                            result.data.level = {...level,title:window.getLevelTitle(level.level)};
-                        }
-                        if (current === revision && result.id === client.id && allowed())
-                            channel.port1.postMessage({tab:msg.tab, data:result.data});
-                    } catch (err) {
-                        if (current === revision) channel.port1.postMessage({tab:msg.tab,error:err.message});
-                    }
                     return;
                 }
                 if (msg.type !== 'finish' || saving || !dirty) return;
@@ -248,6 +231,11 @@
                 }
             };
             function openClientAfterDiscard() { dirty = false; openClient(client); }
+            const timeout = setTimeout(() => {
+                if (current !== revision || dirty) return;
+                const error = screen(client);
+                error.append(el('p','Could not open the client dashboard.'),button('Try again',() => openClient(client)));
+            },30000);
             main.classList.add('cw-frame');
             main.replaceChildren(frame);
         });

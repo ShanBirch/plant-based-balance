@@ -57,7 +57,8 @@ async function readTab(id, tab) {
         }
         case 'learning': {
             const [progress] = await query('user_learning_progress?select=total_lessons_completed,total_xp_from_learning,lessons_completed,modules_completed,units_completed,current_streak:current_learning_streak,longest_streak:longest_learning_streak' + user);
-            return {progress:progress || {total_lessons_completed:0, lessons_completed:[]}};
+            const [journey] = await query('social_journey_progress?select=user_id,journey_version,current_week,week_started_at,onboarding_complete,completed_task_ids,settings' + user + '&limit=1');
+            return {journey,progress:progress || {total_lessons_completed:0, lessons_completed:[]}};
         }
         case 'friends': {
             // Only posts visible to both accounts. Omit viewer state, emails and private interactions.
@@ -68,16 +69,17 @@ async function readTab(id, tab) {
             return {posts:feed.filter(p => ids.has(p.story_id))};
         }
         case 'meals': {
-            const [[plan], logs] = await Promise.all([
+            const [[plan], logs, nutrition] = await Promise.all([
                 query('ai_generated_meal_plans?select=id,plan_name,plan_description,current_week,weekly_release_start,generated_at,calorie_goal,protein_goal_g,status' + user + '&status=eq.active&order=created_at.desc&limit=1'),
-                query('meal_logs?select=meal_type,meal_description,calories,protein_g,carbs_g,fat_g' + user + '&meal_date=eq.' + today())
+                query('meal_logs?select=meal_date,meal_time,meal_type,meal_description,calories,protein_g,carbs_g,fat_g,fiber_g' + user + '&meal_date=eq.' + today()),
+                query('daily_nutrition?select=nutrition_date,total_calories,total_protein_g,total_carbs_g,total_fat_g,total_fiber_g,meal_count,calorie_goal,protein_goal_g,carbs_goal_g,fat_goal_g' + user + '&order=nutrition_date.desc&limit=31')
             ]);
-            if (!plan) return {logs};
+            if (!plan) return {logs,nutrition};
             const [meals,weeks] = await Promise.all([
                 query('ai_generated_meals?select=*&plan_id=eq.' + plan.id + '&order=week_number,day_of_week,meal_slot'),
                 query('ai_meal_plan_weeks?select=week_number,theme,theme_description&plan_id=eq.' + plan.id)
             ]);
-            return {plan, meals, weeks, logs};
+            return {plan, meals, weeks, logs,nutrition};
         }
         default: return null;
     }
@@ -161,7 +163,7 @@ exports.handler = async event => {
         const id = body?.client;
         const roster = body?.action === 'list';
         if (!roster && (typeof id !== 'string' || !uuid.test(id) || id === coach.id)) return fail(400, 'Invalid client.');
-        const links = await query('coach_clients?select=client:users!coach_clients_client_id_fkey(id,name,email)' +
+        const links = await query('coach_clients?select=client:users!coach_clients_client_id_fkey(id,name,email,profile_photo,sex,program_start_date,onboarding_complete)' +
             '&status=eq.active&coach_id=eq.' + coach.id + (roster ? '' : '&client_id=eq.' + id));
         const clients = links.map(l => l.client).filter(c => c && c.id !== coach.id);
         if (roster) return reply(200, {clients});

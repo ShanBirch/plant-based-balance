@@ -19,19 +19,32 @@
     ];
 
     if (isViewAs) {
-        // ENTERING view-as mode: backup admin's localStorage, then clear
-        // Only create backup if one doesn't already exist — prevents overwriting
-        // the admin's original data when navigating between viewed users
-        if (!localStorage.getItem(ADMIN_BACKUP_KEY)) {
-            var backup = {};
-            USER_KEYS.forEach(function(k) {
-                var v = localStorage.getItem(k);
-                if (v !== null) backup[k] = v;
-            });
-            localStorage.setItem(ADMIN_BACKUP_KEY, JSON.stringify(backup));
+        // A client preview may coexist with the coach dashboard in another
+        // tab. Keep all application state in this document except SDK auth.
+        var store = window.localStorage;
+        var authKey = 'sb-hzapaorxqboevxnumxkv-auth-token';
+        function memoryStorage(auth) {
+            var values = new Map();
+            return {
+                get length() { return values.size; },
+                key: function(i) { return Array.from(values.keys())[i] || null; },
+                getItem: function(k) { return auth && k === authKey ? store.getItem(k) : values.get(k) ?? null; },
+                setItem: function(k,v) { if (auth && k === authKey) store.setItem(k,v); else values.set(k,String(v)); },
+                removeItem: function(k) { if (auth && k === authKey) store.removeItem(k); else values.delete(k); },
+                clear: function() { values.clear(); }
+            };
         }
-        USER_KEYS.forEach(function(k) { localStorage.removeItem(k); });
-        sessionStorage.clear();
+        Object.defineProperty(window,'localStorage',{value:memoryStorage(true)});
+        Object.defineProperty(window,'sessionStorage',{value:memoryStorage(false)});
+        localStorage.setItem('pwa_banner_dismissed_v2','true');
+        var theme = store.getItem('userThemePreference');
+        if (theme) localStorage.setItem('userThemePreference',theme);
+        // Dashboard overlays normally add history entries. Never leave a
+        // browsable stack of the viewed account behind after returning.
+        history.pushState = history.replaceState.bind(history);
+        window.addEventListener('pageshow',function(e) {
+            if (e.persisted) location.replace('/dashboard.html');
+        });
     } else if (localStorage.getItem(ADMIN_BACKUP_KEY)) {
         // RETURNING from view-as mode: restore admin's localStorage
         try {

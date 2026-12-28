@@ -12,3 +12,19 @@ test('mobile admin client banner clears both nonzero and zero-reported safe area
   assert.match(css, /#admin-view-banner[\s\S]*padding-bottom: max\(10px, env\(safe-area-inset-bottom, 0px\)\)/);
   assert.match(dashboard, /dashboard-style-1\.css\?v=(?:9[1-9]|[1-9]\d{2,})[-\w]*/);
 });
+
+test('both previews provide a visible return without closing the browser or changing auth', () => {
+  const startup = fs.readFileSync(path.join(root,'js/dashboard/dashboard-script-3-1_get_user_data.js'),'utf8');
+  const host = fs.readFileSync(path.join(root,'js/dashboard/coach-workouts.js'),'utf8');
+  const styles = fs.readFileSync(path.join(root,'css/dashboard/coach-workouts.css'),'utf8');
+  assert.match(startup,/Back to my account[\s\S]*location.replace\('\/dashboard.html'\)/);
+  assert.match(host,/Back to my account[\s\S]*reset\(\);[\s\S]*switchAppTab\('dashboard'/);
+  assert.match(styles,/#admin-view-banner button[\s\S]*-webkit-text-fill-color:#241804!important/);
+  assert.match(host,/view_as=[\s\S]*&qa=1/);
+  assert.match(host,/setAttribute\('sandbox','allow-scripts'\)/);
+  assert.doesNotMatch(host,/allow-same-origin|signOut|template.innerHTML/);
+});
+
+test('expired starter offers explicit account selection', () => {
+  assert.match(fs.readFileSync(path.join(root,'free-starter.html'),'utf8'),/login.html\?switch_account=1&redirect=%2Fdashboard.html/);
+});

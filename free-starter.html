@@ -16,8 +16,15 @@ const token = new URLSearchParams(location.hash.slice(1)).get('invite') || sessi
 if (location.hash.includes('retry=')) document.getElementById('error').textContent = 'Your invitation could not be confirmed. Try again, or ask Shannon to check it.';
 if (location.hash.includes('expired=')) {
   document.getElementById('error').textContent = 'Your free coaching period has finished. Message Shannon if you would like to continue coaching.';
-  document.getElementById('start').disabled = true;
-  document.getElementById('start').textContent = 'Your free coaching has finished';
+  document.getElementById('start').hidden = true;
+  document.querySelector('h1').textContent = 'Your free coaching has finished';
+  document.querySelectorAll('h1 ~ p:not(#error)').forEach(node => node.hidden = true);
+  const recovery = document.querySelector('small');
+  const link = recovery.querySelector('a');
+  link.href = '/login.html?switch_account=1&redirect=%2Fdashboard.html';
+  link.textContent = 'Sign in with a different account';
+  link.style.cssText = 'display:block;padding:14px 0;font-weight:700;font-size:17px';
+  recovery.replaceChildren('This browser may be signed in to another Balance account.', link);
 }
 document.getElementById('start').onclick = function () {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {

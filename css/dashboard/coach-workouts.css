@@ -48,10 +48,25 @@ html[data-pbb-theme] #coach-workouts :is(p, span, button:disabled) {
 html[data-pbb-theme] #coach-workouts :is(small, [role="alert"]) {
     color:var(--gold) !important; -webkit-text-fill-color:var(--gold) !important;
 }
-#coach-workouts .cw-frame { padding:0; overflow:hidden; flex:1; width:100%; max-width:1040px }
+#coach-workouts .cw-frame { padding:0; overflow:hidden; flex:1; width:100%; max-width:none }
 #coach-workouts iframe { border:0; display:block; width:100%; height:100% }
-#coach-workouts:has(.cw-frame) { padding-inline:max(0px,env(safe-area-inset-left,0px)) max(0px,env(safe-area-inset-right,0px)) }
-#coach-workouts:has(.cw-frame) header { padding-inline:12px }
-@media (max-height:450px) {
-    #coach-workouts:has(.cw-frame) header small, #coach-workouts:has(.cw-frame) header span { display:none }
+#coach-workouts:has(.cw-frame) { padding:max(42px,env(safe-area-inset-top,0px)) max(0px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(0px,env(safe-area-inset-left,0px)) }
+#coach-workouts:has(.cw-frame) header {
+    position:absolute; z-index:1; top:max(42px,env(safe-area-inset-top,0px)); left:50%;
+    transform:translateX(-50%); width:max-content; max-width:calc(100% - 12px); gap:0; padding:0;
+    border-radius:24px; background:var(--card); box-shadow:0 1px 6px #0003;
+}
+#coach-workouts:has(.cw-frame) header :is(small,span) { display:none }
+#coach-workouts:has(.cw-frame) header strong { font-size:13px; padding-left:10px }
+#coach-workouts:has(.cw-frame) header button { font-size:13px; min-height:44px; padding:4px 8px; border:0; border-radius:22px }
+
+html body #admin-view-banner {
+    z-index:2147483647!important; box-sizing:border-box; gap:6px!important;
+    padding:max(42px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px))!important;
+}
+html body #admin-view-banner strong { color:white!important; -webkit-text-fill-color:white!important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+html body #admin-view-banner button, html body #coach-workouts button.cw-return {
+    background:#ffdf94!important; color:#241804!important; -webkit-text-fill-color:#241804!important;
+    font:700 13px/1.25 system-ui,sans-serif!important; min-height:44px; padding:6px 10px;
+    flex:none; border:none; border-radius:22px; cursor:pointer;
 }

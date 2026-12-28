@@ -16976,6 +16976,8 @@ async function renderMovementView() {
     todayDiv.onclick = () => {
         if (!isCurrent() || dateStr !== getLocalDateString()) return renderMovementView();
         if (scheduledSwap) return window.openCalendarWorkout(calDayIndex, dateStr);
+        if (heroInlineWorkout) return startInlineWorkout(heroInlineWorkout);
+        if (window.balanceClientFrame) return showToast('No assigned strength workout today. Check Calendar.');
         eval(heroOnclick);
     };
     todayDiv.style.cssText = "cursor:pointer; position:relative; height:180px; border-radius:24px; overflow:hidden; box-shadow:0 8px 25px rgba(0,0,0,0.1); background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);";

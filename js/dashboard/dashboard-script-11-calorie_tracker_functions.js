@@ -4534,6 +4534,7 @@ async function saveMealLog(mealData) {
 
 // Manually recalculate and update daily nutrition totals
 async function recalculateDailyNutrition(targetDate) {
+    if (window.isAdminViewing) return;
     try {
         if (!window.supabaseClient) { console.log('Supabase not initialized'); return; }
         const userId = window.currentUser?.id;

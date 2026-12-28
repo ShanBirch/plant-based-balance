@@ -11,192 +11,68 @@
             removeItem:key => values.delete(key),clear:() => values.clear()
         }});
     }
-    window.isAdminViewing = true;
-    window.balanceClientFrame = true;
-    window.WORKOUT_DB = {};
-    window.getLocalDateString = (date = new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Brisbane'}).format(date);
+    // No worker, offline cache or device integrations in the preview realm.
+    delete Navigator.prototype.serviceWorker;
+    localStorage.setItem('pwa_banner_dismissed_v2','true');
+    const {search,theme} = document.currentScript.dataset;
+    let resolveReady;
+    const ready = new Promise(resolve => { resolveReady = resolve; });
+    window.balanceClientFrame = Object.freeze({search,ready});
+    localStorage.setItem('userThemePreference',theme);
     const byId = id => document.getElementById(id);
-    const one = selector => document.querySelector(selector);
-    const tabs = ['dashboard','meals','movement-tab','learning','cycle','friends'];
-    let port, snapshot, active, current, waiting, noticeTimer;
+    let port, snapshot, current, waiting;
     const send = msg => port.postMessage({...msg,client:snapshot.client.id});
-    function status(text) {
-        const box = byId('client-status');
-        box.hidden = !text;
-        box.textContent = text;
-        clearTimeout(noticeTimer);
-        noticeTimer = setTimeout(() => box.hidden = true,5000);
-    }
-    function shortcut(text, action) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'client-shortcut';
-        b.textContent = text;
-        b.onclick = action;
-        return b;
-    }
-    function tabButton(tab) { return one('.bottom-nav [onclick*="\'' + tab + '\'"]'); }
-    function open(tab) {
-        if (!tabs.includes(tab) || current) return;
-        active = tab;
-        document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.toggle('active',b === tabButton(tab)));
-        hideAllAppViews();
-        const page = byId(tab === 'movement-tab' ? tab : 'view-' + tab);
-        page.classList.add('active');
-        page.style.display = 'block';
-        page.scrollTop = 0;
-        window.scrollTo(0,0);
-        one('.bottom-nav').style.display = 'flex';
-        status('');
-        if (tab === 'movement-tab') return movement().catch(report);
-        if (tab === 'cycle') {
-            if (!snapshot.program) {
-                byId('calendar-period-heading').textContent = 'No active program';
-                byId('calendar-view-toggle')?.remove();
-                return;
-            }
-            switchCalendarView('weekly');
-            renderWeeklyCalendar();
-            byId('calendar-period-heading').textContent = snapshot.program.program_name;
-            document.querySelectorAll('.calendar-day-row').forEach((row,i) => {
-                const date = new Date();
-                date.setDate(date.getDate() - (date.getDay()+6)%7 + i);
-                const w = getReplacementForDay(i,date)?.replacement_workout || snapshot.program.weekly_schedule[getWorkoutSourceDayIndex(i)]?.workout;
-                const cell = row.querySelector('.cal-context');
-                if (!w?.exercises.length) { cell.onclick = null; return; }
-                const preview = document.createElement('details');
-                const title = document.createElement('summary');
-                title.textContent = 'Preview';
-                preview.append(title);
-                for (const ex of w.exercises) {
-                    const line = document.createElement('p');
-                    line.textContent = [ex.name,ex.sets && ex.sets + ' sets',ex.reps,ex.coachCue].filter(Boolean).join(' · ');
-                    preview.append(line);
-                }
-                row.after(preview);
-            });
-            return;
-        }
-        status('Loading…');
-        send({type:'tab',tab});
-    }
-    function report(err) {
-        console.error(err);
-        status('Could not display this section. Reopen the tab to retry.');
-    }
+    const status = text => window.showToast(text);
+    const report = err => { console.error(err); status('Could not open workout. Try again.'); };
 
-    async function movement() {
-        const grid = byId('movement-grid-container');
-        grid.replaceChildren();
-        const plan = snapshot.program;
-        if (plan) {
-            await renderMovementView();
-            const highlight = byId('today-workout-card');
-            if (highlight && !getReplacementForDay((new Date().getDay()+6)%7)) {
-                highlight.onclick = () => window._pbbTodayInlineWorkout ?
-                    startInlineWorkout(window._pbbTodayInlineWorkout) : open('cycle');
+    // Read-only transport for the standard dashboard helpers. Never forward
+    // table names, filters or RPCs to the host. It owns the only write path.
+    const denied = {data:null,error:{message:'Read only in client view'}};
+    const tables = new Map();
+    function from(table) {
+        let rows = tables.get(table) || [], single = false, write = false;
+        const query = {
+            select() { return this; },
+            eq(key,value) {
+                rows = rows.filter(row => !(key in row) || row[key] === value);
+                return this;
+            },
+            single() { single = true; return this; },
+            then(resolve,reject) {
+                const data = single ? rows[0] || null : rows;
+                return Promise.resolve(write ? denied : {data:structuredClone(data),error:null,count:rows.length}).then(resolve,reject);
             }
-            grid.prepend(shortcut(plan.program_name + ' · View program ›', () => open('cycle')));
-        } else {
-            grid.append(shortcut('No active workout program', () => open('cycle')));
-        }
-        if (!byId('previous-workouts-card')) grid.append(shortcut('Previous workouts',openYourWorkouts));
+        };
+        query.maybeSingle = query.single;
+        for (const op of ['insert','update','upsert','delete']) query[op] = () => { write = true; return query; };
+        for (const op of ['limit','order','range','in','not','neq','gt','gte','lt','lte','is','or','ilike','contains','filter','match','abortSignal'])
+            query[op] = () => query;
+        return query;
     }
-
-    function loadScript(file) {
-        return new Promise((resolve,reject) => {
-            const script = document.createElement('script');
-            script.src = file;
-            script.onload = resolve;
-            script.onerror = reject;
-            document.head.append(script);
-        });
-    }
-    let courseScript, feedScript;
-    async function showTab(tab,data) {
-        if (tab !== active) return;
-        status('');
-        if (tab === 'dashboard') {
-            const p = data.points;
-            const goals = byId('weekly-goals-card');
-            if (data.goals?.selected_goals?.length) {
-                goals.replaceChildren();
-                const title = document.createElement('strong');
-                title.textContent = 'Weekly goals · ' + (data.goals.completed_count || 0) + ' of ' + data.goals.selected_goals.length;
-                goals.append(title);
-                for (const goal of data.goals.selected_goals) {
-                    const line = document.createElement('p');
-                    line.textContent = [goal.label,goal.target,goal.unit].filter(Boolean).join(' ');
-                    goals.append(line);
-                }
-                goals.style.setProperty('display','block','important');
-            }
-            byId('home-welcome-title').textContent = snapshot.client.name || 'Home';
-            byId('home-welcome-date').textContent = new Date().toLocaleDateString('en-AU',{dateStyle:'full'});
-            byId('tamagotchi-streak').textContent = p.current_streak || 0;
-            if (data.level) {
-                byId('balance-level-number').textContent = data.level.level;
-                byId('balance-level-rank').textContent = data.level.title;
-                byId('balance-level-xp-fill').style.width = data.level.progress + '%';
-            } else byId('balance-level-number').parentElement.parentElement.hidden = true;
-            byId('balance-level-xp-text').textContent = (p.lifetime_points || 0) + ' XP';
-            byId('daily-workout-trend-card').style.setProperty('display','block','important');
-            byId('daily-workout-trend-text').textContent = (p.total_workouts_logged || 0) + ' workouts · ' + (p.total_meals_logged || 0) + ' meals logged';
-            byId('daily-workout-trend-card').onclick = () => open('movement-tab');
-            return;
-        }
-        if (tab === 'learning') {
-            await (courseScript ||= loadScript('/lib/learning-inline.js?v=20261204-quiz-only'));
-            await window._pbbLearningContentReady;
-            window.supabaseClient.rpc = async name => {
-                if (name !== 'get_learning_summary') throw Error('Read only');
-                return {data:data.progress};
-            };
-            await initLearning();
-            byId('learning-content').inert = true;
-            return;
-        }
-        if (tab === 'friends') {
-            await (feedScript ||= loadScript('/lib/stories.js?v=client2'));
-            dbHelpers.stories = {getNetworkStories:async () => data.posts,getBulkReactions:async () => []};
-            await loadPhotoFeed('friends-photo-feed','friends-feed-empty');
-            return;
-        }
-        if (tab === 'meals') {
-            const logs = data.logs || [];
-            let text = byId('client-meal-totals');
-            if (!text) {
-                text = document.createElement('p');
-                text.id = 'client-meal-totals';
-                byId('meals-content-container').before(text);
-            }
-            text.textContent = 'Today · ' + logs.length + (logs.length === 1 ? ' meal · ' : ' meals · ') + Math.round(logs.reduce((n,r) => n + Number(r.calories),0)) + ' kcal';
-            if (logs.length) {
-                const details = document.createElement('details');
-                const summary = document.createElement('summary');
-                summary.textContent = 'Logged meals';
-                details.append(summary);
-                for (const log of logs) {
-                    const line = document.createElement('p');
-                    line.textContent = [log.meal_type,log.meal_description,Math.round(log.calories) + ' kcal'].filter(Boolean).join(' · ');
-                    details.append(line);
-                }
-                text.append(details);
-            }
-            byId('today').style.display = 'none';
-            byId('meal-plan-store').style.display = 'block';
-            byId('meal-plan-store').classList.add('active');
-            if (!data.plan) { text.append(' · No active meal plan'); return; }
-            const numbers = [...new Set([...data.weeks,...data.meals].map(m => m.week_number))].sort((a,b) => a-b);
-            _aiMealPlanCache = {...data.plan,weeks:numbers.map(week_number => ({
-                week_number,...data.weeks.find(w => w.week_number === week_number),
-                days:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((day_name,day_of_week) => ({
-                    day_name,day_of_week,meals:data.meals.filter(m => m.week_number === week_number && m.day_of_week === day_of_week)
-                }))
-            }))};
-            showAiPlanLoaded(_aiMealPlanCache);
-        }
-    }
+    window.fetch = async input => {
+        const url = new URL(input.url || input,document.baseURI);
+        if (url.pathname === '/.netlify/functions/learn-action-review' &&
+            url.searchParams.get('course_preview') === '1' && url.searchParams.get('client_id') === snapshot?.client.id)
+            return Response.json({journey:snapshot.journey || null});
+        return Response.json({error:'View only'},{status:403});
+    };
+    window.supabase = {createClient:() => ({
+        from,
+        auth:{
+            async getUser() { await ready; return {data:{user:snapshot.viewer}}; },
+            async getSession() { await ready; return {data:{session:{user:snapshot.viewer}}}; },
+            onAuthStateChange:() => ({data:{subscription:{unsubscribe(){}}}})
+        },
+        async rpc(name) {
+            await ready;
+            if (name === 'my_balance_courses_locked') return {data:true};
+            if (name === 'get_learning_summary') return {data:snapshot.progress};
+            if (name === 'get_network_active_stories') return {data:snapshot.posts};
+            return denied;
+        },
+        channel:() => ({on(){return this;},subscribe(){return this;},unsubscribe(){}}),
+        removeChannel(){}
+    })};
 
     function installLogger() {
         const start = window.startInlineWorkout;
@@ -264,36 +140,29 @@
                 line.textContent = note ? row.exercise_name + ' · ' + note : row.template_data.session_note;
                 byId('journal-detail-body').append(line);
             }
-            byId('journal-detail-body').prepend(shortcut('Movement',() => open('movement-tab')));
         };
-        window.closeYourWorkouts = () => open('movement-tab');
-        window.closeWorkoutJournalDetail = window.closeYourWorkouts;
-        byId('view-your-workouts').prepend(shortcut('Movement',window.closeYourWorkouts));
     }
 
     addEventListener('message',event => {
         if (port || event.source !== parent || event.data?.type !== 'balance-client' || !event.ports[0]) return;
         snapshot = event.data.data;
+        if (snapshot.client.id !== new URLSearchParams(search).get('view_as')) return;
         port = event.ports[0];
         port.onmessage = ({data:msg}) => {
-            if (msg.tab) {
-                if (msg.error) return status(msg.error);
-                return showTab(msg.tab,msg.data).catch(report);
-            }
             waiting = false;
             byId('view-active-workout').inert = false;
             if (msg.error) status(msg.error);
         };
-        window.currentUser = {id:snapshot.client.id,name:snapshot.client.name};
-        window.adminViewUserId = snapshot.client.id;
-        window.getUserProfile = async () => window.currentUser;
-        window.supabaseClient = Object.create(null);
-        window.dbHelpers = {
-            customPrograms:{getActive:async () => snapshot.program},
-            workouts:{getHistory:async () => snapshot.history,getCustomWorkouts:async () => []},
-            quizResults:{getLatest:async () => null},checkins:{get:async () => null},
-            personalBests:{getForExercises:async () => ({})}
-        };
+        const {client,program,history,goals,points,plan,logs,weeks,meals,progress} = snapshot;
+        for (const [table,rows] of Object.entries({
+            users:[client],custom_workout_programs:[program],workouts:history,weekly_goals:[goals],
+            user_points:[points],ai_generated_meal_plans:[plan],daily_nutrition:snapshot.nutrition,meal_logs:logs,ai_meal_plan_weeks:weeks,
+            ai_generated_meals:meals,user_learning_progress:[progress],workout_replacements:program?.replacements
+        })) tables.set(table,(rows || []).filter(Boolean));
+        dbHelpers.customPrograms.getActive = async () => program;
+        dbHelpers.workouts.getHistory = async () => history;
+        dbHelpers.stories.getNetworkStories = async () => snapshot.posts;
+        dbHelpers.stories.getBulkReactions = async () => [];
         for (const slot of snapshot.program?.weekly_schedule || []) {
             if (!slot.workout) continue;
             slot.workout.clientSlot = slot.key;
@@ -316,25 +185,32 @@
         window.setExerciseSwitchContext = () => {};
         window.saveExerciseNote = () => {};
         window.maybeBuildWeeklyPlanAtWeekEnd = () => {};
-        window.loadAiMealPlanLoggedTypes = async () => [];
-        window.showToast = status;
-        window.switchAppTab = open;
-        window.openCalendarActionModal = (index,name,date) => {
-            const workout = getReplacementForDay(index,date)?.replacement_workout ||
-                snapshot.program?.weekly_schedule[getWorkoutSourceDayIndex(index,date)]?.workout;
-            if (workout?.exercises?.length) return openCalendarWorkout(index,date);
-            status('No assigned sets on that day.');
-        };
+        window.checkAllBadges = async () => {};
         window.attachCalendarDayDrag = () => {};
         installLogger();
-        open('movement-tab');
+        resolveReady();
     });
-    // Only allow navigation, passive browsing and the active logger controls.
-    document.addEventListener('click', e => {
-        const target = e.target;
-        if (target.closest('a,form') || !target.closest('.bottom-nav,#movement-grid-container,#daily-workout-trend-card,.client-shortcut,.cal-context,#view-active-workout,.balance-workout-history-item,#ai-plan-day-tabs,#ai-plan-week-tabs,#ai-plan-meals-list,#calendar-view-toggle,#monthly-calendar,#weekly-calendar details,#client-meal-totals details,#video-modal')) {
+    window.addEventListener('pbbInitComplete', () => {
+        if (!snapshot || !window.isAdminViewing || window.currentUser?.id !== snapshot.client.id) return;
+        send({type:'ready'});
+        switchAppTab('movement-tab',document.querySelector('.bottom-nav [onclick*="movement-tab"]'));
+    },{once:true});
+
+    // Keep normal browsing, drilldowns, scrolling and swipe handlers intact.
+    document.addEventListener('click',e => {
+        const control = e.target.closest('[onclick],button,a,input,textarea');
+        if (!control) return;
+        const action = (control.getAttribute('onclick') || '') + ' ' + control.id;
+        if (control.matches('.course-path-card-open') && window.BalanceCourseAccess?.locked()) {
             e.preventDefault();
             e.stopImmediatePropagation();
+            return status('Course catalogue only in account preview.');
+        }
+        if (control.closest('a,form,.profile-icon,.header-msg-icon') ||
+            /message|chat|payment|checkout|subscription|logout|profile|purchase|postStory|reaction|comment|upload|share|saveMeal|logMeal|completeLesson|submitQuiz|startActiveWorkout|startLibraryWorkout|editProgram|deleteExercise|addExercise|swapExercise|openLogActivity/i.test(action)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            status('View only. You can log assigned workouts.');
         }
     },true);
 })();
