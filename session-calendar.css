@@ -9,3 +9,9 @@
 .session-actions button:disabled{opacity:.55}
 @media(max-width:440px){.session-grid button{font-size:14px}.session-grid .shared-booking-dates{grid-template-columns:repeat(auto-fit,minmax(42px,1fr))}}
 @media(max-width:360px){.session-grid .shared-booking-dates{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.session-grid .session-nav{align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:4px}
+.session-grid .session-nav button{padding:6px 9px;min-width:60px}
+.session-grid button:disabled{opacity:.5;cursor:default;background:transparent;color:inherit;border-color:#aaa}
+.session-grid .date-range{text-align:center;font-size:15px;font-weight:700}
+.session-grid .date-hint{font-size:14px;line-height:1.45;margin:7px 0}
+@media(max-width:400px){.session-grid .date-range{font-size:13px}.session-grid .session-nav button{font-size:13px;padding:5px 3px;min-width:50px}}

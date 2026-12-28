@@ -88,22 +88,25 @@
     function renderDates(dayStarts) {
         const dayList = [...dayStarts.keys()];
         const slice = dayList.slice(page * datesPerPage, (page + 1) * datesPerPage);
-        const first = dayStarts.get(slice[0])?.[0];
-        const last = dayStarts.get(slice.at(-1))?.[0];
+        const first = dayStarts.get(slice[0])?.[0] || (slice.length?slice[0]+'T00:00:00Z':null);
+        const last = dayStarts.get(slice.at(-1))?.[0] || (slice.length?slice.at(-1)+'T00:00:00Z':null);
         const from = first ? monthLabel.format(new Date(first)) : "";
         const to = last ? monthLabel.format(new Date(last)) : "";
-        byId("tweed-date-range").textContent = from === to ? from : from + " – " + to;
+        byId("tweed-date-range").textContent = recurring()&&first&&last
+            ? dayFormat.format(new Date(first))+' – '+dayFormat.format(new Date(last))
+            : from === to ? from : from + " – " + to;
         earlier.disabled = sending || page === 0;
         later.disabled = sending || (page + 1) * datesPerPage >= dayList.length;
         const chosenDays = new Set(selected.map(visit => dayFor(visit.start)));
         dates.replaceChildren(...slice.map(day => {
-            const start = new Date(dayStarts.get(day)[0]);
+            const start = new Date(dayStarts.get(day)[0] || day+'T00:00:00Z');
             const button = document.createElement("button");
             const number = document.createElement("strong");
             const chosen = chosenDays.has(day);
             button.type = "button";
             button.className = "booking-date-button";
             button.dataset.day = day;
+            button.disabled = !dayStarts.get(day).length;
             button.classList.toggle("active", activeDay === day);
             button.classList.toggle("has-session", chosen);
             button.setAttribute("aria-pressed", String(activeDay === day));
@@ -118,7 +121,7 @@
         const starts = dayStarts.get(activeDay) || [];
         byId("tweed-time-heading").textContent = starts.length
             ? dayFormat.format(new Date(starts[0])) + " · NSW time"
-            : "Choose a date to see available times.";
+            : recurring()? "Choose a date. Grey days are unavailable." : "Choose a date to see available times.";
         const chosen = new Set(selected.map(visit => visit.start));
         const offered = starts.filter(start => chosen.has(start) || sessionsFit([...selected, { start, kind: sessionType.value }]));
         more.hidden = offered.length <= previewTimes;
@@ -135,7 +138,7 @@
             button.textContent = timeFormat.format(new Date(start));
             button.classList.toggle("active", picked);
             button.setAttribute("aria-pressed", String(picked));
-            if (!picked && selected.length === count()) button.setAttribute("aria-disabled", "true");
+            if (!picked && selected.length === count() && !(recurring()&&count()===1)) button.setAttribute("aria-disabled", "true");
             return button;
         }));
     }
@@ -180,6 +183,7 @@
     function render(focus) {
         if (!availability) return;
         const dayStarts = new Map();
+        if(recurring())for(const day of window.sessionCalendar.range(true).dates)dayStarts.set(dayFor(day),[]);
         for (const start of visibleStarts()) {
             const day = dayFor(start);
             if (!dayStarts.has(day)) dayStarts.set(day, []);
@@ -187,7 +191,7 @@
         }
         page = Math.max(0, Math.min(page, Math.ceil(dayStarts.size / datesPerPage) - 1));
         calendar.hidden = !dayStarts.size;
-        if (!dayStarts.size) status.textContent = recurring() ? "No first-week times available. Choose a style to see coaching options or try again later." : "No times are available right now. Email Shannon to find a time.";
+        if (![...dayStarts.values()].some(day=>day.length)) status.textContent = recurring() ? "No first-week times available. Choose a style to see coaching options or try again later." : "No times are available right now. Email Shannon to find a time.";
         renderDates(dayStarts);
         renderTimes(dayStarts);
         renderSelected();
@@ -248,8 +252,9 @@
             const data = await response.json();
             if (!data.calendarConnected || !Array.isArray(data.slots)) throw Error();
             const slots = new Map();
+            const period=recurring()?window.sessionCalendar.range(true):null;
             for (const { start, end } of data.slots) {
-                if(recurring()&&Date.parse(end)+900000>Date.now()+604800000)continue;
+                if(period&&(Date.parse(start)<period.start||Date.parse(end)+900000>period.until))continue;
                 if (typeof start === "string" && Number.isFinite(Date.parse(start)) && Date.parse(end) > Date.parse(start)) {
                     slots.set(start, { end: Date.parse(end) });
                 }
@@ -337,8 +342,8 @@
         if (!start) return;
         const focus = '[data-start="' + start + '"]';
         if (selected.some(visit => visit.start === start)) return removeVisit(start, focus);
-        if (selected.length === count()) return;
-        const visits = ordered([...selected, { start, kind: sessionType.value }]);
+        if (selected.length === count() && !(recurring()&&count()===1)) return;
+        const visits = ordered([...(recurring()&&count()===1?[]:selected), { start, kind: sessionType.value }]);
         if (!sessionsFit(visits)) return;
         selected = visits;
         error.textContent = "";

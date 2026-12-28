@@ -32,7 +32,7 @@
    const res=await fetch('/api/booking?source='+item.source,{cache:'no-store'});
    const data=await res.json();
    if(!data.ok||!data.calendarConnected)throw Error();
-   const {draw,group,week}=window.sessionCalendar;
+   const {draw,group,week,range}=window.sessionCalendar;
    const slots=data.dates.flatMap(d=>d.slots).filter(s=>Date.parse(s.end)+(item.source.startsWith('member_local')?900000:0)<=end&&Date.parse(s.start)>Date.now()&&
     (!first||(week(first)===week(s.start)&&Date.parse(s.start)>Date.parse(first))));
    note.remove();
@@ -43,7 +43,7 @@
     selected=value;
     for(const el of grid.querySelectorAll('.booking-slot'))el.setAttribute('aria-pressed',String(el===b));
     submit.hidden=false;submit.disabled=false;submit.textContent='Confirm '+time(value);
-   });
+   },range(item.source.startsWith('member_local'),end));
    grid.addEventListener('click',e=>{if(!e.target.closest('.booking-slot')){selected='';submit.hidden=true}});
    submit.onclick=async()=>{
     if(busy||!selected)return;
@@ -88,7 +88,7 @@
     else{
      const extra=first&&item.source.endsWith('_pt');
      if(extra&&!first.booked)add(card,'p','Book your 65-minute session first.');
-     else if(!pending.has(item.source))pending.set(item.source,options(card,item,seat,data.end,extra?first.booked:null));
+     else if(!pending.has(item.source))pending.set(item.source,options(card,item,seat,item.source.startsWith('member_local')?data.end:data.paidEnd||data.end,extra?first.booked:null));
      else add(card,'p','Choose the previous PT session first.');
     }
    });

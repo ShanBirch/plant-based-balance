@@ -69,9 +69,10 @@
         fallback.textContent = 'Message Shannon in Balance';
         fallback.href = '/dashboard.html?action=open_dm&sender_id=00a6605e-8edb-4917-85ba-24a23f179059';
     }
-    if (bookingSource==='zoom_pt' && byId('weekly-packages')) {
-        const count=Number(urlParams.get('pt_sessions'));
-        byId('weekly-packages').href='/coaching?zoom_extras='+([1,3,5].includes(count)?count-1:0)+'#zoom';
+    // Keep old Zoom enquiry links and their requested frequency on the shared free calendar.
+    if (bookingSource === 'zoom_pt' && !byId('booking-start')) {
+        window.location.replace('/book-now?' + urlParams.toString() + '#call');
+        return;
     }
     if (memberPt) {
         if(byId('weekly-packages'))byId('weekly-packages').hidden=true;
@@ -132,7 +133,7 @@
     const selectedOfferKey = Object.hasOwn(currentOfferNames, urlParams.get('offer')) ? urlParams.get('offer') : null;
     const selectedOffer = currentOfferNames[selectedOfferKey];
     if (!bookingSource) {
-        byId('booking-unavailable-title').textContent = 'Arrange a call with Shannon.';
+        byId('booking-unavailable-title').textContent = byId('booking-start') ? 'Arrange a free consultation with Shannon.' : 'Arrange a call with Shannon.';
         byId('booking-unavailable-copy').textContent = 'Email Shannon your timezone and a few times that suit.';
         const fallback = byId('booking-unavailable-action');
         fallback.textContent = 'Email Shannon';
@@ -171,13 +172,13 @@
         show(document.querySelector('.booking-outside-hours'), false);
     }
     if (isZoomPtEnquiry) {
-        document.title = 'Check 1:1 Zoom PT Availability | Balance';
+        document.title = 'Book a free consultation | Balance';
         byId('booking-intro-kicker').textContent = requestedPtSessions
             ? `${requestedPtSessions} live session${requestedPtSessions === '1' ? '' : 's'} each week`
             : '1:1 Zoom PT options';
-        byId('booking-intro-title').innerHTML = 'Check your Zoom PT<br><span>availability.</span>';
-        byId('booking-intro-copy').textContent = 'Choose a free call to discuss your goals and training times. New Zoom PT starts each week with one 65-minute appointment (20-minute accountability check-in then 45 minutes of PT). A$125/week plus A$99 onboarding. A$224 initially, 12 weekly payments minimum (A$1,599 total). Extra sessions are A$90 each.';
-        byId('booking-card-title').textContent = 'Choose your fit call.';
+        byId('booking-intro-title').textContent = 'Book a free consultation';
+        byId('booking-intro-copy').textContent = 'Book a free consultation to discuss your goals and training times. New Zoom PT starts each week with one 65-minute appointment (20-minute accountability check-in then 45 minutes of PT). A$125/week plus A$99 onboarding. A$224 initially, 12 weekly payments minimum (A$1,599 total). Extra sessions are A$90 each.';
+        byId('booking-card-title').textContent = 'Pick your time';
     }
 
     if (isWeeklyCheckinPt) {
@@ -566,8 +567,8 @@
                     ? 'Your 60-minute video call with Shannon is confirmed. Your Google Meet link is in your calendar invitation. We will talk through your goals and the right support before you choose a package.'
                     : 'Your 60-minute video call with Shannon is confirmed. Shannon will send the video link shortly. We will talk through your goals and the right support before you choose a package.';
             } else if (isZoomPtEnquiry) {
-                byId('booking-success-title').textContent = 'Zoom PT fit call booked.';
-                byId('booking-success-copy').textContent = 'Your Zoom PT fit call is confirmed. We will check health fit, recurring times and the right starting structure before payment.';
+                byId('booking-success-title').textContent = 'Consultation booked.';
+                byId('booking-success-copy').textContent = 'Your free consultation is confirmed. We’ll discuss your goals and training times. Check your calendar invitation for the video link.';
             } else {
                 byId('booking-success-copy').textContent = bookingCallType === 'video'
                     ? (meetingUrl

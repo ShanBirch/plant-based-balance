@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Book with Shannon | Balance</title><meta name="description" content="Book face-to-face personal training at Snap Fitness Tweed South, enquire about Zoom training or book a free intro call with Shannon Birch.">
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Book with Shannon | Balance</title><meta name="description" content="Book face-to-face personal training at Snap Fitness Tweed South, enquire about Zoom training or book a free consultation with Shannon Birch.">
 <link rel="canonical" href="https://balanceneurosciencefitness.com/book-now"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/booking.css?v=20261227-pt"><link rel="stylesheet" href="/site-navigation.css?v=20261201"><meta name="referrer" content="no-referrer"><script>
 if (location.hash.startsWith('#weekly=')) {
@@ -72,6 +72,9 @@ if (location.hash.startsWith('#weekly=')) {
 .tweed-calendar-heading :is(h2,h3) { font-family:Outfit,Inter,sans-serif; font-size:1.32rem; margin:0 }
 .booking-calendar-progress { color:var(--gold); font-size:.78rem; font-weight:750; white-space:nowrap }
 .tweed-date-heading { margin-top:.35rem; color:var(--muted); font-size:.79rem; font-weight:650 }
+#tweed-calendar .tweed-date-nav button { font-size:14px; padding:4px 8px }
+#tweed-calendar button:disabled { opacity:.45; cursor:default }
+#tweed-date-range { max-width:55%; }
 .tweed-date-nav { display:flex; gap:.25rem }
 .tweed-date-nav .booking-date-button { min-width:44px; min-height:44px; padding:0; font-size:1.35rem; line-height:1 }
 .choice-body .shared-booking-dates { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); overflow:visible; margin:.4rem 0 0; padding:0; gap:.3rem }
@@ -119,8 +122,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
   <a class="booking-start-option" href="#face-to-face"><strong>Face-to-face training</strong><span>One-off or recurring sessions at Snap Fitness Tweed South</span></a>
   <a class="booking-start-option" href="/coaching#online"><strong>Sign up for online coaching</strong><span>A$75 per week · meal plan, training and a weekly voice-note check-in</span></a>
   <a class="booking-start-option" href="/coaching#zoom"><strong>Zoom training</strong><span>A$125/week · first weekly booking is 65 minutes (20-minute check-in then 45 minutes of live PT). Choose your style and optional extras.</span></a>
-  <a class="booking-start-option" href="/book?source=zoom_pt&amp;offer=zoom"><strong>Free Zoom fit call</strong><span>Discuss availability before signing up</span></a>
-  <a class="booking-start-option" href="#call"><strong>Free intro call</strong><span>Talk through your goals with Shannon</span></a>
+  <a class="booking-start-option" href="#call"><strong>Book a free consultation</strong><span>Talk through your goals, training options and availability with Shannon</span></a>
   <a class="booking-start-option booking-special" href="#intro"><img src="/assets/snap-fitness-logo.svg" width="180" height="26" alt="Snap Fitness"><strong>New client coaching special · A$75</strong><span>Book two 45-minute sessions</span></a>
 </section>
 <a class="booking-change" id="booking-change" href="#booking" hidden>Back to booking options</a>
@@ -132,8 +134,8 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
 </section>
 
 <section class="card choice" id="call" aria-labelledby="call-panel-title" hidden>
-<header class="booking-panel-heading"><h2 id="call-panel-title" tabindex="-1">Book a call</h2></header>
-<div class="choice-body"><h2 id="booking-intro-title" hidden>Book a call with Shannon</h2>
+<header class="booking-panel-heading"><h2 id="call-panel-title" tabindex="-1">Book a free consultation</h2></header>
+<div class="choice-body"><h2 id="booking-intro-title" hidden>Free consultation with Shannon</h2>
 <p id="booking-intro-kicker" hidden></p><p id="booking-intro-copy" hidden></p>
 <section class="booking-card inline-call" aria-labelledby="booking-card-title">
                 <div class="tweed-calendar-heading">
@@ -147,12 +149,12 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
 
                 <div class="booking-loading" id="booking-loading" role="status">
                     <span class="booking-spinner" aria-hidden="true"></span>
-                    Loading available call times
+                    Loading consultation times
                 </div>
 
                 <div class="booking-unavailable" id="booking-unavailable" hidden>
                     <div class="booking-unavailable-mark">+</div>
-                    <h2 id="booking-unavailable-title">Arrange a call with Shannon.</h2>
+                    <h2 id="booking-unavailable-title">Arrange a free consultation with Shannon.</h2>
                     <p id="booking-unavailable-copy">Email Shannon with a few times that suit.</p>
                     <a class="btn secondary" id="booking-unavailable-action" href="mailto:shannon@balanceneurosciencefitness.com">Email Shannon</a>
                 </div>
@@ -205,7 +207,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
                         </div>
                         <p class="booking-form-note">Your calendar invitation will include your Google Meet link.</p>
                         <button class="btn primary booking-submit" type="submit">
-                            <span>Confirm my call</span>
+                            <span>Confirm my consultation</span>
                             <span class="booking-submit-loader" aria-hidden="true"></span>
                         </button>
                         <p class="booking-error" id="booking-error" role="alert" hidden></p>
@@ -213,10 +215,10 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
                 </div>
 
                 <div class="booking-success" id="booking-success" hidden aria-live="polite">
-                    <div class="booking-success-mark">âœ“</div>
-                    <p class="booking-kicker">Youâ€™re booked</p>
-                    <h2 id="booking-success-title">Locked in.</h2>
-                    <p id="booking-success-copy">Your call is confirmed. A confirmation is on its way.</p>
+                    <div class="booking-success-mark">✓</div>
+                    <p class="booking-kicker">You’re booked</p>
+                    <h2 id="booking-success-title">Consultation booked.</h2>
+                    <p id="booking-success-copy">Your free consultation is confirmed. A confirmation is on its way.</p>
                     <div class="booking-success-time" id="booking-success-time"></div>
                     <div class="booking-success-actions">
                         <a class="btn secondary" id="booking-success-primary" href="/bio">Back to Balance</a>
@@ -273,8 +275,8 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
       <div class="tweed-date-heading">
         <span id="tweed-date-range"></span>
         <div class="tweed-date-nav">
-          <button type="button" class="booking-date-button" id="tweed-earlier" aria-label="Earlier dates">‹</button>
-          <button type="button" class="booking-date-button" id="tweed-later" aria-label="Later dates">›</button>
+          <button type="button" class="booking-date-button" id="tweed-earlier" aria-label="Previous dates">‹ Prev</button>
+          <button type="button" class="booking-date-button" id="tweed-later" aria-label="Next dates">Next ›</button>
         </div>
       </div>
       <div id="tweed-dates" class="booking-date-list shared-booking-dates" role="group" aria-label="Available dates"></div>
@@ -307,4 +309,4 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
     <a id="tweed-email-alternative" class="email-alternative" href="mailto:shannon@balanceneurosciencefitness.com?subject=Tweed%20South%20PT%20enquiry">Ask about sessions</a>
   </div>
 </div></section></section>
-</main><script src="/booking.js?v=20261228-first65" defer></script><script src="/tweed-south-availability.js?v=20261228-first65" defer></script></body></html>
+</main><script src="/booking.js?v=20261228-consult" defer></script><script src="/session-calendar.js?v=65dates" defer></script><script src="/tweed-south-availability.js?v=20261228-dates" defer></script></body></html>

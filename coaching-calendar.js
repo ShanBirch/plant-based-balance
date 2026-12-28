@@ -1,14 +1,15 @@
 'use strict';
 window.packageCalendar=function({getDoc,apply,reset}){
  const host=document.getElementById('package-calendar'),box=host.querySelector('div'),status=host.querySelector('[role=status]'),refresh=host.querySelector('button');
- const {draw,button,group,stamp,week}=window.sessionCalendar;
+ const {draw,button,group,stamp,week,range}=window.sessionCalendar;
  let revision=0,chooseCall=false,pending=false;
  const cache=new Map();
  const read=kind=>{
   if(!cache.has(kind))cache.set(kind,fetch('/api/booking?source='+kind,{cache:'no-store'}).then(async r=>{
    const d=await r.json();
    if(!r.ok||!d.ok||!d.calendarConnected)throw Error();
-   return d.dates.flatMap(day=>day.slots).filter(s=>Date.parse(s.end)+(kind.startsWith('member_local')?900000:0)<=Date.now()+604800000);
+   const local=kind.startsWith('member_local'),period=range(local);
+   return d.dates.flatMap(day=>day.slots).filter(s=>Date.parse(s.start)>=period.start&&Date.parse(s.end)+(local?900000:0)<=period.until);
   }));
   return cache.get(kind);
  };
@@ -31,7 +32,7 @@ window.packageCalendar=function({getDoc,apply,reset}){
   for(const a of items){
    const learn=a.kind==='learn_call';
    const label=learn?'Learn · 60 min':a.seat===1?'Check-in + PT · 65 min':'Extra PT · 45 min';
-   button(chosen,label+' · '+stamp(a.start)+' ×',()=>{
+   button(chosen,label+' · '+stamp(a.start)+' · Change date or remove',()=>{
     chooseCall=learn;
     save(learn?[...times]:a.seat===1?[]:times.filter(t=>t!==a.start),learn?'':doc.callTime);
    }).title=(!learn&&a.seat===1&&times.length>1)?'Clear all PT times':'Remove this time';
@@ -64,7 +65,7 @@ window.packageCalendar=function({getDoc,apply,reset}){
    if(!chooseCall&&times.length&&(start<Date.parse(times[0])||week(slot.start)!==week(times[0])))return false;
    return !occupied.some(a=>start<a.end&&end>a.start);
   });
-  draw(grid,slots,start=>save(chooseCall?[...times]:[...times,start],chooseCall?start:doc.callTime));
+  draw(grid,slots,start=>save(chooseCall?[...times]:[...times,start],chooseCall?start:doc.callTime),range(kind.startsWith('member_local')));
  }
  refresh.onclick=()=>{cache.clear();show()};
  return show;

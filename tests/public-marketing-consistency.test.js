@@ -114,7 +114,7 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
             }
         }
     }
-    assert.match(cards.zoom, /href="\/book\?source=zoom_pt&amp;offer=zoom"/);
+    for (const panel of [cards.zoom, cards.online]) assert.match(panel, /href="\/book-now#call"[^>]*>Book a free consultation<\/a>/);
     assert.match(cards.online, /12 weekly payments[\s\S]*?Weekly voice-note check-in[\s\S]*?href="\/online-coaching\.html"/);
     assert.doesNotMatch(html, /free.challenge|four-week|home_pt|\$120/i);
     assert.doesNotMatch(html, /Included with online and Zoom coaching/);

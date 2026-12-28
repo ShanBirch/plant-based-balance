@@ -28,7 +28,7 @@ export async function paidStart(req:Request,key:string,query:Function,book:Funct
   const [link]=await query('stripe_subscription_links?select=raw_summary,current_period_end&subscription_status=eq.active&user_id=eq.'+row.user_id+'&stripe_subscription_id=eq.'+s.id);
   if(link?.raw_summary?.agreement_id!==id||!(Date.parse(link.current_period_end)>Date.now()))return wait();
  }
- const d=row.document,end=(s.start_date+604800)*1000,amount=(d.first||d.weekly+99)*100;
+ const d=row.document,paidEnd=(s.start_date+604800)*1000,end=Math.max(s.start_date*1000,d.firstMinutes===65&&d.tier==='local'?Date.parse('2027-01-04T00:00:00+11:00'):0)+604800000,amount=(d.first||d.weekly+99)*100;
  if(!['voice','zoom','local'].includes(d.tier)||d.termsVersion!==m.paid_agreement||d.style!==m.training_style||
    d.learn!==m.coaching_learn||Number(m.extra_pt_weekly||0)!==(d.extras||0)||m.balance_plan!=='standard_'+d.tier+'_coaching_weekly'||
    c.amount_total!==amount||c.currency!=='aud'||invoice.amount_paid!==amount||invoice.currency!=='aud')return deny();
@@ -48,7 +48,7 @@ export async function paidStart(req:Request,key:string,query:Function,book:Funct
  if(d.learn==='call')add('learn_call',1,':learn','Balance Learn call · 60 min');
  if(seat!==undefined){
   const item=services[seat];
-  if(!Number.isInteger(seat)||!item||item.booked||typeof start!=='string'||!(Date.parse(start)>Date.now()&&Date.parse(start)<end))return json(409,{changed:true});
+  if(!Number.isInteger(seat)||!item||item.booked||typeof start!=='string'||!(Date.parse(start)>Date.now()&&Date.parse(start)<(item.suffix?paidEnd:end)))return json(409,{changed:true});
   if(d.firstMinutes===65&&!item.suffix){
    const first=services[0].booked;
    const local=d.tier==='local';
@@ -63,5 +63,5 @@ export async function paidStart(req:Request,key:string,query:Function,book:Funct
   const booked=await book(request,false,{id,count:item.n,seat:item.n,suffix:item.suffix,combined:d.firstMinutes===65&&!item.suffix});
   return booked.ok?json(201,{saved:true}):json(409,{changed:true});
  }
- return json(200,{guest,tier:d.tier,end,services:services.map(({source,label,booked,confirmed})=>({source,label,booked,confirmed}))});
+ return json(200,{guest,tier:d.tier,end,paidEnd,services:services.map(({source,label,booked,confirmed})=>({source,label,booked,confirmed}))});
 }

@@ -112,3 +112,16 @@ test('practice checkout keeps exact PT and Learn times without creating calendar
   assert(await practice.hostedPreview({env:{STRIPE_TEST_SECRET_KEY:'sk_test_'+'a'.repeat(20)},doc,requestId:crypto.randomUUID(),send}));
  }
 });
+test('the first gym calendar starts at opening in Sydney and leaves remote and later weeks unchanged',()=>{
+ const window={};
+ vm.runInNewContext(fs.readFileSync('session-calendar.js','utf8'),{window});
+ const {range}=window.sessionCalendar;
+ const early=Date.parse('2026-12-28T02:00:00Z'),later=Date.parse('2027-01-14T02:00:00Z');
+ const gym=range(true,undefined,early);
+ assert.equal(gym.start,Date.parse('2027-01-04T00:00:00+11:00'));
+ assert.equal(gym.until,Date.parse('2027-01-11T00:00:00+11:00'));
+ assert.equal(gym.dates.length,7);
+ assert.equal(range(false,undefined,early).until,early+604800000);
+ assert.equal(range(true,undefined,later).until,later+604800000);
+ assert.equal(range(true,gym.until,early).dates.length,7);
+});

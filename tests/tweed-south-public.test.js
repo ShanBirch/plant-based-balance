@@ -48,14 +48,18 @@ test('package cards retain the intro, booking navigation and private account acc
   assert.match(clause,tier==='local'?/30 days’ notice by email/:/no additional notice/);
  }
  assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/20-minute accountability check-in followed by 45 minutes of PT/);
- assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?source=zoom_pt&amp;offer=zoom"/);
+ assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.equal((h.match(/href="\/book-now#call"/g)||[]).length,2);
 });
 
 test('booking home offers training formats, a general call and the two-visit intro',()=>{
  const h=read('tweed-south.html');
  const menu=h.match(/<section class="booking-start"[^]*?<\/section>/)[0];
  for (const route of ['call','face-to-face','intro']) assert.ok(menu.includes('href="#'+route+'"'));
- assert.match(menu,/href="\/book\?source=zoom_pt&amp;offer=zoom"/);
+ assert.equal(menu.split('href="#call"').length-1,1);
+ assert.match(menu,/href="#call"><strong>Book a free consultation/);
+ assert.doesNotMatch(menu,/Free Zoom fit call|Free intro call|source=zoom_pt/i);
+ assert.ok(read('booking.js').includes("window.location.replace('/book-now?' + urlParams.toString() + '#call')"));
+ for(const f of ['balance.html','online-coaching.html'])assert.match(read(f),/book-now#call"[^>]*>Book a free consultation/);
  assert.match(menu,/href="\/coaching#online"[^>]*><strong>Sign up for online coaching/);
  const faceToFace=h.match(/<section class="booking-start" id="face-to-face"[^]*?<\/section>/)[0];
  for (const route of ['sessions','recurring']) assert.ok(faceToFace.includes('href="#'+route+'"'));
