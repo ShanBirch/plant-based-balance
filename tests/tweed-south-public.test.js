@@ -73,6 +73,10 @@ test('one calendar supports up to five visits and separate weekly and booking qu
  assert.match(h,/id="tweed-weekly-quantity"/);
  assert.match(read('coaching.html'),/html:not\(\.packages-ready\) \.pt-sign/);
  const cards=read('public-coaching.js');
+ assert.doesNotMatch(cards,/Choose a Learn option to continue|Twelve weeks of app lessons|note.textContent/);
+ assert.match(cards,/choice.required=toggle.checked/);
+ assert.match(cards,/choice.reportValidity\(\)/);
+ assert.equal((read('coaching.html').match(/<li>First weekly(?: Zoom)? session \(65 minutes\) includes a 20-minute accountability check-in followed by 45 minutes of PT\.<\/li>/g)||[]).length,6);
  assert(cards.indexOf("classList.add('packages-ready')")>cards.indexOf("url.searchParams.set('times'"));
  assert.match(h,/id="tweed-quantity"/);
  assert.match(h,/id="tweed-progress"/);

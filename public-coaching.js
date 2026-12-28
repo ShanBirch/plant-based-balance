@@ -40,10 +40,14 @@
         const choice=document.createElement('select');
         choice.style.cssText=select.style.cssText;choice.setAttribute('aria-label','Balance Learn support and payment');
         choice.autocomplete='off';
-        for(const [key,text] of [['','Choose one option'],['weekly','A$30/week × 12'],['upfront','A$249 upfront'],['call','A$90/week × 12 + call']])choice.add(new Option(text,key));
-        const note=document.createElement('p');
-        note.style.cssText='font-size:15px;margin:8px 0;line-height:1.4';
-        link.before(learn,choice,note);
+        for(const [key,text] of [['','Choose one option'],['weekly','A$30/wk · check-in'],['upfront','A$249 upfront'],['call','A$90/wk + 1 hr call']])choice.add(new Option(text,key));
+        link.before(learn,choice);
+        link.addEventListener('click',event=>{
+            if(!toggle.checked||choice.value)return;
+            event.preventDefault();
+            choice.focus();
+            choice.reportValidity();
+        });
         const cost=card.querySelector('.pt-cost');
         const baseCost=cost.innerHTML;
         const headline=card.querySelector('.pt-rate'),price=headline.querySelector('strong');
@@ -57,17 +61,15 @@
         const update=()=>{
             const extras=Number(select.value),weekly=(tier==='voice'?75:125)+90*extras;
             const plan=toggle.checked?choice.value:'';
-            choice.style.display=toggle.checked?'block':'none';note.hidden=!toggle.checked;
+            choice.style.display=toggle.checked?'block':'none';choice.required=toggle.checked;
             if(!toggle.checked)choice.value='';
             if(plan)url.searchParams.set('learn',plan);else url.searchParams.delete('learn');
             if(tier==='local'&&incoming.get('times'))url.searchParams.set('times',incoming.get('times').split(',').slice(0,1+extras).join(','));
-            link.style.display=toggle.checked&&!plan?'none':'flex';
-            note.textContent=plan==='call'?'Twelve weeks of app lessons and a dedicated weekly 60-minute coaching call.':plan?'Twelve weeks of app lessons with weekly check-in support.':'Choose a Learn option to continue. A$30/week or A$249 once includes weekly check-in support. A$90/week includes a dedicated 60-minute weekly call.';
             const once=plan==='upfront'?249:0,rate=plan==='call'?90:plan==='weekly'?30:0;
             cost.innerHTML=baseCost;
             if(extras)url.searchParams.set('extras',select.value);else url.searchParams.delete('extras');
-            link.href=url.href;
-            first.textContent=extras?base+' + '+extras+' extra × 45 minutes':base;
+            link.href=toggle.checked&&!plan?'#'+(tier==='local'?'face-to-face':tier==='voice'?'online':'zoom'):url.href;
+            first.textContent=extras?base+' Plus '+extras+' × 45-minute extra PT session'+(extras>1?'s':'')+'.':base;
             price.textContent='A$'+(weekly+rate);
             period.textContent=plan?'/week for 12 weeks':' per week';
             after.textContent=once?'Plus A$249 once for Learn':'';
