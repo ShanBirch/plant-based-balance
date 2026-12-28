@@ -85,7 +85,12 @@ test('confirmed members get a single private payment summary, never on practice,
    const message=JSON.parse(opts.body);
    assert.match(message.text,/A\$404 today/);assert.match(message.text,/A\$305\/week/);
    assert.match(message.text,/65 minutes/);assert.match(message.text,/calendar invitation/);
-   assert.match(message.text,/coaching-agreement\?copies=1/);assert(!message.text.includes('coaching-setup#'));
+   assert.match(message.text,/coaching-agreement\?copies=1/);for(const body of [message.text,message.html]){
+    assert(!body.includes('coaching-setup#'));
+    assert(!body.includes('choose a password'));
+    assert(body.includes('usual login for fixture@example.invalid'));
+    assert(body.includes('apps.apple.com')&&body.includes('play.google.com'));
+   }
    return {ok:++attempts>1};
   }});
  invoice.livemode=false;await run();invoice.livemode=true;

@@ -1,3 +1,4 @@
+import {coachingEmail} from './coaching-email.js';
 // Signed-in purchases only. Guests receive their private linking email instead.
 export async function memberWelcome({subscription:s,invoice,doc,email,query,env,send=fetch}){
  const m=s.metadata||{};
@@ -11,19 +12,15 @@ export async function memberWelcome({subscription:s,invoice,doc,email,query,env,
  const key=env.get('RESEND_API_KEY'),from=env.get('BOOKING_EMAIL_FROM');
  const fail=()=>{throw Object.assign(Error('Member confirmation needs retry'),{standardTextMembership:true})};
  if(!key||!from)fail();
- const text=[
-  'Your first payment is confirmed. Welcome to Balance!',
+ const details=[
   doc.title+' · '+doc.delivery,
   doc.breakdown||('A$'+(doc.weekly+99)+' paid including A$99 onboarding. A$'+doc.weekly+'/week. Minimum A$'+(doc.weekly*12+99)+' over 12 weekly payments.'),
   doc.clauses[0][1],
   ...(doc.learn?[doc.clauses.find(c=>c[0]==='Balance Learn')[1]]:[]),
-  'Sign in with your Balance account to see your private signed agreement and manage your sessions.',
-  'https://balanceneurosciencefitness.com/coaching-agreement?copies=1',
   ...(doc.appointments?['Look for a separate calendar invitation for each confirmed time. If a time became unavailable, choose another time at no extra cost.']:[]),
-  'For help or cancellation, contact shannon@balanceneurosciencefitness.com.'
- ].join('\n\n');
+ ];
  const result=await send('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'member-coaching-'+id},
-  body:JSON.stringify({from,to:[email],subject:'Your Balance coaching payment is confirmed',text})});
+  body:JSON.stringify({from,to:[email],subject:'Your Balance coaching payment is confirmed',...coachingEmail({email,details})})});
  if(!result.ok)fail();
  await query('coaching_welcome_sent?on_conflict=agreement_id',{method:'POST',prefer:'resolution=ignore-duplicates,return=minimal',body:{agreement_id:id}});
 }

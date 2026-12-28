@@ -1,3 +1,4 @@
+import {coachingEmail} from './coaching-email.js';
 import {confirmCoachingTimes} from './confirm-coaching.js';
 import {scheduleCoachingLearn} from './coaching-learn.js';
 // Called only after Stripe webhook signature verification. An unclaimed purchase
@@ -38,15 +39,13 @@ export async function guestOwner({subscription:s,session,invoice,query,stripe,en
     await confirmCoachingTimes(row.document,row.id,env);
     const key=env.get('RESEND_API_KEY'),from=env.get('BOOKING_EMAIL_FROM');
     if(!key||!from||!row.claim_token)fail();
-    const text=['Your first payment is confirmed. Welcome to Balance!',
+    const details=[
         row.document.title+' · '+row.document.delivery+'. '+(row.document.firstMinutes===65?'First weekly session is 65 minutes (20 min check-in then 45 min PT). '+(row.document.extras?row.document.extras+' extra 45-minute PT sessions per week. ':''):row.document.extras?(row.document.extras+1)+' × 45 min/week including '+row.document.extras+' extra. ':'')+(row.document.breakdown?'Balance Learn included. '+row.document.breakdown:'A$'+(row.document.weekly+99)+' initially, then A$'+row.document.weekly+'/week. Minimum A$'+(row.document.weekly*12+99)+' across 12 weekly payments including onboarding.'),
-        'On your own device, open the private link below to create or sign in to your Balance account using this email address. Verify your email and link your coaching to access your signed copy.',
-        'https://balanceneurosciencefitness.com/coaching-setup#'+row.claim_token,
         ...(row.document.appointments?['Look for separate calendar invitations. If a time changed, open your signed agreement after setup to rebook at no charge.']:[]),
-        'Keep this link private. If you already have an account, sign in instead of creating another one. If you need help or wish to cancel, email shannon@balanceneurosciencefitness.com.'].join('\n\n');
+    ];
     const receipt=await send('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,
         'Content-Type':'application/json','Idempotency-Key':'guest-coaching-'+row.id},
-        body:JSON.stringify({from,to:[row.email],subject:'Set up your Balance coaching',text})});
+        body:JSON.stringify({from,to:[row.email],subject:'Set up your Balance coaching',...coachingEmail({email:row.email,claimToken:row.claim_token,details})})});
     if(!receipt.ok)fail();
     await query(path,{method:'PATCH',prefer:'return=minimal',body:{notified_at:new Date().toISOString()}});
     return null;

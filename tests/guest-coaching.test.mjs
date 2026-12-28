@@ -51,7 +51,17 @@ for(const tier of ['local','voice','zoom'])for(const extras of (tier==='voice'?[
   const invoice={id:'fixture',customer:session.customer,subscription:subscription.id,amount_paid:1,currency:'aud',status:'paid',livemode:true,billing_reason:'subscription_create'};
   let messages=0;
   const sync=()=>guestOwner({session,invoice,subscription,query,stripe,env:{get:()=> 'stub'},send:async(_,opts)=>{
-   messages++;assert(JSON.parse(opts.body).text.includes('coaching-setup#'+row.claim_token));
+   messages++;
+   const mail=JSON.parse(opts.body);
+   for(const body of [mail.text,mail.html]){
+    assert(body.includes('coaching-setup#'+row.claim_token));
+    assert.equal(body.split(row.claim_token).length,2);
+    assert(body.includes(row.email+' and choose a password'));
+    assert(body.includes('Link my coaching'));
+    assert(body.includes('https://apps.apple.com/app/balance-fitness-gamified/id6761238161'));
+    assert(body.includes('https://play.google.com/store/apps/details?id=com.fitgotchi.app'));
+    assert(body.includes('Sign in with email instead'));
+   }
    assert.equal(opts.headers['Idempotency-Key'],'guest-coaching-'+row.id);return {ok:true};
   }});
   await assert.rejects(sync);assert.equal(messages,0);
