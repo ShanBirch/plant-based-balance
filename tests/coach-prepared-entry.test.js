@@ -4,11 +4,11 @@ function extract(name){const start=source.indexOf('function '+name+'(');const ne
 function runtime(){
  const values=new Map(),classes=new Set(['active']);
  const modal={style:{display:'flex'},dataset:{launchState:'open'},classList:{contains:x=>classes.has(x),remove:x=>classes.delete(x)}};
- const window={currentUser:{id:'prepared',user_metadata:{balance_onboarding_mode:'coach_guided',balance_coach_prepared:true}},_onboardingWizardPending:true};
+ const window={location:{search:''},currentUser:{id:'prepared',user_metadata:{balance_onboarding_mode:'coach_guided',balance_coach_prepared:true}},_onboardingWizardPending:true};
  const storage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  window.localStorage=storage;
  vm.runInNewContext(fs.readFileSync('lib/onboarding-progress.js','utf8'),{window});
- const calls=[];const c={window,document:{getElementById:()=>modal},localStorage:storage,setOnboardingScrollLock:v=>calls.push(['scroll',v]),setOnboardingNavigationGate:v=>calls.push(['gate',v])};
+ const calls=[];const c={window,URLSearchParams,document:{getElementById:()=>modal},localStorage:storage,setOnboardingScrollLock:v=>calls.push(['scroll',v]),setOnboardingNavigationGate:v=>calls.push(['gate',v])};
  vm.createContext(c);for(const fn of ['enterCoachPreparedDashboard','isOnboardingNavigationLocked','checkAndTriggerOnboarding','initOnboardingWizard'])vm.runInContext(extract(fn),c);
  return {c,window,values,modal,calls};
 }
@@ -26,7 +26,7 @@ test('prepared account opens directly without completing profile, consent or tou
 test('fresh-device and reopened entry is account-scoped and leaves ordinary setup intact',()=>{
  const {c,window,modal}=runtime();
  assert.equal(c.initOnboardingWizard(),true);assert.equal(c.isOnboardingNavigationLocked(),false);
- window.currentUser={id:'ordinary',user_metadata:{balance_onboarding_mode:'coach_guided'}};
+ window.currentUser={id:'ordinary',user_metadata:{}};
  modal.style.display='flex';window._onboardingWizardPending=true;
  assert.equal(c.enterCoachPreparedDashboard(),false);assert.equal(c.isOnboardingNavigationLocked(),true);
  window.currentUser={id:'prepared',user_metadata:{balance_onboarding_mode:'coach_guided',balance_coach_prepared:true}};window.guestMode=true;
@@ -60,4 +60,54 @@ test('cached session without any coach flags refreshes before opening the questi
  window.supabaseClient={auth:{getUser:async()=>({data:{user:{id:'prepared',user_metadata:{balance_onboarding_mode:'coach_guided',balance_coach_prepared:true}}}})}};
  await c.checkAndTriggerOnboarding();
  assert.equal(modal.style.display,'none');assert.equal(c.isOnboardingNavigationLocked(),false);
+});
+
+for(const tier of ['local','zoom','voice','text'])test(tier+' coaching skips setup and waits for an assigned program without writing profile or tour completion',async()=>{
+ const {c,window:w,values}=runtime();
+ w.currentUser.user_metadata={};
+ w.userProfile={id:'prepared',subscription_status:'active',subscription_plan:'standard_'+tier+'_coaching_weekly'};
+ w.BalanceOnboardingProgress.save('setup',{screen:'intro'});
+ await c.checkAndTriggerOnboarding();
+ assert.equal(c.isOnboardingNavigationLocked(),false);
+ assert.equal(values.size,0);
+ assert.equal(w.userProfile.onboarding_complete,undefined);
+ assert.equal(w.BalanceOnboardingProgress.awaitingWorkout(),true);
+ w.activeCustomProgramCache={is_active:true,start_date:'2027-01-04',weekly_schedule:[{day:'Mon'}],user_id:'other'};
+ assert.equal(w.BalanceOnboardingProgress.awaitingWorkout(),true);
+ w.activeCustomProgramCache.user_id='prepared';
+ assert.equal(w.BalanceOnboardingProgress.awaitingWorkout(),false);
+ w.currentUser={id:'other'};
+ assert.equal(w.BalanceOnboardingProgress.coachManaged(),false);
+});
+test('invitations, direct guidance and transfers bypass setup while independent and guest entry are unchanged',()=>{
+ const {window:w}=runtime(),p=w.BalanceOnboardingProgress;
+ w.currentUser.user_metadata={balance_onboarding_mode:'coach_guided'};
+ assert.equal(p.coachManaged(),true);
+ w.currentUser.user_metadata={};
+ w.userProfile={id:'prepared',subscription_status:'active',subscription_plan:'balance_learn_weekly'};
+ assert.equal(p.coachManaged(),false);
+ w.userProfile.is_transferred_client=true;
+ assert.equal(p.coachManaged(),true);
+ w.userProfile=null;
+ for(const key of ['active','standardText','coachAssigned']){
+  w.BalanceFreeStarter={[key]:()=>true};assert.equal(p.coachManaged(),true);
+ }
+ w.guestMode=true;assert.equal(p.coachManaged(),false);
+});
+test('a missing coached meal plan does not load a demo, generate a plan or display the generator',async()=>{
+ const {window:w,c}=runtime();
+ const elements={};c.document.getElementById=id=>elements[id]??={style:{}};
+ w.supabaseClient={from(){return this},select(){return this},eq(){return this},order(){return this},limit(){return this},async maybeSingle(){return {data:null}}};
+ c.localStorage.getItem=()=>{throw Error('no local demo')};
+ c._aiMealPlanCache={user_id:'someone-else'};
+ vm.runInContext(extract('showAiPlanEmpty'),c);
+ vm.runInContext('async '+extract('loadExistingAiMealPlanInner'),c);
+ await c.loadExistingAiMealPlanInner();
+ assert.equal(c._aiMealPlanCache,null);
+ assert.equal(elements['ai-plan-empty'].style.display,'none');
+ assert.equal(elements['coach-meal-note'].hidden,false);
+ w.currentUser={id:'ordinary'};
+ c.showAiPlanEmpty();
+ assert.equal(elements['coach-meal-note'].hidden,true);
+ assert.equal(elements['ai-plan-empty'].style.display,'block');
 });

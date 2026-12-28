@@ -820,7 +820,7 @@
       ? 'Your Next Step'
       : (weekComplete ? 'This week is complete.' : (nextAction ? nextAction.title : 'Your next steps are ready.'));
     const cardCopy = !lessonSeen
-      ? 'Finish the App Tour and your first Balance Learn lesson, then come back here to see exactly what to do next.'
+      ? 'Finish your first Balance Learn lesson, then come back here to see exactly what to do next.'
       : (weekComplete ? 'You built the evidence. Open this week whenever you want to review it.' : (nextAction ? nextAction.body : definition.body));
     const cardCta = !lessonSeen
       ? 'Open my first check-in'

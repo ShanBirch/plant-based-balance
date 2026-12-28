@@ -191,6 +191,7 @@
   }
 
   function isOnboardingAccount() {
+    if (window.BalanceOnboardingProgress?.coachManaged?.()) return false;
     if (window.metaAdTrialMode === true) return true;
     var createdAt = getAccountCreatedAtMs();
     return Number.isFinite(createdAt) && createdAt >= ONBOARDING_ACCOUNT_CUTOFF;
@@ -1780,7 +1781,7 @@
       '<div class="next-steps-shell">',
         '<div class="next-steps-head">',
           '<div>',
-            '<div class="next-steps-kicker">', guidedSetup ? 'Your guided app tour' : (unified ? 'Your plan' : 'Next steps'), '</div>',
+            '<div class="next-steps-kicker">', guidedSetup ? 'Your next steps' : (unified ? 'Your plan' : 'Next steps'), '</div>',
             '<div class="next-steps-title">', unified ? 'To do next' : (showAll ? 'Test every route' : 'What to do today'), '</div>',
           '</div>',
           '<div class="next-steps-head-actions">',

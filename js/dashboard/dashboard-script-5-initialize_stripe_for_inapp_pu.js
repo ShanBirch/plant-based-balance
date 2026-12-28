@@ -2135,6 +2135,10 @@ function applyScheduleProgram(version, program) {
     if (version < appliedProgramVersion) return;
     appliedProgramVersion = version;
     window.activeCustomProgramCache = program;
+    if (typeof document !== 'undefined' && window.BalanceOnboardingProgress?.coachManaged?.()) {
+        const home = document.getElementById('coach-plan-note');
+        if (home) home.hidden = !window.BalanceOnboardingProgress.awaitingWorkout() || !!window.BalanceFreeStarter?.supportOnly?.();
+    }
 }
 
 async function initCalendarView() {
@@ -2888,9 +2892,22 @@ function isCoachSessionAvailable(workout, date = new Date()) {
     return (!workout.availableFrom || key >= workout.availableFrom) && (!workout.availableUntil || key <= workout.availableUntil);
 }
 
+function coachWorkoutNotice() {
+    const note = document.createElement('p');
+    note.style.cssText = 'grid-column:1/-1;margin:12px 0;padding:18px;border:1px solid var(--quiz-line);border-radius:16px;line-height:1.5;background:var(--quiz-card);color:var(--quiz-ink)';
+    note.textContent = window.BalanceFreeStarter?.supportOnly?.()
+        ? 'Keep training with your trainer. Your check-ins with Shannon are in Inbox.'
+        : 'Shannon is preparing your workouts. They’ll appear here when he adds them.';
+    return note;
+}
+
 function renderWeeklyCalendar() {
     const grid = document.getElementById('weekly-calendar');
     if(!grid) return;
+    if (window.BalanceOnboardingProgress?.awaitingWorkout?.()) {
+        grid.replaceChildren(coachWorkoutNotice());
+        return;
+    }
     const coached = !!window.BalancePersonalisedLearn?.enabled();
     document.getElementById('view-cycle')?.classList.toggle('coach-assigned-active',coached);
     let coachedNote = document.getElementById('coach-supplementary-calendar-note');
@@ -3658,6 +3675,7 @@ function getMonthlyCustomProgramContext(dayIndex, date = new Date()) {
 // Helper to get workout label for monthly calendar view. The active coach
 // program must win here just as it does in Week and Movement views.
 function getMonthlyWorkoutLabel(dayIndex, isMale, date = new Date()) {
+    if (window.BalanceOnboardingProgress?.awaitingWorkout?.()) return '';
     const customContext = getMonthlyCustomProgramContext(dayIndex, date);
     if (customContext) {
         const workout = customContext.workout;
@@ -3820,6 +3838,7 @@ window.openMonthlyDayDetail = function(dateStr) {
 };
 
 window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate) {
+    if (window.BalanceOnboardingProgress?.awaitingWorkout?.()) return;
     const sourceDayIndexFromMonday = getWorkoutSourceDayIndex(dayIndexFromMonday, replacementDate || new Date());
 
     // Check for active replacement for this day
@@ -5640,7 +5659,9 @@ async function loadExistingAiMealPlanInner() {
     const user = window.currentUser || await waitForCurrentUser();
     if (!user) return;
 
-    // Check cache first
+    // A preview or another login's local plan must not stand in for a coach assignment.
+    const managed = window.BalanceOnboardingProgress?.coachManaged?.();
+    if (managed && _aiMealPlanCache?.user_id !== user.id) _aiMealPlanCache = null;
     if (_aiMealPlanCache) {
         showAiPlanLoaded(_aiMealPlanCache);
         return;
@@ -5657,6 +5678,7 @@ async function loadExistingAiMealPlanInner() {
             .limit(1)
             .maybeSingle();
 
+        if (user.id !== window.currentUser?.id) return;
         if (error) {
             console.warn('Error loading AI meal plan:', error);
             showAiPlanEmpty();
@@ -5664,6 +5686,7 @@ async function loadExistingAiMealPlanInner() {
         }
 
         if (!plan) {
+            if (managed) return showAiPlanEmpty();
             // Also check localStorage for offline/demo plans
             const localPlan = localStorage.getItem('ai_meal_plan');
             if (localPlan) {
@@ -5791,6 +5814,7 @@ async function loadExistingAiMealPlanInner() {
             })
         };
 
+        if (window.currentUser?.id !== user.id) return;
         _aiMealPlanCache = fullPlan;
         showAiPlanLoaded(fullPlan);
         persistResolvedMealPlanPhotos(resolvedPhotoRows).catch(error => {
@@ -5812,7 +5836,15 @@ function showAiPlanEmpty() {
     const empty = document.getElementById('ai-plan-empty');
     const generating = document.getElementById('ai-plan-generating');
     const loaded = document.getElementById('ai-plan-loaded');
-    if (empty) empty.style.display = 'block';
+    const managed = window.BalanceOnboardingProgress?.coachManaged?.();
+    const pending = document.getElementById('coach-meal-note');
+    if (pending) {
+        pending.hidden = !managed;
+        if (managed) pending.textContent = window.BalanceFreeStarter?.active?.() && !window.BalanceFreeStarter?.access?.()?.paidContinuation
+            ? 'No meal plan has been added. You can message Shannon in Inbox.'
+            : 'Shannon is preparing your meal plan. It’ll appear here when he adds it.';
+    }
+    if (empty) empty.style.display = managed ? 'none' : 'block';
     if (generating) generating.style.display = 'none';
     if (loaded) loaded.style.display = 'none';
 }
@@ -5824,6 +5856,7 @@ function showAiPlanGenerating() {
     const empty = document.getElementById('ai-plan-empty');
     const generating = document.getElementById('ai-plan-generating');
     const loaded = document.getElementById('ai-plan-loaded');
+    document.getElementById('coach-meal-note')?.setAttribute('hidden','');
     if (empty) empty.style.display = 'none';
     if (generating) generating.style.display = 'block';
     if (loaded) loaded.style.display = 'none';
@@ -5845,6 +5878,7 @@ function showAiPlanLoaded(plan) {
     const empty = document.getElementById('ai-plan-empty');
     const generating = document.getElementById('ai-plan-generating');
     const loaded = document.getElementById('ai-plan-loaded');
+    document.getElementById('coach-meal-note')?.setAttribute('hidden','');
     if (empty) empty.style.display = 'none';
     if (generating) generating.style.display = 'none';
     if (loaded) loaded.style.display = 'block';
@@ -6335,6 +6369,7 @@ function notifyMealPlanReady(userId, weekNumber) {
  * Request AI meal plan generation (called from the CTA button)
  */
 async function requestAiMealPlan() {
+    if (window.BalanceOnboardingProgress?.coachManaged?.()) return loadExistingAiMealPlan();
     _aiMealPlanGenerationInProgress = true;
     showAiPlanGenerating();
 
@@ -6371,6 +6406,7 @@ async function regenerateAiMealPlan() {
  * A freshly saved preference object can be supplied to avoid a stale read.
  */
 async function generateAiMealPlan(foodPreferencesOverride) {
+    if (window.BalanceOnboardingProgress?.coachManaged?.()) return loadExistingAiMealPlan();
     const statusEl = document.getElementById('ai-plan-gen-status');
     const progressEl = document.getElementById('ai-plan-gen-progress');
     const user = window.currentUser || await waitForCurrentUser();
@@ -10390,6 +10426,11 @@ async function checkAndTriggerOnboarding() {
             }
         } catch (_) { /* Keep the known preference usable offline. */ }
     }
+    if (!window.guestMode && window.currentUser?.id && window.getUserProfile && window.userProfile?.id !== window.currentUser.id) {
+        const owner = window.currentUser.id;
+        try { await window.getUserProfile(); } catch (_) {}
+        if (window.currentUser?.id !== owner) return;
+    }
     if (window.BalanceOnboardingProgress?.isCoachPreparedMember()) {
         enterCoachPreparedDashboard();
         return;
@@ -10682,6 +10723,11 @@ async function checkAndTriggerOnboarding() {
 
 function enterCoachPreparedDashboard() {
     if (!window.isAdminViewing && !window.BalanceOnboardingProgress?.isCoachPreparedMember()) return false;
+    if (window.BalanceOnboardingProgress?.coachManaged?.()) {
+        if (window.BalanceOnboardingProgress.awaitingWorkout() && typeof renderWeeklyCalendar === 'function') renderWeeklyCalendar();
+        const home = document.getElementById('coach-plan-note');
+        if (home) home.hidden = !window.BalanceOnboardingProgress.awaitingWorkout() || !!window.BalanceFreeStarter?.supportOnly?.();
+    }
     // Readiness is navigation, not a completed questionnaire or health consent.
     const modal = document.getElementById('onboarding-wizard');
     if (modal) { modal.style.display='none'; modal.classList.remove('active'); delete modal.dataset.launchState; }
@@ -13369,6 +13415,7 @@ function waitForWizardClientTourToFinish(callback, attempt = 0) {
 }
 
 function installWizardTourPreviewShortcut() {
+    if (window.BalanceOnboardingProgress?.isTourSuppressed()) return;
     if (location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') return;
 
     const forceTourTest = new URLSearchParams(location.search).get('tourTest') === '1';
@@ -14663,7 +14710,7 @@ async function finishOnboarding() {
             return;
         }
         if (finishButton) delete finishButton.dataset.mealPlanFinishing;
-        setWizardPersonalisingStage('app', 'Your first week is ready. Opening your guided app tour now.', 92);
+        setWizardPersonalisingStage('app', 'Your first week is ready.', 92);
         await new Promise(resolve => setTimeout(resolve, 650));
         setWizardPersonalisingStage('app', 'Balance is ready for you.', 100, 'ready');
         await new Promise(resolve => setTimeout(resolve, 350));
@@ -16077,6 +16124,10 @@ async function renderMovementView() {
     if (!isCurrent()) return;
     if (dateStr !== getLocalDateString()) return renderMovementView();
     applyScheduleProgram(version, activeProgram);
+    if (window.BalanceOnboardingProgress?.awaitingWorkout?.()) {
+        document.getElementById('movement-grid-container')?.replaceChildren(coachWorkoutNotice());
+        return;
+    }
     let dbProfile = savedProfile;
 
     // CRITICAL FIX: Also fetch quiz results for equipment_access (stored in quiz_results table, not users)

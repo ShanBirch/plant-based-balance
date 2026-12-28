@@ -86,12 +86,12 @@ test('revoked cached starter access resumes the ordinary route once without reta
     assert.equal(resumes,1);
     assert.equal(w.localStorage.getItem('pbb_free_starter_owner'),null);
 });
-function endpoint({authOk=true, anonymous=false, rows=[], profiles=[], programs=rows, queryError=false, paidContinuation=false,selfSetup=false}={}) {
+function endpoint({authOk=true, anonymous=false, assignments=[], rows=[], profiles=[], programs=rows, queryError=false, paidContinuation=false,selfSetup=false}={}) {
     const calls=[];
     const exports={};
     vm.runInNewContext(read('netlify/functions/free-starter-access.js'),{
         exports, process:{env:{SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'server-only'}},
-        require:name=>name==='node:crypto'?require(name):{supabaseQuery:async(...args)=>{calls.push(args);if(queryError)throw Error('conflict');return args[0]==='rpc/new_free_month_self_setup_allowed'?selfSetup:args[0]==='rpc/organic_outreach_paid_continuation_allowed'?paidContinuation:args[0].startsWith('users?') ? profiles : args[0].startsWith('custom_workout_programs?') ? programs : rows;}},
+        require:name=>name==='node:crypto'?require(name):{supabaseQuery:async(...args)=>{calls.push(args);if(queryError)throw Error('conflict');return args[0].startsWith('coach_clients?') ? assignments : args[0]==='rpc/new_free_month_self_setup_allowed'?selfSetup:args[0]==='rpc/organic_outreach_paid_continuation_allowed'?paidContinuation:args[0].startsWith('users?') ? profiles : args[0].startsWith('custom_workout_programs?') ? programs : rows;}},
         fetch:async()=>({ok:authOk,json:async()=>({id:'verified-user',is_anonymous:anonymous})})
     });
     return {handler:exports.handler,calls};
@@ -223,4 +223,13 @@ test('verified self-setup free members need valid dates but no provisional progr
  }
  const e=endpoint({rows:[{...rows[0],ends_at:null}],programs:[],selfSetup:true});
  assert.equal((await e.handler({httpMethod:'POST',headers:{authorization:'Bearer test'},body:'{}'})).statusCode,409);
+});
+
+test('only a verified pre-assignment on an unfinished account skips setup and grants no membership',async()=>{
+ for(const [profile,client,expected] of [[{},'verified-user',true],[{},'different',false],[{onboarding_complete:true},'verified-user',false],[{is_test_account:true},'verified-user',false]]){
+  const e=endpoint({profiles:[profile],assignments:[{client_id:client}]});
+  const r=await e.handler({httpMethod:'POST',headers:{authorization:'Bearer test'},body:'{}'});
+  const data=JSON.parse(r.body);
+  assert.equal(!!data.coachAssigned,expected);assert.equal(data.starter,null);assert.equal(data.alreadyMember,undefined);
+ }
 });

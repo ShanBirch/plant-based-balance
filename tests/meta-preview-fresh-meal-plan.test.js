@@ -86,5 +86,5 @@ test('the paid preview tour keeps the promised app order before payment', () => 
 test('test navigation is invisible unless a developer explicitly requests it', () => {
   assert.match(testNavigator, /get\('testFlow'\) === '1'/);
   assert.match(onboarding, /if \(!forceTourTest \|\| !wizard/);
-  assert.match(dashboard, /pbb-onboarding-test-navigator\.js\?v=7-hidden-phone-safe/);
+  assert.match(dashboard, /pbb-onboarding-test-navigator\.js\?v=8-hidden-phone-safe/);
 });

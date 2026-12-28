@@ -18,6 +18,7 @@ export function coachingEmail({email,claimToken,details}){
   ['link','Android · Google Play','https://play.google.com/store/apps/details?id=com.fitgotchi.app'],
   ['p','Open Balance and sign in '+(claimToken?'with '+email+' and the password you just set, or use your existing login.':'using your usual login for '+email+'.')],
   ['p','If the email fields are hidden, tap “Sign in with email instead”. If you forgot your password, tap “Forgot your password?” on the sign-in screen.'],
+  ['p','You can skip the questionnaire. I’ll prepare your workouts and meal plan personally. They’ll appear in Balance as I add them. You can message me in Inbox in the meantime.'],
   ['heading','Your coaching'],
   ...details.map(line=>['p',line]),
   ['link','View my signed agreement',site+'/coaching-agreement?copies=1'],

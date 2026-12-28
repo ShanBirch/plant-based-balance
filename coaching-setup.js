@@ -31,7 +31,7 @@
     sessionStorage.removeItem(key);$('link').hidden=true;$('continue').hidden=false;
     $('book-pt').hidden=!['local','zoom'].includes(data.tier)&&!data.learnCall;
     if(data.learnCall)$('book-pt').textContent='Open coaching bookings and Learn calls';
-    message('Your coaching is linked. You can now open your signed agreement and finish app setup.');
+    message('Your coaching is linked. You can go straight into Balance. Shannon will add your workouts and meal plan when they’re ready.');
    }catch(error){message(error.message);$('activate').disabled=false}
   };
  }catch{message('Could not load setup. Open the link on your personal device and try again.')}

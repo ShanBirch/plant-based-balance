@@ -89,14 +89,6 @@
         }
     }
 
-    function jumpToAppTour() {
-        closeBlockingSetup();
-        localStorage.removeItem('featureTourComplete');
-        resetJourneyForFreshRun(0);
-        if (clickByText(['test: jump to app tour'])) return;
-        if (callFirst(['startGuidedFeatureTour', 'startFeatureTour', 'launchFeatureTour', 'runFeatureTour'])) return;
-        notify('The app tour trigger is not ready on this screen yet.');
-    }
 
     function jumpToInbox() {
         closeBlockingSetup();
@@ -161,7 +153,6 @@
             '<div class="pbb-test-flow-title">Jump through onboarding</div>',
             '<div class="pbb-test-flow-copy">Testing only. This does not complete client actions.</div>',
             '<button type="button" data-action="restart">Restart onboarding</button>',
-            '<button type="button" data-action="tour">App tour</button>',
             '<button type="button" data-action="inbox">Coach inbox</button>',
             '<button type="button" data-action="lesson">First lesson</button>',
             '<button type="button" data-action="steps">Final next steps</button>',
@@ -192,7 +183,6 @@
 
         const actions = {
             restart: restartOnboarding,
-            tour: jumpToAppTour,
             inbox: jumpToInbox,
             lesson: jumpToFirstLesson,
             steps: jumpToNextSteps

@@ -15,17 +15,23 @@ exports.handler = async function (event) {
         if (!user.id || user.is_anonymous) return response(401, { error: 'Please sign in to your own account.' });
         let body;
         try { body = JSON.parse(event.body || '{}'); } catch (_) { return response(400, { error: 'Invalid request.' }); }
-        const profiles = await supabaseQuery(`users?id=eq.${encodeURIComponent(user.id)}&select=subscription_status,subscription_plan&limit=1`);
+        const profiles = await supabaseQuery(`users?id=eq.${encodeURIComponent(user.id)}&select=subscription_status,subscription_plan,onboarding_complete,is_test_account&limit=1`);
         if(profiles?.[0]?.subscription_plan==='standard_text_coaching_weekly'&&profiles[0].subscription_status==='active'){
             const links=await supabaseQuery(`stripe_subscription_links?user_id=eq.${encodeURIComponent(user.id)}&subscription_plan=eq.standard_text_coaching_weekly&stripe_price_id=eq.price_1UWlnXCGCyRUsOfKeq1Kn01q&subscription_status=eq.active&current_period_end=gt.${encodeURIComponent(new Date().toISOString())}&select=id&limit=1`);
             if(!links?.length)return response(409,{error:'Your paid text membership could not be verified. Please ask Shannon.'});
             return response(200,{starter:null,alreadyMember:true,standardText:true});
         }
+        // A self-service signup gets a coach automatically *after* finishing setup.
+        // Only a pre-existing assignment on an unfinished account is an entry signal.
+        const profile = profiles?.[0];
+        const assigned = profile && !profile.onboarding_complete && !profile.is_test_account &&
+            (await supabaseQuery(`coach_clients?client_id=eq.${encodeURIComponent(user.id)}&coach_id=eq.00a6605e-8edb-4917-85ba-24a23f179059&status=eq.active&select=client_id&limit=1`))?.[0]?.client_id === user.id;
+        const entry = assigned ? { coachAssigned:true } : {};
         const paidContinuation = profiles?.[0]?.subscription_plan === 'organic_coaching_continuation_weekly'
             && await supabaseQuery('rpc/organic_outreach_paid_continuation_allowed',{method:'POST',body:{p_user_id:user.id}}) === true;
         if (!paidContinuation && ['active', 'trialing', 'paid', 'paying'].includes(profiles?.[0]?.subscription_status)) {
             // Opening someone else's invitation must not consume it for a paid member.
-            return response(200, { starter: null, alreadyMember: true });
+            return response(200, { ...entry, starter: null, alreadyMember: true });
         }
         let rows;
         if (body.token) {
@@ -50,7 +56,7 @@ exports.handler = async function (event) {
         if (!paidContinuation && grant?.experience === 'coached_month_v1' && grant.ends_at && Date.parse(grant.ends_at) <= Date.now()) {
             return response(403, { expired: true, error: 'Your free coaching period has ended. Contact Shannon about continuing. No payment has been taken.' });
         }
-        return response(200, { starter: grant ? { id: grant.id, workoutLimit: grant.experience === 'coached_month_v1' ? grant.setup?.schedule?.length : grant.workout_limit, workoutsReady: grant.workouts_ready,
+        return response(200, { ...entry, starter: grant ? { id: grant.id, workoutLimit: grant.experience === 'coached_month_v1' ? grant.setup?.schedule?.length : grant.workout_limit, workoutsReady: grant.workouts_ready,
             experience: paidContinuation ? 'coached_continuation_v1' : grant.experience || 'legacy_starter', paidContinuation, selfSetup,
             startsAt: grant.starts_at || null, endsAt: paidContinuation ? null : grant.ends_at || null,
             setup: grant.setup || null, courseAccess: grant.experience !== 'coached_month_v1' } : null });

@@ -519,11 +519,11 @@ if(window._crumb)window._crumb('deploy_v3_native=' + !!window._pbbNativeViewerAv
 <!-- CRITICAL: Admin view-as localStorage isolation — runs BEFORE any other localStorage reads -->
 
 <!-- Paid-Facebook preview attribution must be available before auth-guard decides guest vs member mode. -->
-<script src="lib/onboarding-progress.js?v=13-no-app-tour"></script>
+<script src="lib/onboarding-progress.js?v=14-coach-entry"></script>
 <script defer src="js/dashboard/pbb-course-access.js?v=20261228-v2"></script>
 <script defer src="js/dashboard/pbb-inbox-welcome.js?v=20261101-v1"></script>
-<script src="lib/free-starter.js?v=15-self-setup"></script>
-<script src="lib/meta-ad-trial.js?v=37-setup-inbox"></script>
+<script src="lib/free-starter.js?v=15-self-setup&entry=2"></script>
+<script src="lib/meta-ad-trial.js?v=38-setup-inbox"></script>
 
 <!-- CRITICAL: Hide loading overlay for returning users and restore cached FitGotchi state -->
 <script>
@@ -949,7 +949,7 @@ html.pbb-coached-month #social-journey-card { display:none!important; }
 </style>
 <link rel="stylesheet" href="css/dashboard/pbb-coaching-support.css?v=20261101-landscape-20261101-v1">
 <script defer src="js/dashboard/pbb-coaching-support.js?v=20261101-resume-20261101-v1"></script>
-<script defer src="js/dashboard/pbb-onboarding-review-entry.js?v=20261101-v2"></script>
+<script defer src="js/dashboard/pbb-onboarding-review-entry.js?v=20261101-v2&entry=2"></script>
 <script>if(window._crumb)window._crumb('body_start');</script>
 <script>if(window._crumb)window._crumb('body_login_overlay');</script>
 <!-- Guest Mode Banner + Signup Prompt -->
@@ -1231,6 +1231,7 @@ window.addEventListener('load', function() {
             <div class="profile-icon" onclick="switchAppTab('profile', this)">S</div>
         </div>
     </div>
+    <p id="coach-plan-note" hidden style="margin:16px;padding:16px;border:1px solid var(--quiz-line);border-radius:16px;line-height:1.5;background:var(--quiz-card);color:var(--quiz-ink)">You’re all set. Shannon is preparing your workouts. You can message him in Inbox while you wait.</p>
     <script>
     (function() {
         function firstNameFrom(value) {
@@ -2219,8 +2220,8 @@ document.write('<script src="js/dashboard/pbb-deferred-weeklygoals.js?v=39-todo"
     document.write('<script src="lib/learn-predictive-content.js?v=8-optional-examples"><\/script>');
     document.write('<script src="lib/learn-weekly-actions.js?v=retired-20261008"><\/script>');
     document.write('<script src="lib/learn-action-review.js?v=retired-20261008"><\/script>');
-    document.write('<script src="js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff"><\/script>');
-    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals"><\/script>');
+    document.write('<script src="js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff&entry=2"><\/script>');
+    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=2"><\/script>');
     document.write('<script src="js/dashboard/pbb-weekly-checkin-preview.js?v=42-pt-terms"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
@@ -2231,8 +2232,8 @@ window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-weeklygoals.js?v=39-tod
     window._pbbDeferredQueue.push('lib/learn-predictive-content.js?v=8-optional-examples');
     window._pbbDeferredQueue.push('lib/learn-weekly-actions.js?v=retired-20261008');
     window._pbbDeferredQueue.push('lib/learn-action-review.js?v=retired-20261008');
-    window._pbbDeferredQueue.push('js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff');
-    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff&entry=2');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=2');
     window._pbbDeferredQueue.push('js/dashboard/pbb-weekly-checkin-preview.js?v=42-pt-terms');
 }
 </script>
@@ -2628,6 +2629,7 @@ if(!window._pbbIsIOSSafari) {
         <div class="view-section" id="meal-plan-store" style="display: none;">
             <div id="ai-meal-plan-container">
                 <!-- State 1: No plan yet - CTA to generate -->
+                <p id="coach-meal-note" hidden style="margin:16px;padding:16px;border:1px solid var(--quiz-line);border-radius:16px;line-height:1.5;background:var(--quiz-card);color:var(--quiz-ink)">Shannon is preparing your meal plan. It’ll appear here when he adds it.</p>
                 <div id="ai-plan-empty" style="padding: 30px 20px; text-align: center;">
                     <div style="width: 80px; height: 80px; background: linear-gradient(135deg, rgba(123,168,131,0.15), rgba(99,102,241,0.15)); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 2.2rem;">
                         🥗
@@ -7718,7 +7720,7 @@ if (window._pbbIsIOSSafari) {
 <!-- MOVEMENT VIEW (Shared Main Tab) -->
 <style>
 @media (max-width: 950px), (pointer: coarse) {
-    #movement-tab > .app-header, #view-cycle > .calendar-workout-header {
+    #movement-tab > .app-header, #view-meals > .app-header, #view-cycle > .calendar-workout-header {
         padding-top: calc(10px + max(42px, env(safe-area-inset-top, 0px))) !important;
         padding-left: max(16px, env(safe-area-inset-left, 0px)) !important;
         padding-right: max(16px, env(safe-area-inset-right, 0px)) !important;
@@ -13226,7 +13228,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=3&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=4&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13268,7 +13270,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=3&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=4&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13287,13 +13289,13 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=3"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=4"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
 <script src="js/dashboard/pbb-workout-exercise-switch.js?v=3"></script>
 <script src="js/dashboard/pbb-workout-swipe-player.js?v=26-workout-safe-area"></script>
-<script src="js/dashboard/pbb-onboarding-test-navigator.js?v=7-hidden-phone-safe"></script>
+<script src="js/dashboard/pbb-onboarding-test-navigator.js?v=8-hidden-phone-safe"></script>
 
 <!-- Image Modal HTML -->
 <div class="image-modal-overlay" id="imageModal" onclick="closeImageModal()">
@@ -14153,7 +14155,7 @@ if(!window._pbbIsIOSSafari) {
   <div id="meta-tour-welcome" role="dialog" aria-modal="true" aria-labelledby="meta-tour-welcome-title">
     <div class="meta-tour-welcome-card">
       <div class="meta-tour-welcome-mark" aria-hidden="true"><img src="assets/balance-launch.png" alt=""></div>
-      <p class="meta-tour-welcome-eyebrow">Your guided app tour</p>
+      <p class="meta-tour-welcome-eyebrow">Your first week</p>
       <h2 id="meta-tour-welcome-title">Your first week is ready</h2>
       <p id="meta-tour-welcome-intro" class="meta-tour-welcome-intro">Your answers are in. We will guide you through the plan Balance has built for you, one clear step at a time.</p>
       <ul class="meta-tour-welcome-list">
@@ -14440,7 +14442,7 @@ if (window.__PBB_ONBOARDING_REPLAY__) window.BalanceOnboardingReplay?.open?.();
     { tab:'dashboard', sel:'#next-obvious-steps-card', title:'Your feedback is welcome', body:'When your check-in is due, open it from To Do Next. The optional feedback box lets you tell Shannon what is working well with the app or coaching, and what could be better.' },
 
     { tab:'dashboard', sel:'#weekly-checkin-card', title:'Extra accountability when you need it', body:'Choose Keep me accountable in your Weekly Check-In to see optional extra support, including a mid-week voice check-in or a recurring live PT session.', condition:function(){ var c=document.getElementById('weekly-checkin-card'); return c && c.style.display !== 'none'; } },
-    { tab:'dashboard', sel:'#next-obvious-steps-card .next-steps-head', fallbackSel:'#next-obvious-steps-card .next-step-action,#next-obvious-steps-card', title:'Your app tour starts here', fallbackTitle:'Your app tour starts here', body:'To do next is your simple map. We will return here between each part of your plan, so you always know what comes next.', metaPreview:true, clientActivation:true, action:function(){ try { if(window.pbbNextSteps && typeof window.pbbNextSteps.refresh === 'function') window.pbbNextSteps.refresh(); } catch(e){} } },
+    { tab:'dashboard', sel:'#next-obvious-steps-card .next-steps-head', fallbackSel:'#next-obvious-steps-card .next-step-action,#next-obvious-steps-card', title:'Your next steps', fallbackTitle:'Your next steps', body:'To do next is your simple map. We will return here between each part of your plan, so you always know what comes next.', metaPreview:true, clientActivation:true, action:function(){ try { if(window.pbbNextSteps && typeof window.pbbNextSteps.refresh === 'function') window.pbbNextSteps.refresh(); } catch(e){} } },
     { tab:'dashboard', sel:'#ai-plan-meals-list .ai-plan-hero__carousel-button--next', fallbackSel:'#ai-plan-meals-list .ai-plan-hero', title:'See every meal on Day 1', fallbackTitle:'Your meal plan needs another moment', body:'Tap the highlighted arrow to look through breakfast, lunch, dinner and snacks. Open any meal for the recipe, ingredients and an easy way to log it.', fallbackBody:'Your prepared plan did not finish opening. Return Home and tap the meal-plan task again.', pageView:true, metaPreview:true, promptBeforeAction:true, promptRequiresTargetClick:true, requiresHighlightedClick:true, requiredHighlightedClicks:4, controlPromptPosition:'top', highlightedClickPrompt:'Tap the highlighted arrow to see another Day 1 meal.', highlightedClickProgress:function(clicks){ return 'You have seen ' + (clicks + 1) + ' of 5 meals. Keep tapping the arrow.'; }, highlightedClickComplete:'Perfect. You have seen all five Day 1 meals.', returnHomeAfter:true, preActionSel:'#next-obvious-steps-card [data-next-step-id="meal_plan_intro"]', preActionFallbackSel:'#next-obvious-steps-card', preActionTitle:'First: see your meal plan', preActionBody:'Tap the highlighted To Do card to open the meals Shannon has prepared for your week.', preActionButton:'Tap the meal plan card', action:async function(options){ try { if(!(options && options.fromTargetClick) && window.pbbNextSteps) window.pbbNextSteps.runAction('meal_plan_intro'); await new Promise(function(r){ setTimeout(r,650); }); return await openMetaPreviewMealPlanSurface(); } catch(e){ return false; } } },
     { tab:'dashboard', sel:'#ai-plan-shopping-list .ai-plan-shopping__item', fallbackSel:'#ai-plan-shopping-toggle,#ai-plan-shopping-card,#meal-plan-store', title:'One shopping list for the week', fallbackTitle:'Your shopping list needs another moment', body:'Balance combines the ingredients from your meal plan into one list. Tap the highlighted ingredient to tick off what you already have.', fallbackBody:'The list did not finish opening. Return Home and tap the shopping-list task again.', pageView:true, tourScrollContextSel:'#ai-plan-shopping-card', metaPreview:true, promptBeforeAction:true, promptRequiresTargetClick:true, requiresHighlightedClick:true, highlightedClickPrompt:'Tap the highlighted ingredient to check it off your shopping list.', highlightedClickComplete:'That is how the list works. Keep ticking items, or continue to your next task.', returnHomeAfter:true, preActionSel:'#next-obvious-steps-card [data-next-step-id="shopping_list_intro"]', preActionFallbackSel:'#next-obvious-steps-card', preActionTitle:'Next: open your shopping list', preActionBody:'Back on Home, tap the highlighted shopping-list card. It is built from the meal plan you just saw.', preActionButton:'Tap the shopping list card', action:async function(options){ try { if(!(options && options.fromTargetClick) && window.pbbNextSteps) window.pbbNextSteps.runAction('shopping_list_intro'); await new Promise(function(r){ setTimeout(r,650); }); return await openMetaPreviewShoppingListSurface(); } catch(e){ return false; } } },
     { tab:'dashboard', sel:'.meal-icon-btn[title="Take a photo"],.camera-btn-widget,.meal-icon-btn', title:'Log what you eat', body:'The highlighted photo button is one option. You can also use a barcode, type the meal or quick-log it. You only need to record what you actually eat.', pageView:true, metaPreview:true, promptBeforeAction:true, promptRequiresTargetClick:true, returnHomeAfter:true, preActionSel:'#next-obvious-steps-card [data-next-step-id="nutrition_tracker_intro"]', preActionFallbackSel:'#next-obvious-steps-card', preActionTitle:'Next: see your nutrition tracker', preActionBody:'Tap the highlighted To Do card to see the quick ways you can log a normal meal.', preActionButton:'Tap the tracker card', action:async function(options){ try { if(!(options && options.fromTargetClick) && window.pbbNextSteps) window.pbbNextSteps.runAction('nutrition_tracker_intro'); await new Promise(function(r){ setTimeout(r,950); }); var pill=document.querySelector('#view-meals .pill-btn[onclick*="calorie-tracker"]'); if(typeof switchWeek==='function') switchWeek('calorie-tracker', pill); await new Promise(function(r){ setTimeout(r,320); }); return !!q('.camera-btn-widget,.meal-icon-btn'); } catch(e){ return false; } } },
@@ -14480,7 +14482,7 @@ if (window.__PBB_ONBOARDING_REPLAY__) window.BalanceOnboardingReplay?.open?.();
     { tab:'dashboard', sel:'#tamagotchi-widget-container', title:'Meet your FitGotchi', body:"Your character comes ready with standard colours. Earn XP and watch it level up with you, without a design step or the old character battle mode.", quick: true, condition: function(){ return !(typeof window.isFitGotchiHidden === 'function' && window.isFitGotchiHidden()); } },
     { tab:'dashboard', sel:'#monthly-wrapped-card', title:'Your Month, Wrapped', body:"At the start of each month, tap this card for your workouts, PBs, mood, streaks, weekly goals, and next-month forecast.", quick: true, condition: function(){ var c = document.getElementById('monthly-wrapped-card'); return c && c.style.display !== 'none'; } },
     { tab:'dashboard', sel:'#weekly-goals-card', title:'Your Weekly Goals', body:"Pick up to three goals across body, training, food, recovery, or community. Try Challenge a friend or track 10 Feed actions through posts, comments and reactions.", quick: true, condition: function(){ var c = document.getElementById('weekly-goals-card'); return c && c.style.display !== 'none'; } },
-    { tab:'dashboard', sel:'#next-obvious-steps-card', fallbackSel:'#social-journey-card', title:'Your Next Step', body:'Once you finish this App Tour and your first Balance Learn lesson, use To do next near the top of Home to see exactly what to do next.', quick: true, condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && c && c.style.display !== 'none'); } },
+    { tab:'dashboard', sel:'#next-obvious-steps-card', fallbackSel:'#social-journey-card', title:'Your Next Step', body:'Once you finish your first Balance Learn lesson, use To do next near the top of Home to see exactly what to do next.', quick: true, condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && c && c.style.display !== 'none'); } },
     { tab:'dashboard', sel:'#next-obvious-steps-card', fallbackSel:'#social-journey-card', title:'Build Your Fitness Instagram', body:'Balance Become now teaches you how your inputs shape your output, then helps you plan an Instagram that reinforces the person you want to become.', quick: true, condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && window.socialJourney.getCurrentWeek() >= 7 && c && c.style.display !== 'none'); } },
     { tab:'dashboard', sel:'#next-obvious-steps-card', fallbackSel:'#social-journey-card', title:'Proof that matches the action', body:'Balance Learn and Balance Become connect Fitness Diary shares to the exact weekly action. Lead keeps Balance Feed as your weekly reflection home and clearly separates verified Balance activity from your own Instagram confirmations.', quick: true, condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && c && c.style.display !== 'none'); } },
     { tab:'dashboard', sel:'#next-obvious-steps-card', title:'Next steps', body:"Balance now gives you clear actions for the day, aligned to your weekly goals and linked straight to the right part of the app.", quick: true, condition: function(){ try { return window.pbbNextSteps && window.pbbNextSteps.isMemberEligible && window.pbbNextSteps.isMemberEligible() && !!document.querySelector('#next-obvious-steps-card .next-step-action'); } catch(e){ return false; } } },
@@ -14587,7 +14589,7 @@ if (window.__PBB_ONBOARDING_REPLAY__) window.BalanceOnboardingReplay?.open?.();
   // ending at Feed before the coach, Foundations lesson, and Weekly Goals.
   const REQUIRED_ONBOARDING_TOUR_TITLES = [
     'Your welcome is in Inbox',
-    'Your app tour starts here',
+    'Your next steps',
     'See every meal on Day 1',
     'One shopping list for the week',
     'Log what you eat',
@@ -14709,7 +14711,7 @@ if (window.__PBB_ONBOARDING_REPLAY__) window.BalanceOnboardingReplay?.open?.();
     return REQUIRED_ONBOARDING_TOUR_TITLES.map(findTourStep).filter(step=>step&&step.tab!=='learning').map(function(step){
       if (!window.BalanceFreeStarter?.active()) return step;
       if (step.requiresWeeklyGoals) return Object.assign({},step,{body:'Choose one to three realistic actions for this week, set the targets and save your goals.',preActionBody:'Tap the highlighted Weekly Goals card and choose the realistic actions you want to work towards this week.'});
-      if (step.requiresFeedPost) return Object.assign({},step,{requiresFeedPost:false,title:'Introduce yourself when you are ready',body:'You can post a hello to the community if you want to. You can continue the app tour without posting.',nextLabel:'Continue the app tour'});
+      if (step.requiresFeedPost) return Object.assign({},step,{requiresFeedPost:false,title:'Introduce yourself when you are ready',body:'You can post a hello to the community if you want to. You can continue without posting.',nextLabel:'Continue'});
       if (window.BalanceFreeStarter.reviewPending() && (step.workoutEducation || step.title === 'Open your first workout')) return null;
       if (window.BalanceFreeStarter.reviewPending() && (step.requiresWorkoutBrowse || /workout program|workout week|Open the program/i.test(step.title))) {
         return {tab:'movement-tab', sel:'#today-workout-card', fallbackSel:'#movement-grid-container', title:'Your two free workouts', body:'Your two home workouts are awaiting Shannon’s review of your setup and movement restrictions. Continue exploring your app. No payment is needed to access your starter.', metaPreview:true};
@@ -16384,6 +16386,7 @@ if (step && step.requiresFeedPost) {
   }
 
   window.beginMetaPreviewTour = function(){
+    if (window.BalanceOnboardingProgress?.isTourSuppressed()) return;
     const overlay = document.getElementById('guided-tour-overlay');
     if (overlay) overlay.classList.remove('meta-tour-welcome-active');
     showingXpIntro = false;
@@ -16712,11 +16715,13 @@ window.endFeatureTour = function(skipped){
   window.updateWalkthroughTestResetVisibility = async function(){
     var btn = document.getElementById('btn-reset-walkthrough-test-state');
     if (!btn) return;
+    if (window.BalanceOnboardingProgress?.isTourSuppressed()) { btn.style.display='none'; return; }
     var isTest = await window.getWalkthroughTestAccountFlag();
     btn.style.display = isTest ? 'flex' : 'none';
   };
 
   window.resetWalkthroughTestState = async function(){
+    if (window.BalanceOnboardingProgress?.isTourSuppressed()) return;
     var btn = document.getElementById('btn-reset-walkthrough-test-state');
     try {
       var isTest = await window.getWalkthroughTestAccountFlag();
@@ -16770,6 +16775,7 @@ window.endFeatureTour = function(skipped){
   // Explicit browser QA entry, restricted to the existing Fresh test account.
   // Unlike the old reset endpoint, this never deletes points or saved progress.
   async function offerWorkoutTourQaReplay(){
+    if (window.BalanceOnboardingProgress?.isTourSuppressed()) return;
     if (new URLSearchParams(location.search).get('guidedTourQa') !== '1') return;
     document.getElementById('guided-tour-overlay').dataset.qaReplay = 'validating';
     const testId = '755120c2-b0f9-44ed-8493-0cc14cbc7901';
@@ -17073,7 +17079,7 @@ window.endFeatureTour = function(skipped){
       sel: '#next-obvious-steps-card',
       fallbackSel: '#social-journey-card',
       title: 'Your Next Step',
-      body: 'Once you finish the App Tour and your first Balance Learn lesson, use To do next near the top of Home to see exactly what to do next.',
+      body: 'Once you finish your first Balance Learn lesson, use To do next near the top of Home to see exactly what to do next.',
       condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && window.socialJourney.isOnboardingComplete() && c && c.style.display !== 'none'); }
     },
     {
@@ -17647,7 +17653,7 @@ window.endFeatureTour = function(skipped){
     sel: '#next-obvious-steps-card',
     fallbackSel: '#social-journey-card',
     title: 'Your Next Step',
-    body: 'Once you finish the App Tour and your first Balance Learn lesson, use To do next near the top of Home to see exactly what to do next.',
+    body: 'Once you finish your first Balance Learn lesson, use To do next near the top of Home to see exactly what to do next.',
     condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && window.socialJourney.isOnboardingComplete() && c && c.style.display !== 'none'); }
   });
   allFeatures.push({
@@ -19433,7 +19439,7 @@ window.endFeatureTour = function(skipped){
                     <span>WITH SHANNON</span>
                     One weekly check-in plus workout and food review during Balance Learn.
                 </div>
-                <p class="wizard-edit-note">These are suggestions only. You’ll choose your actual Weekly Goals near the end of the app tour.</p>
+                <p class="wizard-edit-note">These are suggestions only. You can choose your Weekly Goals on Home.</p>
             </div>
 
 
