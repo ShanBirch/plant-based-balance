@@ -24,6 +24,11 @@ function fixture(tier='local',style='glutes',extras=0,learn='none'){
   assert.equal(options.idempotencyKey,'guest-coaching:'+requestId);
   assert.equal(params.customer_email,email);
   assert.equal(params.custom_text,undefined);
+  assert.equal(params.metadata.checkin_format,'voice');
+  assert.equal(params.metadata.weekly_voice_review,tier==='voice'?undefined:'included');
+  assert.equal(params.metadata.calls_per_week,String(tier==='voice'?0:extras+1));
+  assert.match(document.clauses[0][1],/weekly voice-note check-in/);
+  assert.doesNotMatch(document.clauses[0][1],/Saturday/);
   assert.deepEqual(params.allowed_payment_method_types,['card']);
   assert(!('payment_method_types' in params));
   assert.equal(params.line_items[1].price_data.unit_amount,9900);
@@ -54,6 +59,7 @@ for(const tier of ['local','voice','zoom'])for(const extras of (tier==='voice'?[
    messages++;
    const mail=JSON.parse(opts.body);
    for(const body of [mail.text,mail.html]){
+    if(tier!=='voice')assert.match(body,/review your data and send you a weekly voice-note check-in/);
     assert(body.includes('coaching-setup#'+row.claim_token));
     assert.equal(body.split(row.claim_token).length,2);
     assert(body.includes(row.email+' and choose a password'));

@@ -41,6 +41,7 @@ export async function guestOwner({subscription:s,session,invoice,query,stripe,en
     if(!key||!from||!row.claim_token)fail();
     const details=[
         row.document.title+' · '+row.document.delivery+'. '+(row.document.firstMinutes===65?'First weekly session is 65 minutes (20 min check-in then 45 min PT). '+(row.document.extras?row.document.extras+' extra 45-minute PT sessions per week. ':''):row.document.extras?(row.document.extras+1)+' × 45 min/week including '+row.document.extras+' extra. ':'')+(row.document.breakdown?'Balance Learn included. '+row.document.breakdown:'A$'+(row.document.weekly+99)+' initially, then A$'+row.document.weekly+'/week. Minimum A$'+(row.document.weekly*12+99)+' across 12 weekly payments including onboarding.'),
+        ...(row.document.weeklyVoiceReview?['I’ll review your data and send you a weekly voice-note check-in in Balance. No extra booking is needed.']:[]),
         ...(row.document.appointments?['Look for separate calendar invitations. If a time changed, open your signed agreement after setup to rebook at no charge.']:[]),
     ];
     const receipt=await send('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,

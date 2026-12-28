@@ -177,7 +177,7 @@
             ? `${requestedPtSessions} live session${requestedPtSessions === '1' ? '' : 's'} each week`
             : '1:1 Zoom PT options';
         byId('booking-intro-title').textContent = 'Book a free consultation';
-        byId('booking-intro-copy').textContent = 'Book a free consultation to discuss your goals and training times. New Zoom PT starts each week with one 65-minute appointment (20-minute accountability check-in then 45 minutes of PT). A$125/week plus A$99 onboarding. A$224 initially, 12 weekly payments minimum (A$1,599 total). Extra sessions are A$90 each.';
+        byId('booking-intro-copy').textContent = 'Book a free consultation to discuss your goals and training times. New Zoom PT starts each week with one 65-minute appointment (20-minute accountability check-in then 45 minutes of PT). Shannon also reviews your data in a weekly voice note. A$125/week plus A$99 onboarding. A$224 initially, 12 weekly payments minimum (A$1,599 total). Extra sessions are A$90 each.';
         byId('booking-card-title').textContent = 'Pick your time';
     }
 

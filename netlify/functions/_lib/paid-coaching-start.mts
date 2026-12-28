@@ -63,5 +63,5 @@ export async function paidStart(req:Request,key:string,query:Function,book:Funct
   const booked=await book(request,false,{id,count:item.n,seat:item.n,suffix:item.suffix,combined:d.firstMinutes===65&&!item.suffix});
   return booked.ok?json(201,{saved:true}):json(409,{changed:true});
  }
- return json(200,{guest,tier:d.tier,end,paidEnd,services:services.map(({source,label,booked,confirmed})=>({source,label,booked,confirmed}))});
+ return json(200,{guest,tier:d.tier,...(d.weeklyVoiceReview?{weeklyVoiceReview:true}:{}),end,paidEnd,services:services.map(({source,label,booked,confirmed})=>({source,label,booked,confirmed}))});
 }

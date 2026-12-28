@@ -218,7 +218,7 @@
         byId("tweed-price").textContent = "A$" + total(repeat ? weeklyCount() : count()) + (repeat ? "/week" : "");
         byId("tweed-price-detail").textContent = mode === "intro" ? "Intro offer · 2 × 45 min"
             : mode === "followup" ? "Extra training · A$90 each (45 min)"
-            : repeat ? `Your package includes one 65-minute session each week (20-minute accountability check-in then 45 minutes of PT). Extras A$90 each (45 min). A$${total(weeklyCount()) + 99} initially including A$99 onboarding. Minimum 12 weekly payments (A$${(total(weeklyCount()) * 12 + 99).toLocaleString("en-AU")} total). Then weekly until cancelled with 30 days’ notice.`
+            : repeat ? `Your package includes one 65-minute session each week (20-minute accountability check-in then 45 minutes of PT). Shannon also reviews your data in a weekly voice note. Extras A$90 each (45 min). A$${total(weeklyCount()) + 99} initially including A$99 onboarding. Minimum 12 weekly payments (A$${(total(weeklyCount()) * 12 + 99).toLocaleString("en-AU")} total). Then weekly until cancelled with 30 days’ notice.`
             : "One-off coaching A$125 (45 min PT + separate 20 min check-in). Extras A$90 each (45 min).";
 
         const available = availability?.[offer()];

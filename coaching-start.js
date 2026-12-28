@@ -72,6 +72,7 @@
    add(main,'h1',online&&!showCalls?'Welcome to Online Coaching':done?'Your first week':'Book your sessions');
    add(main,'p',data.guest?'Check your email for your private Balance setup link. Open it on your own device to access your coaching and signed agreement.':'You can find your signed agreement in your Balance account.');
    if(!data.guest)add(main,'a',online?'Set up Online Coaching':'Open Balance').href=online?'/online-coaching-welcome':'/dashboard';
+   if(data.weeklyVoiceReview)add(main,'p','Shannon will review your data and send a weekly voice-note check-in in Balance. No extra booking is needed.');
    if(notice)add(main,'p',notice);
    if(online&&!showCalls){
     add(main,'p','Your weekly voice-note check-in doesn’t need an appointment.');

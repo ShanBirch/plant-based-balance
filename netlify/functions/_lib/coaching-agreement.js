@@ -25,7 +25,7 @@ function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',ca
     const weekly=plan.amount/100+90*extras;
     const pt=tier!=='voice';
     if(checkin||preferred.some(start=>trainingWeek(start)!==trainingWeek(preferred[0])))return null;
-    const first='Your first '+(tier==='zoom'?'live Zoom':'in-person')+' appointment each week is 65 minutes. Start with a 20-minute accountability check-in, followed by 45 minutes of PT. ';
+    const first='Your first '+(tier==='zoom'?'live Zoom':'in-person')+' appointment each week is 65 minutes. Start with a 20-minute accountability check-in, followed by 45 minutes of PT. Shannon also reviews your data and sends you a weekly voice-note check-in in Balance. No extra booking is needed. ';
     const support=tier==='voice'?'Weekly training updates, a personalised meal plan and a weekly voice-note check-in with Shannon.':
         first+'Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'. Extra 45-minute PT sessions are optional at A$90 each and require separate agreement.'+(tier==='zoom'?' An extra weekly Zoom slot renews at A$90 per week until cancelled.':'');
     const included=extras?first+extras+' extra 45-minute PT session'+(extras>1?'s':'')+' at A$90 each per week, after your first appointment in the same Sydney week. Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'.':support;
@@ -68,7 +68,7 @@ function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',ca
         clauses.splice(-1,0,['First-week appointments (Sydney)',appointments.map(a=>(a.kind==='learn_call'?'Learn call':a.seat===1?'Check-in + PT (65 min)':'Extra PT (45 min)')+' '+date.format(new Date(a.start))).join(' · ')+'. Times are held during checkout and rechecked after payment. Wait for the calendar invitation. If availability changes, choose another time at no extra cost. Book subsequent weeks separately.']);
         if(preferred.length)addOn.preferred=preferred;
     }
-    return {...(pt?{firstMinutes:65}:{}),version:pt?'coaching-20261228-first65-v5':learn!=='none'?'coaching-20261228-learn-v4':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
+    return {...(pt?{firstMinutes:65,weeklyVoiceReview:true}:{}),version:pt?'coaching-20261228-voice-v6':learn!=='none'?'coaching-20261228-learn-v4':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
 }
 function validInk(ink) {
     if(!Array.isArray(ink)||!ink.length||ink.length>100||JSON.stringify(ink).length>90000)return false;
@@ -85,6 +85,7 @@ function validInk(ink) {
 // One recurring Stripe item keeps cancellation and billing in sync for the whole package.
 function ptPackage(doc,metadata,base){
     if(doc?.firstMinutes===65)metadata.pt_terms='first65';
+    if(doc?.weeklyVoiceReview)metadata.weekly_voice_review='included';
     if(!doc?.extras)return base;
     const count=1+doc.extras,amount=doc.weekly*100;
     Object.assign(metadata,{extra_pt_weekly:String(doc.extras),calls_per_week:String(count),

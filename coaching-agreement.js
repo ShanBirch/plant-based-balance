@@ -284,6 +284,7 @@
     function summary(){
         $('package-summary').hidden=false;
         const parts=[tier==='voice'?'Weekly voice-note check-in':'65 minutes · 20 min check-in + 45 min PT'];
+        if(doc.weeklyVoiceReview)parts.push('Weekly voice-note check-in with Shannon about your data and progress');
         if(doc.extras)parts.push(doc.extras+' extra 45-minute PT session'+(doc.extras>1?'s':'')+' (+A$'+90*doc.extras+'/week)');
         if(doc.learn)parts.push('Balance Learn · '+({weekly:'weekly check-in support (+A$30/week)',upfront:'weekly check-in support (+A$249 once)',call:'weekly 60-minute call (+A$90/week)'})[doc.learn]);
         $('inclusions').textContent=parts.join('\n');

@@ -46,6 +46,7 @@ test('Stripe return '+tier+' guest='+guest+' call='+call,async t=>{
  const run=(details={})=>paidStart(new Request('https://balanceneurosciencefitness.com/api/booking',{method:'POST',headers:{origin:'https://balanceneurosciencefitness.com'},body:JSON.stringify({session,...details})}),'stub',query,book,(code,data)=>({code,...data}));
  assert.equal((await run()).code,202);ready=true;
  const result=await run();assert.equal(result.code,200);assert.equal(result.services.length,(tier==='voice'?0:3)+Number(call));
+ assert.equal(result.weeklyVoiceReview,tier==='voice'?undefined:true);
  assert(!JSON.stringify(result).includes('Private'));
  checkout.invoice.amount_paid++;assert.equal((await run()).code,403);checkout.invoice.amount_paid--;
  checkout.payment_status='unpaid';assert.equal((await run()).code,202);checkout.payment_status='paid';
@@ -84,6 +85,7 @@ test('confirmed members get a single private payment summary, never on practice,
    assert.equal(opts.headers['Idempotency-Key'],'member-coaching-'+id);
    const message=JSON.parse(opts.body);
    assert.match(message.text,/A\$404 today/);assert.match(message.text,/A\$305\/week/);
+   assert.match(message.text,/reviews your data and sends you a weekly voice-note check-in/);
    assert.match(message.text,/65 minutes/);assert.match(message.text,/calendar invitation/);
    assert.match(message.text,/coaching-agreement\?copies=1/);for(const body of [message.text,message.html]){
     assert(!body.includes('coaching-setup#'));
