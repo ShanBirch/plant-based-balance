@@ -1,4 +1,5 @@
 'use strict';
+const {appointmentSummary}=require('./coaching-agreement');
 // Dedicated test credentials only. Never select a live key or reuse client records.
 const origin='https://balanceneurosciencefitness.com';
 function testKey(env){
@@ -11,13 +12,13 @@ async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}
     const headers={Authorization:'Bearer '+key};
     const account=await send('https://api.stripe.com/v1/account',{headers,redirect:'error'});
     if(!account.ok||(await account.json()).id!=='acct_1GmycUCGCyRUsOfK')return null;
-    const query=new URLSearchParams({tier:doc.tier,style:doc.style,...(doc.learn?{learn:doc.learn}:{}),...(doc.extras?{extras:doc.extras}:{})});
+    const query=new URLSearchParams({tier:doc.tier,style:doc.style,...(doc.preferred?{times:doc.preferred.join(',')}:{}),...(doc.callTime?{call:doc.callTime}:{}),...(doc.learn?{learn:doc.learn}:{}),...(doc.extras?{extras:doc.extras}:{})});
     const base=origin+'/coaching-agreement?'+query;
     const body=new URLSearchParams({
         mode:'subscription',success_url:base+'&practice=complete',cancel_url:base+'&practice=1',
         'payment_method_types[0]':'card',customer_email:'preview@example.invalid',
         'metadata[purpose]':'balance_practice_only','subscription_data[metadata][purpose]':'balance_practice_only',
-        'custom_text[submit][message]':'TEST ONLY. No real payment. '+doc.clauses[1][1],
+        'custom_text[submit][message]':'TEST ONLY. No real payment. '+doc.clauses[1][1]+appointmentSummary(doc)+(doc.appointments?' No reservation.':''),
         'line_items[0][price_data][recurring][interval]':'week'
     });
     for(const [index,name,amount] of [[0,doc.title+' · '+doc.delivery+(doc.firstMinutes?' · 65 min first session'+(doc.extras?' + '+doc.extras+' × 45 min':''):''),doc.weekly],[1,'One-time onboarding',99],...(doc.learn?[[2,'Balance Learn · '+(doc.learn==='upfront'?'12 weeks upfront':'week 1 of 12'),doc.learnCost]]:[])]){

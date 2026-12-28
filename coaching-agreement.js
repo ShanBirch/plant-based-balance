@@ -2,7 +2,7 @@
 (async()=>{
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
- const withExtras=doc=>({...doc.extras?{extras:doc.extras}:{},...doc.learn?{learn:doc.learn}:{},...doc.preferred?{times:doc.preferred.join(',')}:{}});
+ const withExtras=doc=>({...doc.extras?{extras:doc.extras}:{},...doc.learn?{learn:doc.learn}:{},...doc.preferred?{times:doc.preferred.join(',')}:{},...doc.callTime?{call:doc.callTime}:{}});
  const ptSummary=doc=>doc.breakdown|| (doc.extras?(doc.firstMinutes===65?'65 min + '+doc.extras:1+doc.extras)+' × 45 min/week · A$'+(doc.weekly+99)+' initially, then A$'+doc.weekly+'/week.':'');
  const endpoint='/.netlify/functions/coaching-membership';
  const message=text=>{$('status').textContent=text};
@@ -289,6 +289,8 @@
         });
         calendar?.();
         const change=()=>{
+            requestId=crypto.randomUUID();
+            $('pay').hidden=true;$('qr').replaceChildren();$('same').removeAttribute('href');
             if(!toggle.checked)for(const r of radios)r.checked=false;
             options.hidden=!toggle.checked;
             const learn=toggle.checked?radios.find(r=>r.checked)?.value:'none';
@@ -304,7 +306,7 @@
             params.set('extras',select.value);
             if(doc.preferred)params.set('times',doc.preferred.join(','));else params.delete('times');
             if(doc.learn)params.set('learn',doc.learn);else params.delete('learn');
-            if(!doc.callTime)params.delete('call');
+            if(doc.callTime)params.set('call',doc.callTime);else params.delete('call');
             history.replaceState(null,'','?'+params);
             if(!practice)sessionStorage.setItem(key,location.search);
             $('issue').textContent='Package changed. Review your new total and sign again.';
@@ -348,7 +350,7 @@
                 if(data.guest!==true||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error('Cannot verify checkout.');
                 clearGuest();$('sign').hidden=true;$('documents').replaceChildren();
                 $('title').textContent=doc.title;
-                message(doc.delivery+' · '+(doc.learn?'Balance Learn · '+(doc.learn==='call'?'weekly 60-minute call':doc.learn==='weekly'?'weekly check-in support':'upfront')+' · ':'')+(doc.extras&&doc.learn?(1+doc.extras)+' PT sessions/week · ':'')+(doc.breakdown||(doc.extras?(doc.extras+1)+' × 45 min/week · ':'')+'A$'+(doc.weekly+99)+' today, then A$'+doc.weekly+'/week.'));
+                message(doc.delivery+' · '+(doc.learn?'Balance Learn · '+(doc.learn==='call'?'weekly 60-minute call':doc.learn==='weekly'?'weekly check-in support':'upfront')+' · ':'')+(doc.extras&&doc.learn?(1+doc.extras)+' PT sessions/week · ':'')+(doc.breakdown||(doc.extras?'65 min + '+doc.extras+' × 45 min/week · ':'')+'A$'+(doc.weekly+99)+' today, then A$'+doc.weekly+'/week.'));
                 $('pay').querySelector('p').textContent='Scan with your phone or pay here. After payment, check your email for private setup. On a shared device, clear this screen after scanning. It clears after five minutes of inactivity.';
                 $('finish').hidden=false;handoff(data.url);return;
             }

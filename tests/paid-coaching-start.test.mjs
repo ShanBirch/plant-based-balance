@@ -71,3 +71,44 @@ test('Stripe wire format keeps nested schedule phase items and weekly recurrence
  assert.equal(form.get('phases[2][items][0][price]'),'base');
  assert(!form.has('phases[2][items][1][price]'));
 });
+import {memberWelcome} from '../netlify/edge-functions/lib/coaching-welcome.js';
+test('confirmed members get a single private payment summary, never on practice, unpaid, guest or renewal events',async()=>{
+ const doc=agreement.documentFor('zoom','glutes',1,'call',['2027-01-04T01:00:00.000Z','2027-01-04T04:00:00.000Z'],'','2027-01-05T01:00:00.000Z');
+ const id=crypto.randomUUID();
+ const subscription={id:'sub_one',customer:'cus_one',metadata:{balance_welcome:'v1',agreement_id:id},status:'active',livemode:true};
+ const invoice={status:'paid',livemode:true,billing_reason:'subscription_create',amount_paid:40400,currency:'aud',subscription:subscription.id,customer:subscription.customer};
+ let recorded=false,attempts=0;
+ const run=()=>memberWelcome({subscription,invoice,doc,email:'fixture@example.invalid',env:{get:()=> 'fixture'},
+  query:async(path,opts)=>{assert(path.startsWith('coaching_welcome_sent?'));if(opts)recorded=true;return recorded?[{}]:[]},
+  send:async(url,opts)=>{
+   assert.equal(opts.headers['Idempotency-Key'],'member-coaching-'+id);
+   const message=JSON.parse(opts.body);
+   assert.match(message.text,/A\$404 today/);assert.match(message.text,/A\$305\/week/);
+   assert.match(message.text,/65 minutes/);assert.match(message.text,/calendar invitation/);
+   assert.match(message.text,/coaching-agreement\?copies=1/);assert(!message.text.includes('coaching-setup#'));
+   return {ok:++attempts>1};
+  }});
+ invoice.livemode=false;await run();invoice.livemode=true;
+ invoice.status='open';await run();invoice.status='paid';
+ invoice.billing_reason='subscription_cycle';await run();invoice.billing_reason='subscription_create';
+ subscription.metadata.guest_coaching='v1';await run();delete subscription.metadata.guest_coaching;
+ assert.equal(attempts,0);await assert.rejects(run);assert(!recorded);await run();await run();assert(recorded);assert.equal(attempts,2);
+});
+test('practice checkout keeps exact PT and Learn times without creating calendar entries',async()=>{
+ const {default:practice}=await import('../netlify/functions/_lib/coaching-practice.js');
+ for(const tier of ['local','zoom']){
+  const doc=agreement.documentFor(tier,'glutes',1,'call',['2027-01-04T01:00:00.000Z','2027-01-04T04:00:00.000Z'],'','2027-01-05T01:00:00.000Z');
+  const send=async(url,{body})=>{
+   if(url.endsWith('/account'))return Response.json({id:'acct_1GmycUCGCyRUsOfK'});
+   assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');
+   for(const field of ['success_url','cancel_url']){
+    const params=new URL(body.get(field)).searchParams;
+    assert.equal(params.get('times'),doc.preferred.join(','));assert.equal(params.get('call'),doc.callTime);
+    assert.equal(params.get('learn'),'call');assert.equal(params.get('extras'),'1');
+   }
+   assert.match(body.get('custom_text[submit][message]'),/65 min.*45 min.*Learn 60 min/);
+   return Response.json({livemode:false,mode:'subscription',currency:'aud',amount_total:40400,id:'cs_test_demo',url:'https://checkout.stripe.com/c/pay/cs_test_demo'});
+  };
+  assert(await practice.hostedPreview({env:{STRIPE_TEST_SECRET_KEY:'sk_test_'+'a'.repeat(20)},doc,requestId:crypto.randomUUID(),send}));
+ }
+});

@@ -100,4 +100,11 @@ function learnItems(doc,metadata){
         name:'Balance Learn · '+(doc.learn==='upfront'?(doc.learnWeeks||10)+' weeks upfront':(doc.learn==='call'?'60-minute weekly call · ':'')+'weekly lessons ('+(doc.learnWeeks||10)+' weeks)'),
         description:doc.breakdown}}}];
 }
-module.exports={learnItems,ptPackage,documentFor,validInk,local};
+function appointmentSummary(doc){
+    if(!doc?.appointments?.length)return '';
+    const when=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Sydney',dateStyle:'medium',timeStyle:'short'});
+    return ' Sydney times · '+doc.appointments.map(a=>
+      (a.kind==='learn_call'?'Learn 60 min':a.kind==='signed_checkin'?'Check-in 20 min':a.kind.endsWith('_first')?'Check-in + PT 65 min':'PT 45 min')+' '+when.format(new Date(a.start))
+    ).join(' · ')+'.';
+}
+module.exports={appointmentSummary,learnItems,ptPackage,documentFor,validInk,local};

@@ -5,6 +5,7 @@ import { sendWebsiteCoachingHandoff } from "./lib/website-coaching-handoff.js";
 import { isOrganicContinuation, verifyOrganicContinuation, organicBillingSubscriptions } from "./lib/organic-continuation-billing.js";
 import {confirmCoachingTimes} from './lib/confirm-coaching.js';
 import {scheduleCoachingLearn} from './lib/coaching-learn.js';
+import {memberWelcome} from './lib/coaching-welcome.js';
 import {guestOwner} from './lib/guest-coaching.js';
 import {isSelfServeCoachingSubscription,verifySelfServeCoachingSubscription,ensureSelfServeCoachingRelationship} from "./lib/selfserve-coaching-billing.js";
 const isManagedCoachingSubscription=s=>isOrganicContinuation(s)||isSelfServeCoachingSubscription(s);
@@ -484,7 +485,7 @@ async function recordStripeGrowthOutcome({ payload, mirrorRow, userIds, stripeEv
 }
 
 async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscription, invoice, session } = {}) {
-    let paidDoc;
+    let paidDoc,welcome;
     if (!subscription) return null;
     if(subscription.metadata?.guest_coaching==='v1'){
         // Validate the SKU without treating an unverified address as a member ID.
@@ -505,14 +506,14 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
         const m=subscription.metadata || {};
         if (m.agreement_id && m.onboarding_minor === '9900' && !m.membership_change_source) {
             const tier = ({standard_local_coaching_weekly:'local',standard_voice_coaching_weekly:'voice',standard_zoom_coaching_weekly:'zoom'})[m.balance_plan];
-            const docs = await supabaseRequest('balance_signed_coaching?select=document&id=eq.'+encodeURIComponent(m.agreement_id)+'&user_id=eq.'+encodeURIComponent(m.user_id));
+            const docs = await supabaseRequest('balance_signed_coaching?select=document,email&id=eq.'+encodeURIComponent(m.agreement_id)+'&user_id=eq.'+encodeURIComponent(m.user_id));
             const doc = docs?.[0]?.document;
             if (!tier || doc?.tier!==tier||doc.learn!==m.coaching_learn||(doc.learn&&String(doc.learnWeeks||10)!==m.learn_weeks)||Number(m.extra_pt_weekly||0)!==(doc.extras||0)||doc.style!==m.training_style || doc.termsVersion!==m.paid_agreement ||
                 (paidInvoice.billing_reason==='subscription_create' && (paidInvoice.currency!=='aud'||paidInvoice.amount_paid!==(doc.first?doc.first*100:firstSubscriptionPrice(subscription).unit_amount+9900)))) {
                 throw Object.assign(Error('Signed coaching invoice needs review'),{standardTextMembership:true});
             }
             await scheduleCoachingLearn(stripe,subscription,paidInvoice,doc);
-            if(paidInvoice.billing_reason==='subscription_create')paidDoc=doc;
+            if(paidInvoice.billing_reason==='subscription_create'){paidDoc=doc;welcome={subscription,invoice:paidInvoice,doc,email:docs[0].email,query:supabaseRequest,env:Deno.env}}
         }
     }
     subscription = await ensureLearnBillingSchedule(stripe, subscription);
@@ -598,6 +599,7 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
         );
     }
 
+    if(welcome&&userIds.includes(subscription.metadata.user_id))await memberWelcome(welcome);
     if (replacedByActiveSubscription) {
         console.log(`[stripe-sync] ${subscription.id} ended after replacement; current Balance plan preserved`);
     } else if (isActive || userIds.length > 0) {

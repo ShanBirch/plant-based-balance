@@ -1,7 +1,7 @@
 const {holdTimes}=require('./_lib/coaching-times');
 const {guestCheckout,claimGuest,ORIGIN}=require('./_lib/guest-coaching');
 const {testKey,hostedPreview}=require('./_lib/coaching-practice');
-const {local,learnItems,ptPackage,documentFor,validInk}=require('./_lib/coaching-agreement');
+const {appointmentSummary,local,learnItems,ptPackage,documentFor,validInk}=require('./_lib/coaching-agreement');
 const {supabaseQuery:query}=require('./_lib/client-context');
 const Stripe=require('./_lib/stripe-checkout-client');
 const {randomUUID}=require('node:crypto');
@@ -47,10 +47,10 @@ exports.handler=async event=>{
   if(params.practice!=null){
    if(params.practice!=='1'||event.httpMethod!=='POST'||profile.is_test_account!==true||
       (event.headers?.origin||event.headers?.Origin)!=='https://balanceneurosciencefitness.com')return reply(403,{error:'Preview unavailable.'});
-   const {tier,style,requestId,extras,learn}=JSON.parse(event.body||'{}');
+   const {tier,style,requestId,extras,learn,times,call}=JSON.parse(event.body||'{}');
    let reason;
    const unavailable=label=>{reason=label;return null};
-   const url=await hostedPreview({env:process.env,doc:documentFor(tier,style,extras,learn),requestId,unavailable}).catch(()=>unavailable('connection'));
+   const url=await hostedPreview({env:process.env,doc:documentFor(tier,style,extras,learn,times?String(times).split(','):[],'',call),requestId,unavailable}).catch(()=>unavailable('connection'));
    return reply(200,{url,practice:true,reason,...(url?{verifiedTest:true}:{})});
   }
   if(profile.is_test_account&&event.httpMethod==='POST')return reply(409,{error:'Test accounts can preview memberships but cannot make live purchases.'});
@@ -98,7 +98,7 @@ exports.handler=async event=>{
   }
   if(locked.session_id){const previous=await stripe.checkout.sessions.retrieve(locked.session_id);if(previous.status==='complete')return reply(409,{error:'Your previous purchase is being confirmed. Please refresh your membership.'});if(previous.status==='open'&&signed&&previous.metadata?.agreement_id===signed.id){
     const existing=await query('balance_signed_coaching?user_id=eq.'+uid+'&id=eq.'+signed.id);
-    if(existing?.[0]?.document?.style!==body.style||existing[0].document.tier!==p.key||existing[0].document.extras!==signed.document.extras||existing[0].document.learn!==signed.document.learn||String(existing[0].document.preferred)!==String(signed.document.preferred)||existing[0].document.callTime!==signed.document.callTime||existing[0].document.checkinTime!==signed.document.checkinTime)return reply(409,{error:'Review your saved agreement.'});
+    if(existing?.[0]?.document?.version!==signed.document.version||existing[0].document.style!==body.style||existing[0].document.tier!==p.key||existing[0].document.extras!==signed.document.extras||existing[0].document.learn!==signed.document.learn||String(existing[0].document.preferred)!==String(signed.document.preferred)||existing[0].document.callTime!==signed.document.callTime||existing[0].document.checkinTime!==signed.document.checkinTime)return reply(409,{error:'Review your saved agreement.'});
     return reply(200,{url:previous.url,signed:existing[0]});
   }
   if(previous.status==='open')await stripe.checkout.sessions.expire(previous.id);}
@@ -116,7 +116,7 @@ exports.handler=async event=>{
    if(!saved?.[0]?.signed_at)throw Error('Signature was not saved');
    signed=saved[0];
   }
-  const metadata={...(signed?{agreement_id:signed.id,training_style:signed.document.style}:{}),user_id:uid,balance_plan:p.plan,balance_product:'standard_'+p.key+'_coaching',checkin_format:p.checkinFormat,checkins_per_week:'1',calls_per_week:String(p.calls),meal_plan:'included',programme_updates:'weekly',commitment_weeks:String(p.minimumWeeks),commitment_label:p.minimumWeeks+' weekly payments',...(p.onboarding?{onboarding_minor:String(p.onboarding),initial_amount_minor:String(p.amount+p.onboarding),minimum_total_minor:String(p.amount*p.minimumWeeks+p.onboarding)}:{}),cancellation_notice_days:p.key==='local'?'30':'0',paid_agreement:p.termsVersion,terms_version:p.termsVersion,renewal_policy:p.renewal,acquisition_lane:'standard_membership',outreach_enrolment:'none'};
+  const metadata={...(signed?{balance_welcome:'v1',agreement_id:signed.id,training_style:signed.document.style}:{}),user_id:uid,balance_plan:p.plan,balance_product:'standard_'+p.key+'_coaching',checkin_format:p.checkinFormat,checkins_per_week:'1',calls_per_week:String(p.calls),meal_plan:'included',programme_updates:'weekly',commitment_weeks:String(p.minimumWeeks),commitment_label:p.minimumWeeks+' weekly payments',...(p.onboarding?{onboarding_minor:String(p.onboarding),initial_amount_minor:String(p.amount+p.onboarding),minimum_total_minor:String(p.amount*p.minimumWeeks+p.onboarding)}:{}),cancellation_notice_days:p.key==='local'?'30':'0',paid_agreement:p.termsVersion,terms_version:p.termsVersion,renewal_policy:p.renewal,acquisition_lane:'standard_membership',outreach_enrolment:'none'};
   const native=/FitGotchi-Native/i.test(event.headers?.['user-agent']||event.headers?.['User-Agent']||'');
   const onlineCoachingSignup = p.key === 'voice' && ['website_online_coaching','website_coaching'].includes(body.source);
   if (onlineCoachingSignup) metadata.signup_source = 'website_online_coaching';
@@ -125,7 +125,7 @@ exports.handler=async event=>{
   const mainItem=p.price?{price:p.price,quantity:1}:{quantity:1,price_data:{currency:'aud',unit_amount:p.amount,tax_behavior:'inclusive',recurring:{interval:'week'},product_data:{name:'Balance · Snap Fitness Tweed South PT',description:'65 minutes each week (20-minute accountability check-in then 45 minutes of PT)'}}};
   const expires=Math.floor(Date.now()/1000)+2100;
   if(signed?.document.appointments&&!await holdTimes(signed.document,signed.id,expires,query))return reply(409,{error:'A selected time is no longer available. Refresh times or remove the selection and sign again.'});
-  const session=await stripe.checkout.sessions.create({mode:'subscription',...(signed?.document.appointments?{expires_at:expires}:{}),line_items:[ptPackage(signed?.document,metadata,mainItem),...(p.onboarding?[{quantity:1,price_data:{currency:'aud',unit_amount:p.onboarding,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}}]:[]),...learnItems(signed?.document,metadata)],...(profile.stripe_customer_id?{customer:profile.stripe_customer_id}:{customer_email:user.email}),client_reference_id:uid,success_url:origin+(native&&!signed?'/checkout-return.html?status=complete':successPath),cancel_url:origin+(native?'/checkout-return.html?status=cancelled':cancelPath),metadata,subscription_data:{metadata},custom_text:{submit:{message:signed?signed.document.title+' · '+signed.document.delivery+'. '+signed.document.clauses[1][1]:terms(p)}},integration_identifier:'balance_in_app_coaching_rqmvptna'},{idempotencyKey:'balance-coaching:'+uid+':'+(signed?.id||lease)});
+  const session=await stripe.checkout.sessions.create({mode:'subscription',...(signed?.document.appointments?{expires_at:expires}:{}),line_items:[ptPackage(signed?.document,metadata,mainItem),...(p.onboarding?[{quantity:1,price_data:{currency:'aud',unit_amount:p.onboarding,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}}]:[]),...learnItems(signed?.document,metadata)],...(profile.stripe_customer_id?{customer:profile.stripe_customer_id}:{customer_email:user.email}),client_reference_id:uid,success_url:origin+(native&&!signed?'/checkout-return.html?status=complete':successPath),cancel_url:origin+(native?'/checkout-return.html?status=cancelled':cancelPath),metadata,subscription_data:{metadata},custom_text:{submit:{message:signed?signed.document.title+' · '+signed.document.delivery+'. '+signed.document.clauses[1][1]+appointmentSummary(signed.document):terms(p)}},integration_identifier:'balance_in_app_coaching_rqmvptna'},{idempotencyKey:'balance-coaching:'+uid+':'+(signed?.id||lease)});
   if((signed?.document.extras||signed?.document.learn)&&(session.amount_total!==Number(metadata.initial_amount_minor)||session.currency!=='aud'||session.livemode!==true))throw Error('Incorrect package');
   if(!session.url?.startsWith('https://checkout.stripe.com/'))throw Error('Checkout could not open.');
   await query('rpc/finish_coaching_checkout',{method:'POST',body:{p_user_id:uid,p_lease:lease,p_session_id:session.id}});lease=null;return reply(200,{url:session.url,signed});
