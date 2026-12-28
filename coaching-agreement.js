@@ -17,11 +17,20 @@
         c.beginPath();for(const point of stroke)c.lineTo(...point);c.stroke();
     }
  }
+ function learnRate(node,doc){
+    const weekly=doc.during!==doc.weekly;
+    node.replaceChildren();
+    add(node,'span','A$'+doc.during+'/week'+(weekly?' · weeks 1–10':'') ,'learn-headline');
+    if(weekly)add(node,'span','A$'+doc.weekly+'/week from week 11','learn-transition');
+    else add(node,'span','Plus A$249 once for Learn','learn-transition');
+    add(node,'span','A$'+doc.first+' today including week one, A$99 onboarding'+(weekly?'':' and A$249 Learn')+'. Minimum 12 weekly payments, A$'+doc.minimum.toLocaleString('en-AU')+' total.');
+ }
  function render(doc,signed){
     const card=add($('documents'),'article','');
     add(card,'p',doc.delivery,'pt-label');
     add(card,'h2',doc.title);
-    add(card,'p',doc.breakdown||'A$'+doc.weekly+'/week · A$'+(doc.weekly+99)+' initially · 12 payments minimum','rate');
+    if(doc.learn)learnRate(add(card,'p','','rate'),doc);
+    else add(card,'p','A$'+doc.weekly+'/week · A$'+(doc.weekly+99)+' initially · 12 payments minimum','rate');
     for(const [heading,text] of doc.clauses){add(card,'h3',heading);add(card,'p',text)}
 
     if(signed){
@@ -258,7 +267,7 @@
         for(const r of radios)r.checked=r.value===doc.learn;
         const totals=()=>{
             update();$('pt-summary').hidden=!!doc.learn;
-            $('learn-summary').textContent=doc.breakdown||'';
+            if(doc.learn)learnRate($('learn-summary'),doc);else $('learn-summary').replaceChildren();
         };
         totals();
         const calendar=window.packageCalendar?.({

@@ -34,6 +34,9 @@ footer { margin-top:20px }
 #learn-options input { width:24px; height:24px; min-height:24px; flex:none; margin:0; accent-color:#73511e }
 #learn-plans { margin:12px 0; min-width:0; border:0; padding:0 }
 #learn-plans label { border-top:1px solid var(--border) }
+.learn-headline,.learn-transition { display:block; line-height:1.35; font-weight:700 }
+.learn-headline { font-size:clamp(1.25rem,3vw,1.55rem) }
+.learn-transition { margin:4px 0 10px; font-size:1.05rem; color:var(--text-main) }
 #learn-summary { color:var(--secondary); display:block; margin-top:10px }
 @media print { #learn-options { display:none } }
 #package-calendar label { display:block; margin-top:12px }

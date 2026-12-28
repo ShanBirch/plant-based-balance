@@ -46,6 +46,11 @@
         link.before(learn,choice,note);
         const cost=card.querySelector('.pt-cost');
         const baseCost=cost.innerHTML;
+        const headline=card.querySelector('.pt-rate'),price=headline.querySelector('strong');
+        headline.setAttribute('aria-live','polite');
+        const period=document.createElement('span'),after=document.createElement('span');
+        after.style.cssText='display:block;font-size:1rem;font-weight:650;line-height:1.4';
+        headline.replaceChildren(price,period,after);
         const first=card.querySelector('li'),base=first.textContent;
         const n=incoming.get(tier+'_extras');
         select.value=/^[1-4]$/.test(n)?n:'0';
@@ -63,11 +68,14 @@
             if(extras)url.searchParams.set('extras',select.value);else url.searchParams.delete('extras');
             link.href=url.href;
             first.textContent=extras?(1+extras)+' × 45-minute '+(tier==='zoom'?'live Zoom':'in-person')+' PT sessions each week':base;
-            card.querySelector('.pt-rate strong').textContent='A$'+weekly;
+            price.textContent='A$'+(weekly+rate);
+            period.textContent=rate?'/week · weeks 1–10':' per week';
+            after.textContent=rate?'A$'+weekly+'/week from week 11':once?'Plus A$249 once for Learn':'';
+            if(rate)note.textContent+=' A$'+weekly+' coaching + A$'+rate+' Learn per week for 10 weeks.';
             const totals=card.querySelectorAll('.pt-cost strong');
             totals[0].textContent='A$'+(weekly+99+once+rate)+' initially';
             totals[1].textContent='A$'+(weekly*12+99+once+rate*10).toLocaleString('en-AU')+' minimum total';
-            if(plan)cost.append(document.createElement('br'),'Weeks 2–10 A$'+(weekly+rate)+'/week. From week 11 A$'+weekly+'/week.');
+            if(once)totals[0].nextSibling.textContent=' including week one and Learn';
         };
         select.onchange=toggle.onchange=choice.onchange=update;update();
     }
