@@ -123,6 +123,12 @@
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  $('print').onclick=()=>window.print();
  try{
+    if(params.has('paid')||params.has('cancelled')){
+        const paid=params.has('paid');
+        $('title').textContent=paid?'Check your email':'Checkout closed';
+        message(paid?'Once Stripe confirms payment, we’ll email your private setup link. Open it on your own device to link coaching and view your signed copy. If it hasn’t arrived, contact Shannon before paying again.':'Return to your original payment link to continue. It expires after 35 minutes. If you’re unsure whether you paid, contact Shannon before trying again.');
+        const a=add($('documents'),'a','Finish and clear this device','pt-sign');a.href='/coaching';return;
+    }
     const key='balanceAgreementRoute';
     if(!location.search&&sessionStorage.getItem(key)){
         location.replace(location.pathname+sessionStorage.getItem(key));return;
@@ -158,7 +164,7 @@
         if(practice&&params.get('practice')==='checkout'){previewCheckout(doc);return}
         render(doc);$('consent').textContent=doc.clauses.at(-1)[1];
     }
-    let auth,session;
+    let auth,session,guest=false;
     if(practice){
         $('sign').querySelector('h2').textContent='Practice signature · No charge';
         $('identity').textContent='Use a sample name and signature. Nothing you enter will be saved.';
@@ -166,23 +172,36 @@
         $('consent').textContent='I have reviewed these sample terms. This practice signature does not form an agreement or authorise payment.';
         $('sign').querySelector('[type=submit]').textContent='Sign and continue · Preview';
     }else{
-    auth=window.supabaseClient.auth;
-    session=(await auth.getSession()).data.session;
-    if(!session||session.user.is_anonymous){message('');$('access').hidden=false;return}
-    auth.onAuthStateChange((event,next)=>{if(!next||next.user.id!==session.user.id)location.reload()});
+    auth=window.supabaseClient?.auth;
+    session=auth?(await auth.getSession()).data.session:null;
+    const signedIn=session&&!session.user.is_anonymous;
+    if(copies&&!signedIn){message('');$('access').hidden=false;return}
+    if(signedIn)auth.onAuthStateChange((event,next)=>{if(!next||next.user.id!==session.user.id)location.reload()});
     if(copies){
         const records=(await request('?copies=1',session)).copies;
         message(records.length?'Private copies for '+session.user.email:'No signed agreements yet.');
         for(const row of records)render(row.document,row);
         return;
     }
-    const mode=await request('?accountMode=1',session);
+    const mode=signedIn?await request('?accountMode=1',session):{isTest:false};
     if(mode.isTest===true){
         location.replace('?'+new URLSearchParams({practice:'1',tier,style}));return;
     }
     if(mode.isTest!==false)throw Error('Unable to confirm account type. Please refresh.');
-    message('Review the terms, then sign below. No payment is taken on this page.');
-    $('identity').textContent='Signing as '+session.user.email;
+    guest=!signedIn||params.get('guest')==='1';
+    if(guest){
+        message('Review the agreement, then sign below. No Balance account is needed to pay.');
+        $('email-field').hidden=false;$('email').required=true;
+        $('identity').textContent='Use your own email. After payment, we’ll send a private link to set up your account and access your signed copy.';
+        $('discard').hidden=false;
+        document.querySelector('nav a:last-child').hidden=true;
+        document.querySelector('footer a:last-child').hidden=true;
+    }else{
+        message('Review the terms, then sign below. No payment is taken on this page.');
+        $('identity').textContent='Signing as '+session.user.email;
+        $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1'});
+        $('other-client').hidden=false;
+    }
     }
     $('sign').hidden=false;
     const pad=$('pad'),ink=[];
@@ -201,6 +220,25 @@
     pad.onpointermove=e=>{if(e.pointerId===pointer)point(e)};
     pad.onlostpointercapture=()=>{pointer=null};
     $('clear').onclick=()=>{ink.length=0;draw(pad,ink);$('issue').textContent='';requestId=crypto.randomUUID()};
+    function clearGuest(){
+        ink.length=0;draw(pad,ink);$('sign').reset();
+        $('email').value='';$('signer').value='';
+        $('qr').replaceChildren();$('same').removeAttribute('href');$('pay').hidden=true;
+        $('issue').textContent='';
+    }
+    function finish(){
+        clearGuest();sessionStorage.removeItem(key);
+        location.replace('/coaching#'+({local:'face-to-face',zoom:'zoom',voice:'online'})[tier]);
+    }
+    if(guest){
+        clearGuest();$('finish').onclick=finish;$('discard').onclick=finish;
+        window.addEventListener('pagehide',clearGuest);
+        window.addEventListener('pageshow',event=>{if(event.persisted)finish()});
+        let timer;
+        const arm=()=>{clearTimeout(timer);timer=setTimeout(finish,5*60*1000)};
+        for(const type of ['pointerdown','keydown','scroll'])window.addEventListener(type,arm,{passive:true});
+        arm();
+    }
     $('sign').onsubmit=async e=>{
         e.preventDefault();
         if(!ink.length||pointer!==null){$('issue').textContent='Please finish signing first.';return}
@@ -209,6 +247,16 @@
         if(button.disabled)return;
         button.disabled=true;$('issue').textContent='Saving your signed copy…';
         try{
+            if(guest){
+                const data=await request('?guest=1',null,{tier,style,document:doc,signer:$('signer').value,email:$('email').value,
+                    signature:ink,requestId,electronicConsent:$('accept').checked,paidAgreement:true,termsVersion:doc.termsVersion});
+                if(data.guest!==true||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error('Cannot verify checkout.');
+                clearGuest();$('sign').hidden=true;$('documents').replaceChildren();
+                $('title').textContent=doc.title;
+                message(doc.delivery+' · A$'+(doc.weekly+99)+' today, then A$'+doc.weekly+'/week.');
+                $('pay').querySelector('p').textContent='Scan with your phone or pay here. After payment, check your email for private setup. On a shared device, clear this screen after scanning. It clears after five minutes of inactivity.';
+                $('finish').hidden=false;handoff(data.url);return;
+            }
             const fresh=(await auth.getSession()).data.session;
             if(fresh?.user.id!==session.user.id)throw Error('Please sign in again.');
             const data=await request('',fresh,{tier,style,document:doc,signer:$('signer').value,signature:ink,requestId,

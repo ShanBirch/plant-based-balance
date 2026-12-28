@@ -1,3 +1,4 @@
+const {guestCheckout,claimGuest,ORIGIN}=require('./_lib/guest-coaching');
 const {testKey,hostedPreview}=require('./_lib/coaching-practice');
 const {local,documentFor,validInk}=require('./_lib/coaching-agreement');
 const {supabaseQuery:query}=require('./_lib/client-context');
@@ -20,6 +21,13 @@ exports.handler=async event=>{
   return document?reply(200,{document,...(params.practice==='1'?{testCheckoutConfigured:!!testKey(process.env)}:{})}):reply(400,{error:'Choose a training style.'});
  }
  const authorization=event.headers?.authorization||event.headers?.Authorization||'';
+ if(params.guest!=null){
+  if(params.guest!=='1'||authorization||event.httpMethod!=='POST'||params.practice!=null||
+     (event.headers?.origin||event.headers?.Origin)!==ORIGIN)return reply(403,{error:'Open checkout from Balance.'});
+  if(!event.body||event.body.length>110000)return reply(400,{error:'Please clear and sign again.'});
+  try{return await guestCheckout({event,query,reply,stripe:new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-10-28.endive'})});}
+  catch{return reply(503,{error:'Unable to open checkout. Retry on this device or contact Shannon before paying again.'});}
+ }
  if(!/^Bearer \S+$/i.test(authorization))return reply(401,{error:'Please sign in.'});
  let uid,lease;
  try{
@@ -42,6 +50,10 @@ exports.handler=async event=>{
   }
   if(profile.is_test_account&&event.httpMethod==='POST')return reply(409,{error:'Test accounts can preview memberships but cannot make live purchases.'});
   const stripe=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-10-28.endive'});
+  if(params.claim!=null){
+   if(params.claim!=='1'||event.httpMethod!=='POST'||(event.headers?.origin||event.headers?.Origin)!==ORIGIN)return reply(403,{error:'Open your private setup link.'});
+   return await claimGuest({event,query,reply,stripe,user});
+  }
   const [links,free,relationship,freeHistory]=await Promise.all([query(`stripe_subscription_links?user_id=eq.${uid}&subscription_status=in.(active,trialing,past_due,unpaid,incomplete,paused)&select=stripe_subscription_id&limit=100`),query(`balance_free_starters?user_id=eq.${uid}&revoked_at=is.null&ends_at=gt.${encodeURIComponent(new Date().toISOString())}&select=ends_at&limit=1`),query(`coach_clients?client_id=eq.${uid}&select=id&limit=1`),query(`balance_free_starters?user_id=eq.${uid}&revoked_at=is.null&select=ends_at&limit=1`)]);
   let subscriptions=[];
   if(profile.stripe_customer_id){const listed=await stripe.subscriptions.list(profile.stripe_customer_id);subscriptions=(listed.data||[]).filter(s=>['active','trialing','past_due','unpaid','incomplete','paused'].includes(s.status));if(listed.has_more)throw Error('Your memberships need a billing review.');}
@@ -75,6 +87,10 @@ exports.handler=async event=>{
   if(!price.active||price.product!==reference.product||price.unit_amount!==p.amount||price.currency!=='aud'||price.tax_behavior!=='inclusive'||price.recurring?.interval!=='week'||price.recurring.interval_count!==1)throw Error('This price needs a review.');
   }
   lease=randomUUID();const locked=await query('rpc/claim_coaching_checkout',{method:'POST',body:{p_user_id:uid,p_lease:lease}});if(!locked?.claimed)return reply(409,{error:'A checkout is already opening. Please try again shortly.'});
+  if(user.email){
+   const pending=await query('balance_guest_coaching?select=id&closed=eq.false&email=eq.'+encodeURIComponent(user.email.trim().toLowerCase())+'&limit=1');
+   if(pending?.length)return reply(409,{error:'You have a guest checkout in progress. Use your original device or check your email for setup instructions.'});
+  }
   if(locked.session_id){const previous=await stripe.checkout.sessions.retrieve(locked.session_id);if(previous.status==='complete')return reply(409,{error:'Your previous purchase is being confirmed. Please refresh your membership.'});if(previous.status==='open'&&signed&&previous.metadata?.agreement_id===signed.id){
     const existing=await query('balance_signed_coaching?user_id=eq.'+uid+'&id=eq.'+signed.id);
     if(existing?.[0]?.document?.style!==body.style||existing[0].document.tier!==p.key)return reply(409,{error:'Review your saved agreement.'});

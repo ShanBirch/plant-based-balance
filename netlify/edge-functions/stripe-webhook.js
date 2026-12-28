@@ -3,6 +3,7 @@ import { handoffPurchasedCustomer } from "./lib/customer-dm-handoff.js";
 import Stripe from "stripe";
 import { sendWebsiteCoachingHandoff } from "./lib/website-coaching-handoff.js";
 import { isOrganicContinuation, verifyOrganicContinuation, organicBillingSubscriptions } from "./lib/organic-continuation-billing.js";
+import {guestOwner} from './lib/guest-coaching.js';
 import {isSelfServeCoachingSubscription,verifySelfServeCoachingSubscription,ensureSelfServeCoachingRelationship} from "./lib/selfserve-coaching-billing.js";
 const isManagedCoachingSubscription=s=>isOrganicContinuation(s)||isSelfServeCoachingSubscription(s);
 import { sendCAPIEvent } from "./lib/capi-utils.js";
@@ -124,6 +125,7 @@ async function stripeRestRequest(secretKey, method, path, body) {
 
 function createStripeRestClient(secretKey) {
     return {
+        guestSession: id => stripeRestRequest(secretKey,'GET','checkout/sessions/'+encodeURIComponent(id)),
         customers: {
             retrieve: customerId => stripeRestRequest(secretKey, "GET", `customers/${encodeURIComponent(customerId)}`),
             update: (customerId, body) => stripeRestRequest(secretKey, "POST", `customers/${encodeURIComponent(customerId)}`, body),
@@ -475,6 +477,17 @@ async function recordStripeGrowthOutcome({ payload, mirrorRow, userIds, stripeEv
 
 async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscription, invoice, session } = {}) {
     if (!subscription) return null;
+    if(subscription.metadata?.guest_coaching==='v1'){
+        // Validate the SKU without treating an unverified address as a member ID.
+        verifySelfServeCoachingSubscription({...subscription,metadata:{...subscription.metadata,user_id:'pending'}});
+        const owner=await guestOwner({subscription,session,invoice,query:supabaseRequest,stripe,env:Deno.env}).catch(()=>{throw Object.assign(Error('Guest payment reconciliation failed'),{standardTextMembership:true})});
+        if(!owner){
+            if(subscription.status!=='active')return null;
+            const [paid]=await supabaseRequest('balance_guest_coaching?select=paid_at&id=eq.'+subscription.metadata.agreement_id+'&paid_at=not.is.null');
+            if(!paid)return null;
+            return {payload:{subscription_plan:subscription.metadata.balance_plan,stripe_customer_id:subscription.customer,stripe_subscription_id:subscription.id},patchedUsers:[]};
+        }
+    }
     await verifyOrganicContinuation(subscription,supabaseRequest);
     verifySelfServeCoachingSubscription(subscription);
     if(isManagedCoachingSubscription(subscription)&&ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status)) {
@@ -511,12 +524,13 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
     );
     const priceId = firstSubscriptionPriceId(subscription);
     const status = subscription.status || "unknown";
-    const userId = metadata.user_id || metadata.balance_user_id || null;
+    const guest=subscription.metadata?.guest_coaching==='v1';
+    const userId = guest ? subscription.metadata.user_id : metadata.user_id || metadata.balance_user_id || null;
 
     const payload = {
         user_id: userId,
         email: email || null,
-        email_key: email ? email.toLowerCase() : null,
+        email_key: !guest && email ? email.toLowerCase() : null,
         stripe_customer_id: customerId,
         stripe_subscription_id: subscription.id,
         stripe_price_id: priceId || null,
@@ -1254,6 +1268,10 @@ export default async (request, context) => {
 
     // Tweed training uses its own billing and calendar records.
     const tweedData = stripeEvent.data.object;
+    if(stripeEvent.type==='checkout.session.expired'&&tweedData.metadata?.guest_coaching==='v1'){
+        await supabaseRequest('balance_guest_coaching?paid_at=is.null&session_id=eq.'+encodeURIComponent(tweedData.id),{method:'PATCH',body:{closed:true},prefer:'return=minimal'});
+        return new Response('Expired guest checkout');
+    }
     const tweedCheckoutEvent = stripeEvent.type.startsWith("checkout.session.") && tweedData?.metadata?.purpose === "balance_tweed_intro_v1";
     const tweedSubscriptionEvent = stripeEvent.type.startsWith("customer.subscription.") && tweedData?.metadata?.purpose === "balance_tweed_weekly_v1";
     const tweedInvoiceEvent = stripeEvent.type.startsWith("invoice.") && tweedData?.parent?.subscription_details?.metadata?.purpose === "balance_tweed_weekly_v1";
@@ -1274,6 +1292,15 @@ export default async (request, context) => {
             const affected=await organicBillingSubscriptions(stripeEvent,path=>stripeRestRequest(STRIPE_SECRET_KEY,'GET',path),isManagedCoachingSubscription);
             for(const subscription of affected) {
                 await verifyOrganicContinuation(subscription,supabaseRequest);
+                if(subscription.metadata?.guest_coaching==='v1'){
+                    const [guest]=await supabaseRequest('balance_guest_coaching?select=user_id&subscription_id=eq.'+encodeURIComponent(subscription.id));
+                    if(guest?.user_id)subscription.metadata.user_id=guest.user_id;
+                    else {
+                        await insertSubscriptionSaleAlert({idempotency_key:'guest-risk:'+stripeEvent.id,coach_id:'00a6605e-8edb-4917-85ba-24a23f179059',alert_type:'subscription_sale',priority:'urgent',title:'Guest coaching payment needs review',description:'Check the unclaimed payment in Stripe before linking access.',status:'pending',data:{stripe_subscription_id:subscription.id}});
+                        if(stripeEvent.type!=='invoice.payment_failed')await supabaseRequest('balance_guest_coaching?user_id=is.null&id=eq.'+encodeURIComponent(subscription.metadata.agreement_id),{method:'PATCH',body:{review:true},prefer:'return=minimal'});
+                        continue;
+                    }
+                }
                 verifySelfServeCoachingSubscription(subscription);
                 if(stripeEvent.type==='invoice.payment_failed')await syncStripeSubscriptionToBalance(stripe,stripeEvent,{subscription,invoice:stripeEvent.data.object});
                 const standardText=isSelfServeCoachingSubscription(subscription);

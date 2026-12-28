@@ -40,7 +40,7 @@
             const user = data?.session?.user;
             if (!user || user.is_anonymous) {
                 account.hidden = false;
-                status.textContent = 'Create an account or sign in to continue.';
+                status.textContent = 'No account needed to sign up. Already a member? Sign in.';
                 return;
             }
             userId = user.id;
