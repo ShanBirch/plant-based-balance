@@ -18,7 +18,7 @@ test('registration count reflects server responses, including retries and leavin
                 if (failed) return { error: 'offline' };
                 if (name === 'leave_january_level_up') { joined = false; return {}; }
                 assert.equal(name, 'january_level_up');
-                if (args.p_join) joined = true;
+                if (args.p_join && others < 50) joined = true;
                 return {data: {open:true, joined, participants:others + Number(joined),
                     id:'02b4c10f-9974-4d42-bdfd-831dbc6af733'}};
             }
@@ -46,6 +46,20 @@ test('registration count reflects server responses, including retries and leavin
     assert.equal(count(), '3 people joined');
     await refresh('leave');
     assert.equal(count(), '2 people joined');
+    others = 50;
+    await refresh('join');
+    assert.equal(count(), '50 people joined');
+    assert.equal(elements['level-up-join'].textContent, 'Full');
+    assert.equal(elements['level-up-join'].disabled, true);
+    assert.equal(elements['level-up-join'].onclick, null);
+    others = 49;
+    await refresh();
+    assert.equal(elements['level-up-join'].textContent, 'Join');
+    await refresh('join');
+    assert.equal(elements['level-up-join'].textContent, 'View overview');
+    assert.equal(elements['level-up-withdraw'].hidden, false);
+    await refresh('leave');
+    others = 2;
     failed = true;
     await refresh();
     assert.equal(count(), 'Participant count unavailable');

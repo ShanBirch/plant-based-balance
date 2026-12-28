@@ -4461,7 +4461,8 @@ async function refreshJanuaryLevelUp(action = 'read') {
             card.hidden = true;
             return;
         }
-        if (data.id !== JANUARY_LEVEL_UP_ID || (action === 'join' && !data.joined)) throw Error('Entry unavailable');
+        const full = !data.joined && (data.full === true || data.participants >= 50);
+        if (data.id !== JANUARY_LEVEL_UP_ID || (action === 'join' && !data.joined && !full)) throw Error('Entry unavailable');
         const n = data.participants;
         count.textContent = Number.isSafeInteger(n) && n >= (data.joined ? 1 : 0)
             ? n + (n === 1 ? ' person joined' : ' people joined')
@@ -4475,12 +4476,13 @@ async function refreshJanuaryLevelUp(action = 'read') {
             ? 'Midnight · Brisbane time' : 'Waiting for scoring to open.';
         card.dataset.joined = String(data.joined);
         button.textContent = ranking ? 'View leaderboard' : data.joined ? 'View overview' : 'Join';
-        button.disabled = false;
-        button.onclick = ranking ? () => openChallengeLeaderboard(data.id)
+        if (full) button.textContent = 'Full';
+        button.disabled = full;
+        button.onclick = full ? null : ranking ? () => openChallengeLeaderboard(data.id)
             : data.joined ? openJanuaryOverview : () => refreshJanuaryLevelUp('join');
         leave.hidden = !data.joined;
         leave.onclick = () => {
-            if (confirm(data.started ? 'Leave Level Up? Rejoining resets your score.' : 'Leave Level Up?')) refreshJanuaryLevelUp('leave');
+            if (confirm(data.started ? 'Leave Level Up? You’ll lose your spot. Rejoining resets your score.' : 'Leave Level Up? Someone else can take your spot.')) refreshJanuaryLevelUp('leave');
         };
     } catch (error) {
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
