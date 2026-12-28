@@ -6,9 +6,13 @@
  const signal=controller.signal;
  let frame;
  const timer=setTimeout(()=>{
-  controller.abort();
-  frame?.remove();
-  message.textContent='The preview took too long to open. Please try again.';
+  // A cold dashboard can still finish after the retry link appears.
+  if(frame?.isConnected){
+   message.textContent='Still loading your questions. You can wait or retry.';
+  }else{
+   controller.abort();
+   message.textContent='The preview took too long to open. Please try again.';
+  }
   retry.style.display='inline-block';
  },30000);
  try{
@@ -39,7 +43,7 @@
     const result=await fetch(url,{method:'GET',credentials:'omit'});const data=await result.arrayBuffer();port.postMessage({status:result.status,contentType:result.headers.get('content-type'),data},[data]);
    }catch{port.postMessage({status:503,error:'Preview only. This request was not sent.'});}finally{port.close();}
   });
-  const html=await source.text();frame.srcdoc=html.replace(/<head>/i,'<head><base href="'+location.origin+'/"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><script src="/js/dashboard/pbb-onboarding-replay-sandbox.js?v=20261228-1"></script>');
+  const html=await source.text();frame.srcdoc=html.replace(/<head>/i,'<head><base href="'+location.origin+'/"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><script src="/js/dashboard/pbb-onboarding-replay-sandbox.js?v=20261228-2"></script>');
   frame.style.visibility='hidden';document.body.append(frame);
  }catch(error){
   clearTimeout(timer);

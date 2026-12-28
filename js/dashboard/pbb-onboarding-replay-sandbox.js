@@ -76,5 +76,5 @@
    reviewFinished=true;clearInterval(timer);parent.postMessage({type:'balance_preview_complete'},'*');
   }
  },250);setTimeout(()=>clearInterval(timer),600000);});
- document.addEventListener('pbbInitComplete',decorate);document.addEventListener('DOMContentLoaded',()=>{const t=setInterval(()=>{decorate();if(readySent)clearInterval(t);},500);setTimeout(()=>clearInterval(t),30000);});
+ document.addEventListener('pbbInitComplete',decorate);document.addEventListener('DOMContentLoaded',()=>{const t=setInterval(()=>{decorate();if(readySent)clearInterval(t);},500);setTimeout(()=>clearInterval(t),120000);});
 })();
