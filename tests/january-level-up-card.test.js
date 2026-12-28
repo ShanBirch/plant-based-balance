@@ -9,7 +9,8 @@ test('registration count reflects server responses, including retries and leavin
     const elements = {};
     const currentUser = { id: 'fixture' };
     let joined = false, others = 0, failed = false;
-    const context = { currentUser, document: { getElementById: id => elements[id] ||= {} },
+    const context = { currentUser, Date: { parse: Date.parse, now: () => Date.parse('2027-01-10T12:00:00Z') },
+        clearTimeout() {}, setTimeout() {}, document: { getElementById: id => elements[id] ||= {dataset:{},style:{},id} },
         getBrisbaneDateKey: () => '2027-01-10',
         supabaseClient: {
             auth: { getSession: async () => ({ data: { session: { user: currentUser } } }) },
@@ -29,9 +30,17 @@ test('registration count reflects server responses, including retries and leavin
     const count = () => elements['level-up-count'].textContent;
     await refresh();
     assert.equal(count(), '0 people joined');
+    assert.equal(elements['level-up-countdown'].textContent, 'Starts in 7d 02:00:00');
     assert.equal(elements['level-up-join'].textContent, 'Join');
     await refresh('join');
     assert.equal(count(), '1 person joined');
+    assert.equal(elements['level-up-countdown'].textContent, 'Starts in 7d 02:00:00');
+    assert.equal(elements['level-up-join'].disabled, false);
+    assert.equal(elements['level-up-join'].textContent, 'View overview');
+    elements['level-up-join'].onclick();
+    assert.equal(elements['january-overview'].style.display, 'block');
+    context.closeJanuaryOverview();
+    assert.equal(elements['january-overview'].style.display, 'none');
     others = 2;
     await refresh();
     assert.equal(count(), '3 people joined');
@@ -47,4 +56,24 @@ test('January event stays open through Sunday night Brisbane time', () => {
     const event = {end_date:'2027-02-07'};
     assert.equal(shouldDisplayChallenge(event, new Date('2027-02-07T13:59:59.999Z')), true);
     assert.equal(shouldDisplayChallenge(event, new Date('2027-02-07T14:00:00Z')), false);
+});
+
+test('timer changes at Brisbane midnight and clears on close', () => {
+    const context = {};
+    vm.runInNewContext(card, context);
+    const at = value => context.januaryCountdown(Date.parse(value));
+    assert.equal(at('2027-01-17T13:59:59.500Z'), 'Starts in 00:00:01');
+    assert.equal(at('2027-01-17T14:00:00.000Z'), 'Ends in 21d 00:00:00');
+    assert.equal(at('2027-02-07T13:59:59.555Z'), 'Ends in 00:00:01');
+    assert.equal(at('2027-02-07T14:00:00.000Z'), '');
+    assert.equal(at('2027-02-08T00:00:00.000Z'), '');
+});
+
+test('the joined action switches from overview to leaderboard and preserves the guide', () => {
+    const html = fs.readFileSync('dashboard.html', 'utf8');
+    assert.match(html, /id="january-title">Level Up<\/h2>/);
+    assert.match(html, /id="level-up-countdown" role="timer"/);
+    assert.match(html, /id="january-overview"[\s\S]*?openXpGuidePage\(event, JANUARY_LEVEL_UP_ID\)/);
+    assert.match(card, /ranking \? \(\) => openChallengeLeaderboard\(data.id\)\s*: data.joined \? openJanuaryOverview/);
+    assert.doesNotMatch(html+source, /Balance Level Up/);
 });

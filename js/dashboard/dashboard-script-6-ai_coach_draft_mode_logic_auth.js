@@ -4357,13 +4357,74 @@ window.getChallengeStageColors = getChallengeStageColors;
 const JANUARY_LEVEL_UP_ID = '02b4c10f-9974-4d42-bdfd-831dbc6af733';
 let januaryRequest = 0;
 let januarySaving = false;
+// Brisbane stays on UTC+10. The closing boundary is exclusive.
+const januaryStart = Date.parse('2027-01-18T00:00:00+10:00');
+const januaryClose = Date.parse('2027-02-08T00:00:00+10:00');
+let januaryTick;
+let januaryConfirmed = false;
+let januaryLastRead = 0;
+
+function closeJanuaryOverview() {
+    const page = document.getElementById('january-overview');
+    if (!page || page.style.display !== 'block') return;
+    page.style.display = 'none';
+    if (typeof navigationStack !== 'undefined' && navigationStack[navigationStack.length - 1]?.viewId === page.id) {
+        popNavigationState();
+    }
+}
+
+function openJanuaryOverview() {
+    const page = document.getElementById('january-overview');
+    if (!page || page.style.display === 'block' || Date.now() >= januaryClose) return;
+    page.style.display = 'block';
+    page.scrollTop = 0;
+    if (typeof pushNavigationState === 'function') pushNavigationState(page.id, closeJanuaryOverview);
+    document.getElementById('january-count').textContent = document.getElementById('level-up-count').textContent;
+    tickJanuaryCountdown();
+    refreshJanuaryLevelUp();
+}
+
+function januaryCountdown(now) {
+    if (now >= januaryClose) return '';
+    const before = now < januaryStart;
+    const seconds = Math.ceil(((before ? januaryStart : januaryClose) - now) / 1000);
+    const days = Math.floor(seconds / 86400);
+    const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+        .map(value => String(value).padStart(2, '0')).join(':');
+    return (before ? 'Starts in ' : 'Ends in ') + (days ? days + 'd ' : '') + clock;
+}
+
+function tickJanuaryCountdown() {
+    clearTimeout(januaryTick);
+    const card = document.getElementById('home-challenge-announcement');
+    const timer = document.getElementById('level-up-countdown');
+    if (!card || !timer || card.hidden || document.hidden) return;
+    const now = Date.now();
+    timer.textContent = januaryCountdown(now);
+    timer.hidden = !timer.textContent;
+    const overviewClock = document.getElementById('january-clock');
+    if (overviewClock) overviewClock.textContent = timer.textContent;
+    if (timer.hidden) {
+        closeJanuaryOverview();
+        card.hidden = true;
+        return;
+    }
+    // Recompute from the absolute time after sleep. Only poll the entry RPC
+    // near launch while the server is switching the event to active.
+    januaryTick = setTimeout(tickJanuaryCountdown, 1000 - now % 1000);
+    if (now >= januaryStart && !januaryConfirmed && (januaryLastRead < januaryStart || now - januaryLastRead >= 15000) && !januarySaving) {
+        refreshJanuaryLevelUp();
+    }
+}
 
 async function refreshJanuaryLevelUp(action = 'read') {
     const card = document.getElementById('home-challenge-announcement');
     const uid = window.currentUser?.id;
     if (!card || januarySaving) return;
     if (!uid || !window.supabaseClient || window.isAdminViewing || window.guestMode ||
-        window.getBrisbaneDateKey() > '2027-02-07') {
+        Date.now() >= januaryClose) {
+        clearTimeout(januaryTick);
+        closeJanuaryOverview();
         card.hidden = true;
         return;
     }
@@ -4375,7 +4436,9 @@ async function refreshJanuaryLevelUp(action = 'read') {
     const request = ++januaryRequest;
     const writing = action === 'join' || action === 'leave';
     januarySaving = writing;
+    januaryLastRead = Date.now();
     card.hidden = false;
+    tickJanuaryCountdown();
     button.disabled = true;
     leave.hidden = true;
     button.textContent = writing ? 'Saving…' : 'Checking entry…';
@@ -4392,26 +4455,38 @@ async function refreshJanuaryLevelUp(action = 'read') {
         const {data, error} = await client.rpc('january_level_up', {p_join: action === 'join'});
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
         if (error || !data) throw error || Error('Entry unavailable');
-        if (!data.open) { card.hidden = true; return; }
+        if (!data.open || Date.now() >= januaryClose) {
+            clearTimeout(januaryTick);
+            closeJanuaryOverview();
+            card.hidden = true;
+            return;
+        }
         if (data.id !== JANUARY_LEVEL_UP_ID || (action === 'join' && !data.joined)) throw Error('Entry unavailable');
         const n = data.participants;
         count.textContent = Number.isSafeInteger(n) && n >= (data.joined ? 1 : 0)
             ? n + (n === 1 ? ' person joined' : ' people joined')
             : 'Participant count unavailable';
+        januaryConfirmed = data.started === true;
         const ranking = data.joined && data.started;
-        status.textContent = data.started
-            ? (data.joined ? 'You’re in. Scoring ends 7 February, Brisbane time.' : 'Join now to start scoring today.')
-            : (data.joined ? 'You’re in! ' : '') + 'Scoring starts 18 January, Brisbane time.';
-        button.textContent = ranking ? 'View leaderboard' : data.joined ? '✓ Joined' : 'Join';
-        button.disabled = data.joined && !ranking;
-        button.onclick = ranking ? () => openChallengeLeaderboard(data.id) : () => refreshJanuaryLevelUp('join');
-        leave.hidden = !data.joined || data.started;
+        document.getElementById('january-count').textContent = count.textContent;
+        document.getElementById('january-rankings').hidden = !ranking;
+        if (!data.joined) closeJanuaryOverview();
+        status.textContent = data.started ? '' : Date.now() < januaryStart
+            ? 'Midnight · Brisbane time' : 'Waiting for scoring to open.';
+        card.dataset.joined = String(data.joined);
+        button.textContent = ranking ? 'View leaderboard' : data.joined ? 'View overview' : 'Join';
+        button.disabled = false;
+        button.onclick = ranking ? () => openChallengeLeaderboard(data.id)
+            : data.joined ? openJanuaryOverview : () => refreshJanuaryLevelUp('join');
+        leave.hidden = !data.joined;
         leave.onclick = () => {
-            if (confirm('Leave Balance Level Up?')) refreshJanuaryLevelUp('leave');
+            if (confirm(data.started ? 'Leave Level Up? Rejoining resets your score.' : 'Leave Level Up?')) refreshJanuaryLevelUp('leave');
         };
     } catch (error) {
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
         count.textContent = 'Participant count unavailable';
+        document.getElementById('january-count').textContent = count.textContent;
+        card.dataset.joined = 'false';
         status.textContent = 'Couldn’t confirm your entry. Check your connection and retry.';
         button.disabled = false;
         button.textContent = 'Check entry again';
@@ -4425,7 +4500,11 @@ document.addEventListener('pbbInitComplete', () => refreshJanuaryLevelUp());
 window.addEventListener('focus', () => refreshJanuaryLevelUp());
 if (window.currentUser?.id) refreshJanuaryLevelUp();
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) refreshJanuaryLevelUp();
+    if (document.hidden) clearTimeout(januaryTick);
+    else {
+        tickJanuaryCountdown();
+        refreshJanuaryLevelUp();
+    }
 });
 
 // Refresh on return to Home even if the app stayed foregrounded.
@@ -5385,7 +5464,7 @@ function renderChallengePrizesPage() {
     if (titleEl) titleEl.textContent = 'Prizes';
 
     if (isCashCohort) {
-        if (topLabelEl) topLabelEl.textContent = 'Balance Level Up · 18 January 2027';
+        if (topLabelEl) topLabelEl.textContent = 'Level Up · 18 January 2027';
         if (summaryEl) summaryEl.textContent = '';
         if (listEl) listEl.replaceChildren();
     } else {
@@ -6438,6 +6517,8 @@ async function openChallengeLeaderboard(challengeId) {
     const modal = document.getElementById('challenge-leaderboard-modal');
     if (!modal) return;
 
+    modal.dataset.january = String(challengeId === JANUARY_LEVEL_UP_ID);
+    modal.scrollTop = 0;
     modal.style.display = 'block';
     pushNavigationState('challenge-leaderboard-modal', closeChallengeLeaderboard);
 
@@ -6539,7 +6620,9 @@ async function openChallengeLeaderboard(challengeId) {
                     await completeAndRewardChallenge(challenge.id);
                 }
             } else {
-                document.getElementById('challenge-days-remaining').textContent = `${daysRemaining} days remaining`;
+                document.getElementById('challenge-days-remaining').textContent = challenge.id === JANUARY_LEVEL_UP_ID
+                    ? '18 Jan – 7 Feb 2027 · Brisbane time'
+                    : `${daysRemaining} days remaining`;
                 document.getElementById('challenge-days-remaining').style.color = '#0369a1';
             }
         }
@@ -6732,7 +6815,9 @@ async function openChallengeLeaderboard(challengeId) {
         // Update full rankings
         updateFullRankings(leaderboard || []);
         updateChallengeEffortPrizeWatch(leaderboard || []);
-        renderChallengeLeaderboardChatCard(challenge, leaderboard || []);
+        if (typeof renderChallengeLeaderboardChatCard === 'function') {
+            renderChallengeLeaderboardChatCard(challenge, leaderboard || []);
+        }
 
         // Now that leaderboard is loaded, show completion banner using actual rank data
         if (window._pendingCompletionBanner && leaderboard && leaderboard.length > 0) {
@@ -7334,7 +7419,7 @@ async function leaveCurrentChallenge() {
     }
 
     if (currentChallengeId === JANUARY_LEVEL_UP_ID) {
-        if (!confirm('Leave Balance Level Up? Rejoining will reset your score.')) return;
+        if (!confirm('Leave Level Up? Rejoining will reset your score.')) return;
         const {error} = await window.supabaseClient.rpc('leave_january_level_up');
         if (error) return showToast('Could not leave. Please try again.', 'error');
         closeChallengeLeaderboard();

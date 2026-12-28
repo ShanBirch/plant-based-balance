@@ -12053,76 +12053,95 @@ html[data-pbb-theme="light"] #view-insights-metric-detail {
     box-sizing: border-box;
 }
 
-/* Home challenge announcement. Keep the lettering still as the gold catches light. */
-#home-challenge-announcement {
-    position: relative;
-    margin: 8px 25px 16px;
-    padding: 17px 32px;
-    border: 1px solid #ffdc75;
-    border-radius: 16px;
-    background:
-        linear-gradient(112deg, transparent 41%, #fffde4b8 49%, transparent 57%) 110% 0 / 300% 100% no-repeat,
-        linear-gradient(112deg, #e99b16, #ffcf46 18%, #ffed9a 43%, #ffcc43 74%, #f2a117);
-    color: #392000;
-    -webkit-text-fill-color: #392000;
-    text-shadow: 0 1px 0 #fff6c291;
-    font-size: clamp(.94rem, 4vw, 1.12rem);
-    line-height: 1.3;
-    text-wrap: balance;
-    text-align: center;
-    font-weight: 850;
-    box-shadow: inset 0 1px 2px #fff9cd, inset 0 -3px 4px #b35b0059, 0 3px 14px #ffaf0055;
+/* Level Up. The joined primary action covers the whole card except the two
+   independent controls. Unjoined members must tap Join explicitly. */
+#home-challenge-announcement, #january-overview {
+    --paper:#121612; --surface:#1c221e; --ink:#fffaf0; --sub:#c7cec5;
+    --accent:#edca83; --edge:#514938; --ridge:#232b25;
+    font:500 14px/1.4 system-ui,sans-serif;
+    color:var(--ink); -webkit-text-fill-color:var(--ink);
 }
-#home-challenge-announcement[hidden], #home-challenge-announcement button[hidden] { display:none !important; }
-#home-challenge-announcement strong { font-size:1.18rem; }
-#home-challenge-announcement div { margin:5px 0; font-size:.87rem; font-weight:700; }
-#home-challenge-announcement #level-up-status { font-size:.81rem; font-weight:600; }
-#home-challenge-announcement button {
-    display:block; width:100%; max-width:320px; min-height:44px; margin:4px auto 0;
-    border:none; border-radius:12px; background:transparent; color:#392000;
-    -webkit-text-fill-color:#392000; font:inherit; font-size:.9rem; text-decoration:underline; cursor:pointer;
+html[data-pbb-theme="light"] :is(#home-challenge-announcement,#january-overview) {
+    --paper:#f8f5ed; --surface:#fffdf7; --ink:#22291f; --sub:#50584e;
+    --accent:#80580e; --edge:#dfd3b7; --ridge:#f7efdc;
 }
-#home-challenge-announcement #level-up-join {
-    background:#20241c; color:#fff8da; -webkit-text-fill-color:#fff8da; text-decoration:none;
-    margin-top:12px;
+#home-challenge-announcement, #january-overview .level-hero {
+    position:relative; isolation:isolate; overflow:hidden; padding:16px 18px 12px;
+    border-radius:21px; border:1px solid var(--edge); text-align:left;
+    background:radial-gradient(ellipse at 95% 0%,#dbb45624,transparent 58%),var(--surface);
+    box-shadow:0 4px 16px #2d230a0c;
 }
-#home-challenge-announcement #level-up-join:disabled { opacity:1; cursor:default; }
-#home-challenge-announcement #level-up-withdraw { font-size:.78rem; font-weight:600; }
-#home-challenge-announcement button:focus-visible { outline:3px solid #432b03; outline-offset:3px; }
-#home-challenge-announcement::before,
-#home-challenge-announcement::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 11px;
-    width: 16px;
-    height: 22px;
-    transform: translateY(-50%);
-    background: #fffde1;
-    clip-path: polygon(50% 0, 62% 39%, 100% 50%, 62% 61%, 50% 100%, 38% 61%, 0 50%, 38% 39%);
+#home-challenge-announcement { margin:12px 16px 18px; }
+:is(#home-challenge-announcement,#january-overview) [hidden],#home-challenge-announcement[hidden] {display:none!important}
+:is(#home-challenge-announcement,#january-overview) .level-landscape {
+    position:absolute; width:min(40%,146px); top:10px; right:0; color:var(--accent); pointer-events:none;
 }
-#home-challenge-announcement::after {
-    left: auto;
-    right: 11px;
+:is(#home-challenge-announcement,#january-overview) .level-kicker {
+    color:var(--accent); -webkit-text-fill-color:var(--accent); text-transform:uppercase;
+    font-size:10px; font-weight:800; letter-spacing:.14em;
 }
-@media (prefers-reduced-motion: no-preference) {
-    #home-challenge-announcement {
-        animation: challenge-gold-pulse 2.2s ease-in-out infinite, challenge-gold-sweep 4.4s ease-in-out infinite;
-    }
-    #home-challenge-announcement::before,
-    #home-challenge-announcement::after {
-        animation: challenge-gold-sparkle 2.2s ease-in-out infinite alternate;
-    }
-    #home-challenge-announcement::after { animation-delay: -2.2s; }
+#home-challenge-announcement strong,#january-overview .level-hero strong {
+    display:block; font:600 28px/1.12 Georgia,serif; letter-spacing:-.025em; margin:4px 0;
+    color:var(--ink); -webkit-text-fill-color:var(--ink);
 }
-@keyframes challenge-gold-pulse {
-    50% { box-shadow: inset 0 1px 2px #fff9cd, inset 0 -3px 4px #b35b0059, 0 0 0 3px #ffc83870, 0 2px 22px 3px #ffb00099; }
+#home-challenge-announcement[data-joined="true"] #level-up-count::before { content:"✓ Joined  ·  ";font-weight:750; }
+#home-challenge-announcement .level-dates,#level-up-count,#january-count,#level-up-status {
+    font-size:13px; color:var(--sub); -webkit-text-fill-color:var(--sub);
 }
-@keyframes challenge-gold-sweep {
-    0% { background-position: 110% 0, 0 0; }
-    42%, 100% { background-position: -10% 0, 0 0; }
+#level-up-count { margin-top:4px; }
+#home-challenge-announcement #level-up-countdown,#january-clock {
+    padding-top:10px; margin-top:11px; border-top:1px solid var(--edge); font-size:17px;
+    font-weight:750; font-variant-numeric:tabular-nums; letter-spacing:.02em;
 }
-@keyframes challenge-gold-sparkle {
-    from { transform: translateY(-50%) scale(.65); opacity: .65; }
-    to { transform: translateY(-50%) scale(1.12); opacity: 1; }
+#level-up-status { font-size:12px; }
+#home-challenge-announcement .level-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+#home-challenge-announcement button,#january-overview button {
+    cursor:pointer; min-height:44px; padding:8px 10px; border:1px solid var(--edge); border-radius:12px;
+    background:transparent; color:var(--ink); -webkit-text-fill-color:var(--ink);
+    font:700 13px/1.25 system-ui,sans-serif; flex:1 1 auto;
+}
+#home-challenge-announcement #level-up-join,#january-overview .level-overview-body button {
+    background:linear-gradient(115deg,#ffebbc,#e0b661); color:#29200d; -webkit-text-fill-color:#29200d;
+    border-color:#d8b46a;
+}
+#home-challenge-announcement #level-up-join:disabled { opacity:.75; cursor:wait; }
+#home-challenge-announcement[data-joined="true"] #level-up-join:not(:disabled)::after {
+    content:""; position:absolute; inset:0; cursor:pointer; z-index:1;
+}
+#home-challenge-announcement :is(#level-up-guide,#level-up-withdraw) { position:relative; z-index:2; }
+#home-challenge-announcement #level-up-withdraw {
+    display:block; margin:0 auto -8px; border:none; color:var(--sub); -webkit-text-fill-color:var(--sub); font-size:12px;
+}
+:is(#home-challenge-announcement,#january-overview) button:focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+#january-overview { position:fixed; inset:0; overflow-y:auto; overscroll-behavior:contain; background:var(--paper); z-index:10008; }
+#january-overview header {
+    position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between;
+    padding:calc(6px + max(42px,env(safe-area-inset-top,0px))) 18px 8px;
+    background:var(--paper); border-bottom:1px solid var(--edge);
+}
+#january-overview header h2 {margin:0; font:600 25px Georgia,serif; color:var(--ink); -webkit-text-fill-color:var(--ink)}
+#january-overview header button {flex:none; width:44px; border-radius:50%; font-size:22px; padding:0}
+#january-overview .level-overview-body { max-width:490px; margin:auto; padding:18px 16px calc(46px + env(safe-area-inset-bottom,0px)) }
+#january-overview .level-hero strong {font:750 16px/1.35 system-ui,sans-serif; margin:7px 0}
+#january-overview .level-hero .level-landscape { width:32% }
+#january-overview h3 { font-size:18px; margin:22px 0 14px; color:var(--ink); -webkit-text-fill-color:var(--ink) }
+#january-overview ol { list-style:none; padding:0; margin:0; counter-reset:level }
+#january-overview li { position:relative; padding:0 0 17px 40px; color:var(--sub); -webkit-text-fill-color:var(--sub); line-height:1.5; }
+#january-overview li::before {
+    counter-increment:level; content:counter(level); position:absolute; left:0; top:0; width:27px; height:27px;
+    display:grid; place-items:center; border:1px solid var(--edge); border-radius:50%;
+    color:var(--accent); -webkit-text-fill-color:var(--accent); font-weight:800;
+}
+#january-overview li b { display:block; margin-bottom:2px; color:var(--ink); -webkit-text-fill-color:var(--ink); }
+#january-overview .level-overview-body button { width:100%; margin:6px 0; font-size:15px; min-height:48px; }
+#challenge-leaderboard-modal[data-january="true"] #challenge-info-actions { grid-template-columns:1fr!important; }
+#challenge-leaderboard-modal[data-january="true"] :is(#challenge-info-actions button:last-child,#challenge-effort-prize-watch,#challenge-claim-reward-btn) { display:none!important; }
+@media (max-width:360px) {
+    #home-challenge-announcement,#january-overview .level-hero { padding:14px 12px 10px; }
+    #home-challenge-announcement button { font-size:12px; padding:8px; }
+    #january-overview .level-hero strong {font-size:15px}
+    #january-overview .level-hero .level-landscape { width:29% }
+}
+#challenge-leaderboard-modal[data-january="true"] #challenge-info-actions button:first-child {
+    color:#34230c!important; -webkit-text-fill-color:#34230c!important;
 }

@@ -104,7 +104,7 @@ try {
 } catch (_) {}
 </script>
 <link rel="preconnect" href="https://hzapaorxqboevxnumxkv.supabase.co" crossorigin>
-<link rel="preload" as="style" href="css/dashboard/dashboard-style-1.css?v=95-level-up-jan">
+<link rel="preload" as="style" href="css/dashboard/dashboard-style-1.css?v=96-level-up-timer">
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
 <link rel="preload" as="script" href="lib/supabase.js?v=20261221-coach-identity">
 <link rel="preload" as="script" href="lib/auth-guard.js?v=20261228-preview-theme">
@@ -920,7 +920,7 @@ if (!window._pbbIsIOSSafari) {
 <!-- Early stub definitions to prevent "undefined" errors before main scripts load -->
 <script src="js/dashboard/script_part_4.js?v=theme-toggle-shell-v2"></script>
 
-<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=95-level-up-jan">
+<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=96-level-up-timer">
 <link rel="stylesheet" href="css/learn-action-review.css?v=4-balance-layout">
 <link rel="stylesheet" href="css/dashboard/pbb-social-journey.css?v=28-learn-weekly-actions">
 
@@ -1527,13 +1527,34 @@ window.addEventListener('load', function() {
         </div>
 
         <!-- Home announcement is independent of past challenge enrolments. -->
-        <section id="home-challenge-announcement" aria-label="Balance Level Up" hidden>
-            <strong>Balance Level Up</strong>
-            <div>18 Jan – 7 Feb 2027</div>
+        <section id="home-challenge-announcement" aria-label="Level Up" hidden>
+            <svg class="level-landscape" viewBox="0 0 140 90" aria-hidden="true" focusable="false">
+                <defs>
+                    <linearGradient id="level-sun" x2="0" y2="1"><stop stop-color="#fff1bc"/><stop offset="1" stop-color="#ca933e"/></linearGradient>
+                    <g id="level-summit">
+                        <circle cx="86" cy="43" r="36" fill="none" stroke="currentColor" opacity=".25"/>
+                        <circle cx="86" cy="43" r="29" fill="none" stroke="currentColor" opacity=".48"/>
+                        <circle cx="86" cy="43" r="22" fill="url(#level-sun)"/>
+                        <path d="M0 82L36 50 52 59 75 38 101 61 117 52 140 69V90H0Z" fill="var(--ridge)"/>
+                        <g fill="none" stroke="currentColor" stroke-linejoin="round">
+                            <path d="M0 82L36 50 52 59 75 38 101 61 117 52 140 69"/>
+                            <path d="M23 89L75 38 67 59 78 53 92 72 117 52" opacity=".65"/>
+                            <path d="M44 90Q76 54 114 72T150 75M65 90Q90 69 118 80T150 84" opacity=".55"/>
+                        </g>
+                        <path d="M37 17L39 24 46 26 39 28 37 35 35 28 28 26 35 24ZM121 10L122 14 126 15 122 16 121 20 120 16 116 15 120 14Z" fill="currentColor"/>
+                    </g>
+                </defs><use href="#level-summit"/>
+            </svg>
+            <div class="level-kicker">21-day challenge</div>
+            <strong>Level Up</strong>
+            <div class="level-dates">18 Jan – 7 Feb 2027</div>
             <div id="level-up-count" aria-live="polite">Checking entries…</div>
-            <div id="level-up-status" role="status">Scoring starts 18 January, Brisbane time.</div>
-            <button type="button" id="level-up-join" disabled>Checking entry…</button>
-            <button type="button" id="level-up-guide" onclick="openXpGuidePage(event)">How to Earn XP</button>
+            <div id="level-up-countdown" role="timer" aria-live="off" hidden></div>
+            <div id="level-up-status" role="status"></div>
+            <div class="level-actions">
+                <button type="button" id="level-up-join" disabled>Checking entry…</button>
+                <button type="button" id="level-up-guide" onclick="openXpGuidePage(event)">How to Earn XP</button>
+            </div>
             <button type="button" id="level-up-withdraw" hidden>Leave challenge</button>
         </section>
 
@@ -11474,6 +11495,29 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
         </div>
     </div>
 
+    <section id="january-overview" role="dialog" aria-modal="true" aria-labelledby="january-title" style="display:none">
+        <header><h2 id="january-title">Level Up</h2>
+            <button type="button" aria-label="Close overview" onclick="closeJanuaryOverview()">×</button>
+        </header>
+        <div class="level-overview-body">
+            <div class="level-hero">
+                <svg class="level-landscape" viewBox="0 0 140 90" aria-hidden="true"><use href="#level-summit"/></svg>
+                <div class="level-kicker">Joined · 21 days</div>
+                <strong>18 Jan – 7 Feb 2027</strong>
+                <div id="january-count"></div>
+                <div id="january-clock" role="timer" aria-live="off"></div>
+            </div>
+            <h3>How it works</h3>
+            <ol>
+                <li><b>Start together</b>Scoring opens at midnight on 18 January, Brisbane time. Earlier activity won’t count.</li>
+                <li><b>Build your score</b>Earn up to 18 XP each day from meals, movement, learning and check-ins. Private photos add 2 XP each week.</li>
+                <li><b>Follow the rankings</b>Once scoring starts, tap your Home card for the leaderboard. Tap a name to see their XP breakdown.</li>
+            </ol>
+            <button id="january-rankings" type="button" hidden onclick="openChallengeLeaderboard(JANUARY_LEVEL_UP_ID)">View leaderboard</button>
+            <button type="button" onclick="openXpGuidePage(event, JANUARY_LEVEL_UP_ID)">How to Earn XP</button>
+        </div>
+    </section>
+
     <!-- Challenge XP Guide Page -->
     <div id="challenge-xp-info-page" class="xp-today-shell" style="display:none;position:fixed;inset:0;z-index:10011;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
         <div class="xp-title">
@@ -11566,7 +11610,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 14px;">
                     <div style="width: 56px; height: 56px; background: rgba(255,255,255,0.22); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.8rem;">🌱</div>
                     <div style="flex: 1; min-width: 0;">
-                        <div style="font-weight: 800; color: white; font-size: 1.05rem; margin-bottom: 3px;">Balance Level Up · 18 January 2027</div>
+                        <div style="font-weight: 800; color: white; font-size: 1.05rem; margin-bottom: 3px;">Level Up · 18 January 2027</div>
                         <div id="cohort-info-status-line" style="font-size: 0.82rem; color: rgba(255,255,255,0.92);"></div>
                     </div>
                 </div>
@@ -19527,13 +19571,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v5';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v6';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v5"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v6"><\/script>');
 }
 </script>
 
