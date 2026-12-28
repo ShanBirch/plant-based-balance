@@ -4281,7 +4281,7 @@ const CHALLENGE_UNIT_LABELS = {
 };
 
 const CHALLENGE_TYPES = {
-    xp:       { emoji: '⚡', name: 'Level Up',  desc: 'Most XP earned', subtitle: '30-day XP battle with friends', color: '#c084fc', howStep2: 'Earn <strong style="color: #4ade80;">double XP</strong> on everything for 30 days.', howStep3: 'Most <strong style="color: #c084fc;">XP</strong> at the end wins.' },
+    xp:       { emoji: '⚡', name: 'Level Up',  desc: 'Highest challenge score', subtitle: '30-day XP battle with friends', color: '#c084fc', howStep2: 'Score daily habits. Account boosts stay separate.', howStep3: 'Most <strong style="color: #c084fc;">XP</strong> at the end wins.' },
     workouts: { emoji: '💪', name: 'Workout',   desc: 'Most workouts logged', subtitle: '30-day workout challenge', color: '#ef4444', howStep2: 'Log your <strong style="color: #4ade80;">workouts</strong> consistently for 30 days.', howStep3: 'Most <strong style="color: #ef4444;">workouts logged</strong> wins.' },
     volume:   { emoji: '🏋️', name: 'Volume',    desc: 'Most total kg lifted', subtitle: '30-day volume challenge', color: '#fb923c', howStep2: 'Track your <strong style="color: #4ade80;">lifting volume</strong> for 30 days.', howStep3: 'Most <strong style="color: #fb923c;">total kg lifted</strong> wins.' },
     calories: { emoji: '🍎', name: 'Calories',  desc: 'Most days with macros & calories on target', subtitle: '30-day nutrition battle', color: '#4ade80', howStep2: 'Log <strong style="color: #4ade80;">every meal with a photo</strong> each day — each photo is verified by AI. Then hit within <strong style="color: #4ade80;">20% of your calorie &amp; macro goals</strong> and tap the daily bonus button to lock in that day.', howStep3: 'Every <strong style="color: #4ade80;">day with all meals photo-verified and macros &amp; calories on target</strong> = 1 point. No photo = day doesn\'t count.' },
@@ -4354,6 +4354,73 @@ function getChallengeStageColors(challenge) {
 window.getChallengeStageColors = getChallengeStageColors;
 
 // Load user's challenges
+const JANUARY_LEVEL_UP_ID = '02b4c10f-9974-4d42-bdfd-831dbc6af733';
+let januaryRequest = 0;
+let januarySaving = false;
+
+async function refreshJanuaryLevelUp(action = 'read') {
+    const card = document.getElementById('home-challenge-announcement');
+    const uid = window.currentUser?.id;
+    if (!card || januarySaving) return;
+    if (!uid || !window.supabaseClient || window.isAdminViewing || window.guestMode ||
+        window.getBrisbaneDateKey() > '2027-02-14') {
+        card.hidden = true;
+        return;
+    }
+    const button = document.getElementById('level-up-join');
+    const status = document.getElementById('level-up-status');
+    const leave = document.getElementById('level-up-withdraw');
+    const request = ++januaryRequest;
+    const writing = action === 'join' || action === 'leave';
+    januarySaving = writing;
+    card.hidden = false;
+    button.disabled = true;
+    leave.hidden = true;
+    button.textContent = writing ? 'Saving…' : 'Checking entry…';
+    try {
+        const client = window.supabaseClient;
+        if (writing) {
+            const session = await client.auth.getSession();
+            if (session.data?.session?.user?.id !== uid || window.currentUser?.id !== uid) throw Error('Account changed');
+        }
+        if (action === 'leave') {
+            const result = await client.rpc('leave_january_level_up');
+            if (result.error) throw result.error;
+        }
+        const {data, error} = await client.rpc('january_level_up', {p_join: action === 'join'});
+        if (request !== januaryRequest || window.currentUser?.id !== uid) return;
+        if (error || !data) throw error || Error('Entry unavailable');
+        if (!data.open) { card.hidden = true; return; }
+        if (data.id !== JANUARY_LEVEL_UP_ID || (action === 'join' && !data.joined)) throw Error('Entry unavailable');
+        const ranking = data.joined && data.started;
+        status.textContent = data.started
+            ? (data.joined ? 'You’re in. Scoring ends 14 February, Brisbane time.' : 'Join now to start scoring today.')
+            : (data.joined ? 'You’re in! ' : '') + 'Scoring starts 18 January, Brisbane time.';
+        button.textContent = ranking ? 'View leaderboard' : data.joined ? '✓ Joined' : 'Join free';
+        button.disabled = data.joined && !ranking;
+        button.onclick = ranking ? () => openChallengeLeaderboard(data.id) : () => refreshJanuaryLevelUp('join');
+        leave.hidden = !data.joined || data.started;
+        leave.onclick = () => {
+            if (confirm('Leave Balance Level Up?')) refreshJanuaryLevelUp('leave');
+        };
+    } catch (error) {
+        if (request !== januaryRequest || window.currentUser?.id !== uid) return;
+        status.textContent = 'Couldn’t confirm your entry. Check your connection and retry.';
+        button.disabled = false;
+        button.textContent = 'Check entry again';
+        button.onclick = () => refreshJanuaryLevelUp();
+    } finally {
+        if (request === januaryRequest) januarySaving = false;
+    }
+}
+window.addEventListener('pbbInitComplete', () => refreshJanuaryLevelUp());
+document.addEventListener('pbbInitComplete', () => refreshJanuaryLevelUp());
+window.addEventListener('focus', () => refreshJanuaryLevelUp());
+if (window.currentUser?.id) refreshJanuaryLevelUp();
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshJanuaryLevelUp();
+});
+
 // Load challenges for home screen (compact version)
 async function loadHomeChallenges() {
     console.log('⚔️ [loadHomeChallenges] START');
@@ -4362,6 +4429,7 @@ async function loadHomeChallenges() {
         return;
     }
 
+    refreshJanuaryLevelUp();
     const container = document.getElementById('home-challenges-list');
     const homeChallengesContainer = document.getElementById('home-challenges-container');
     if (!container) return; // Only return if container is missing, currentUser check is already done
@@ -4411,7 +4479,7 @@ async function loadHomeChallenges() {
             console.warn('⚔️ [loadHomeChallenges] Wearable score patch failed:', e);
         }
 
-        const isNotCohort = c => !c.is_system_cohort && !c.cohort_type && c.challenge_id !== cohort?.challenge_id;
+        const isNotCohort = c => c.challenge_id !== JANUARY_LEVEL_UP_ID && !c.is_system_cohort && !c.cohort_type && c.challenge_id !== cohort?.challenge_id;
         const activeChallenges = allChallenges.filter(c =>
             c.status === 'active' && (c.user_status === 'accepted' || c.user_status === 'active') && isNotCohort(c)
         );
@@ -4460,7 +4528,7 @@ async function loadHomeChallenges() {
                                     from ${challenge.creator_name} · 👥 ${challenge.participant_count} joined
                                 </div>
                                 <div style="font-size: 0.72rem; color: rgba(255,255,255,0.85); font-weight: 600; margin-top: 3px;">
-                                    Free entry · 2x XP · ${rare ? rare.emoji + ' Win ' + rare.name : 'Win rare drops'}
+                                    Free entry · ${rare ? rare.emoji + ' Win ' + rare.name : 'Win rare drops'}
                                 </div>
                                 ${tierData ? `<span style="display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 3px; font-size: 0.55rem; font-weight: 800; background: ${tierData.gradient}; color: white;">${tierData.label}</span>` : ''}
                             </div>
@@ -5054,8 +5122,8 @@ const CHALLENGE_XP_INFO_GROUPS = [
             { amount: '+1', title: 'New personal best', body: 'New PBs and volume PRs can add XP.' },
             { amount: '+15', title: 'Workout or PB Balance Feed share', body: 'Share one workout or PB to Balance Feed per Brisbane day.' },
             { amount: '+15', title: 'Workout or PB Instagram Feed share', body: 'Share one workout or PB to Instagram Feed per Brisbane day.' },
-            { amount: '+15', title: 'Activity Balance Feed share', body: 'Share one tracked walk, run, ride, or activity to Balance Feed per Brisbane day.' },
-            { amount: '+15', title: 'Activity Instagram Story share', body: 'Share one tracked walk, run, ride, or activity to Instagram Story per Brisbane day.' },
+            { amount: '+15', title: 'Activity Balance Feed share', body: 'Once per tracked activity on Balance Feed.' },
+            { amount: '+15', title: 'Activity Instagram Story share', body: 'Once per tracked activity on Instagram.' },
             { amount: '+10', title: 'Workout milestone share', body: 'Share an eligible workout milestone card once.' },
             { amount: '+15', title: 'Exercise contribution', body: 'Add an approved video-backed exercise to the shared library.' },
             { amount: 'Score', title: 'Workout challenges', body: 'Some challenge types score workouts, weight lifted, reps, or calories instead of direct XP.' },
@@ -5110,10 +5178,11 @@ const CHALLENGE_XP_INFO_GROUPS = [
         ],
     },
     {
-        title: 'Boosts and Challenges',
+        title: 'Account boosts and onboarding',
         rows: [
-            { amount: '+200', title: 'Win a challenge', body: 'Challenge wins can award XP and unlock a 30-day 2x XP boost.' },
             { amount: '2x', title: 'Double XP windows', body: 'Active boosts can multiply eligible rewards when the app shows the boost.' },
+            { amount: '+5', title: 'Startup quiz', body: 'Answer all five correctly. Once per round, account only.' },
+            { amount: '+10', title: 'Next Steps', body: 'Complete an eligible daily list. Once per day, account only.' },
             { amount: '+1', title: 'Walkthrough checkpoints', body: 'Selected onboarding walkthrough checkpoints can award XP until the account reaches the Level 4 starter target.' },
         ],
     },
@@ -5132,9 +5201,15 @@ function renderChallengeXpInfoPage() {
     const challengeType = (challenge && challenge.challenge_type) || 'xp';
     const cType = CHALLENGE_TYPES[challengeType] || CHALLENGE_TYPES.xp;
 
+    const legacy = challengeType === 'xp' && challenge?.xp_scoring_version === 1;
+    const rules = document.getElementById('level-up-rules');
+    if (rules) rules.hidden = legacy || challengeType !== 'xp';
     if (summaryEl) {
-        const desc = cType && cType.desc ? cType.desc : 'Highest XP wins';
-        summaryEl.textContent = `${cType.name || 'Level Up'} Challenge: ${desc}. Every XP source below counts after you join. Active 2x boosts can double eligible awards when Balance shows the boost.`;
+        summaryEl.textContent = legacy
+            ? 'This earlier Level Up event keeps its original scoring. See the leaderboard for your breakdown.'
+            : challengeType === 'xp'
+                ? 'New Level Up challenges count activity from the later of joining or the start date. Days reset at midnight in Brisbane. Account XP, boosts, streaks, weekly goal bonuses and legacy wins stay separate.'
+                : `${cType.name} uses its own score. ${cType.desc}. Account XP is listed below.`;
     }
 
     if (!listEl) return;
@@ -5239,7 +5314,7 @@ function renderChallengePrizesPage() {
     if (titleEl) titleEl.textContent = 'Prizes';
 
     if (isCashCohort) {
-        if (topLabelEl) topLabelEl.textContent = 'New challenge coming soon';
+        if (topLabelEl) topLabelEl.textContent = 'Balance Level Up · 18 January 2027';
         if (summaryEl) summaryEl.textContent = '';
         if (listEl) listEl.replaceChildren();
     } else {
@@ -5251,9 +5326,6 @@ function renderChallengePrizesPage() {
                 : '<strong style="color: #fbbf24;">1st place</strong> &middot; winner reward if attached';
             listEl.innerHTML = [
                 renderChallengePrizeRow('&#129351;', rareText),
-                renderChallengePrizeRow('&#9889;', '<strong style="color: #f5d98a;">Challenge win</strong> &middot; can award +200 XP'),
-                renderChallengePrizeRow('2x', '<strong style="color: #c4b5fd;">Boost</strong> &middot; challenge wins can unlock a 30-day 2x XP window'),
-                renderChallengePrizeRow('&#127881;', '<strong style="color: #86efac;">Participants</strong> &middot; all participants can receive a completion reward'),
             ].join('');
         }
     }
@@ -6332,7 +6404,10 @@ async function openChallengeLeaderboard(challengeId) {
             // Show rare reward preview so participants know what they're competing for
             renderChallengeRarePreview(challenge.rare_reward_id);
 
-            const endDate = new Date(challenge.end_date);
+            const isLevelUp = challenge.challenge_type === 'xp' && challenge.xp_scoring_version === 2;
+            const endDate = isLevelUp
+                ? new Date(Date.parse(challenge.end_date + 'T00:00:00+10:00') + 86400000 - 1)
+                : new Date(challenge.end_date);
             const now = new Date();
             const daysRemaining = Math.max(0, Math.ceil((endDate - now) / (1000 * 60 * 60 * 24)));
 
@@ -6375,7 +6450,7 @@ async function openChallengeLeaderboard(challengeId) {
                     daysRemainingEl.style.display = 'block';
                 }
                 // Refresh all participants' points before finalizing so the winner is correct
-                if (!challenge.winner_rewarded && typeof completeAndRewardChallenge === 'function') {
+                if (challenge.id !== JANUARY_LEVEL_UP_ID && !challenge.winner_rewarded && typeof completeAndRewardChallenge === 'function') {
                     try {
                         const { data: allParticipants } = await window.supabaseClient
                             .from('challenge_participants')
@@ -6941,9 +7016,9 @@ function ensureChallengePointBreakdownModal() {
     modal.onclick = function(event) {
         if (event.target === modal) closeChallengeParticipantBreakdown();
     };
-    modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:10025; background:rgba(2,6,23,0.72); backdrop-filter:blur(10px); align-items:center; justify-content:center; padding:calc(18px + env(safe-area-inset-top, 0px)) 16px calc(18px + env(safe-area-inset-bottom, 0px)); box-sizing:border-box;';
+    modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:10025; background:rgba(2,6,23,0.72); backdrop-filter:blur(10px); align-items:center; justify-content:center; padding:calc(18px + max(42px, env(safe-area-inset-top, 0px))) 16px calc(18px + max(28px, env(safe-area-inset-bottom, 0px))); box-sizing:border-box;';
     modal.innerHTML = `
-        <div onclick="event.stopPropagation()" style="width:min(430px, 100%); max-height:calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 36px); overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0f172a; border:1px solid rgba(255,255,255,0.1); border-radius:22px; box-shadow:0 24px 80px rgba(0,0,0,0.45);">
+        <div onclick="event.stopPropagation()" style="width:min(430px, 100%); max-height:calc(100vh - max(42px, env(safe-area-inset-top, 0px)) - max(28px, env(safe-area-inset-bottom, 0px)) - 36px); overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0f172a; border:1px solid rgba(255,255,255,0.1); border-radius:22px; box-shadow:0 24px 80px rgba(0,0,0,0.45);">
             <div style="position:sticky; top:0; z-index:2; background:linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%); padding:16px 18px; border-bottom:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:space-between; gap:12px;">
                 <div style="min-width:0;">
                     <div style="font-size:0.72rem; color:rgba(165,180,252,0.82); font-weight:800; letter-spacing:0.1em; text-transform:uppercase;">Point Breakdown</div>
@@ -6988,10 +7063,11 @@ async function fetchChallengePointBreakdown(challengeId, participantUserId) {
         if (payload && payload.ok !== false) return payload;
         throw new Error(payload?.error || 'Breakdown unavailable');
     } catch (rpcError) {
-        console.warn('[challenge-breakdown] RPC failed, trying current-user fallback:', rpcError);
+        console.warn('[challenge-breakdown] Breakdown RPC failed:', rpcError);
     }
 
-    if (participantUserId !== window.currentUser?.id) {
+    // Raw account transactions cannot reconstruct capped Level Up scores.
+    if ((window._currentChallengeDetails?.challenge_type || 'xp') === 'xp' || participantUserId !== window.currentUser?.id) {
         throw new Error('Breakdown unavailable');
     }
 
@@ -7042,7 +7118,7 @@ function renderChallengePointBreakdown(payload) {
     const safeName = escapeChallengeHtml(name);
     const initials = safeName.trim().split(/\s+/).map(s => s.charAt(0)).slice(0, 2).join('').toUpperCase() || 'P';
     const categories = Array.isArray(payload.categories) ? payload.categories : [];
-    const score = Number(payload.challenge_points || row.challenge_points || 0);
+    const score = Number(payload.challenge_points ?? row.challenge_points ?? 0);
     const activityPoints = Number(payload.activity_points || categories.reduce((sum, c) => sum + (Number(c.points) || 0), 0));
     const maxCategoryPoints = Math.max(1, ...categories.map(c => Number(c.points) || 0));
     const scoreText = typeof formatChallengePoints === 'function'
@@ -7186,6 +7262,13 @@ async function leaveCurrentChallenge() {
         return;
     }
 
+    if (currentChallengeId === JANUARY_LEVEL_UP_ID) {
+        if (!confirm('Leave Balance Level Up? Rejoining will reset your score.')) return;
+        const {error} = await window.supabaseClient.rpc('leave_january_level_up');
+        if (error) return showToast('Could not leave. Please try again.', 'error');
+        closeChallengeLeaderboard();
+        return refreshJanuaryLevelUp();
+    }
     if (!confirm('Are you sure you want to leave this challenge? If you\'re the last participant, the challenge will be cancelled.')) {
         console.log('⚔️ [leaveCurrentChallenge] User cancelled confirmation');
         return;

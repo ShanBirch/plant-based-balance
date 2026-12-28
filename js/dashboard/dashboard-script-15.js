@@ -1249,6 +1249,8 @@
             const now = new Date();
             for (const cp of challenges) {
                 const challenge = cp.challenges;
+                // This event closes on the server at midnight Brisbane time, without a legacy win award.
+                if (challenge.id === '02b4c10f-9974-4d42-bdfd-831dbc6af733') continue;
                 const endDate = new Date(challenge.end_date);
 
                 // If challenge has passed its end date and hasn't been completed

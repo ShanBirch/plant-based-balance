@@ -52,12 +52,22 @@ test('How to Earn XP matches current social and progress rewards', () => {
   }
 });
 
-test('fast route totals and mobile script versions are current', () => {
-  assert.match(dashboard, /Log an accepted meal[^\r\n]*\+33 XP/);
-  assert.match(dashboard, /Log a workout[^\r\n]*\+31 XP/);
-  assert.match(dashboard, /fresh daily quiz[^\r\n]*\+12 XP/);
-    assert.match(dashboard, /dashboard-script-6-ai_coach_draft_mode_logic_auth\.js\?v=43-home-canvas/g);
-    assert.match(dashboard, /lib\/learning-inline\.js\?v=23-foundations-actions/g);
+test('Level Up separates daily caps and private progress from account rewards', () => {
+  for (const page of [dashboard + guideScript, standaloneGuide]) {
+    assert.match(page, /New Level Up scoring/);
+    assert.match(page, /Complete a new course lesson.*Master assessment.*Browsing and repeats earn zero/);
+    assert.match(page, /Startup quiz/);
+    assert.match(page, /Next Steps/);
+    assert.match(page, /\+4<.*One logged workout per day/);
+    assert.match(page, /\+2<.*Save weekly check-in photos privately/);
+    assert.match(page, /\+2<.*Share a photo to Balance Feed/);
+    assert.match(page, /daily social maximum of 2/);
+    assert.doesNotMatch(page, /double XP<.*on everything|Every XP source below counts|Fast daily route/i);
+  }
+  assert.match(guideScript, /xp_scoring_version === 1/);
+  assert.doesNotMatch(guideScript, /Win a challenge'|double XP<.*on everything/);
+  assert.equal(dashboard.match(/dashboard-script-6-ai_coach_draft_mode_logic_auth\.js\?v=20261228-level-up-v2/g).length, 2);
+  assert.match(dashboard, /lib\/learning-inline\.js\?v=[\w-]+/);
 });
 
 test('public XP guides do not expose internal automation wording or stale Health IQ rewards', () => {

@@ -7,6 +7,8 @@ function fixture() {
   const c = { console, URLSearchParams, Intl, Date, setTimeout() {}, photos: [], writes: [],
     document: { getElementById() { return null; } },
     localStorage: { getItem() { return 'true'; } }, sessionStorage: { getItem() { return null; } } };
+  // This fixture exercises the original weekly action path, now retired in the active curriculum.
+  c.BalanceLearnCurriculum = { ...require('../lib/learn-curriculum'), actionsEnabled: true };
   c.window = c; c.BalanceLearnWeeklyActions = require('../lib/learn-weekly-actions');
   c.location = { hostname: 'localhost', search: '' };
   c.currentUser = { id: 'test-member' };
