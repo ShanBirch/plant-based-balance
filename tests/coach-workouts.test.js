@@ -20,7 +20,19 @@ function fixture(t) {
             assert.ok(path.includes('status=eq.active&coach_id=eq.' + COACH_ID));
             return state.active ? [id,other].map(id => ({client:{id,name:'Fixture'}})) : [];
         }
+        if (path.startsWith('rpc/get_network_active_stories?')) {
+            assert.doesNotMatch(path,/email|has_viewed/);
+            return [{story_id:'shared'},{story_id:options.body.user_uuid}];
+        }
         const client = path.includes('user_id=eq.' + id) ? id : other;
+        if (path.startsWith('workout_replacements?')) return state.swaps || [];
+        if (path.startsWith('user_facts?')) return [{base:[1,0,2,3,4,5,6]}];
+        if (path.startsWith('weekly_goals?')) return [];
+        if (path.startsWith('user_points?')) return [{lifetime_points:client === id ? 21 : 44}];
+        if (path.startsWith('user_learning_progress?')) return [{total_lessons_completed:client === id ? 2 : 3}];
+        if (path.startsWith('ai_generated_meal_plans?')) return [{id:client}];
+        if (path.startsWith('meal_logs?')) return [{calories:client === id ? 100 : 200}];
+        if (/^ai_(generated_meals|meal_plan_weeks)\?/.test(path)) return [{plan_id:path.includes('plan_id=eq.' + id) ? id : other}];
         if (options) {
             assert.equal(options.method,'POST');
             assert.ok(path.startsWith('workouts?'));
@@ -68,6 +80,8 @@ test('coach identity, active links, client binding and current prescription are 
 test('atomic retry, attribution and client journal readback preserve actuals and plan',async t => {
     const f = fixture(t), original = structuredClone(f.program);
     const body = await f.payload();
+    body.sets[0].exerciseNote = 'Slow eccentric';
+    body.sets[0].drops = [{kg:'8.5',reps:'5'}];
     const responses = await Promise.all([f.call(body),f.call(body)]);
     assert.deepEqual(responses.map(r => r.status),[200,200]);
     assert.equal((await f.call({...body,note:'changed'})).status,409);
@@ -76,6 +90,9 @@ test('atomic retry, attribution and client journal readback preserve actuals and
     assert.equal(history.length,3);
     assert.ok(history.every(row => row.user_id === f.id && row.template_data.coach_id === COACH_ID));
     assert.equal(history[0].template_data.session_note,body.note);
+    assert.equal(history[0].template_data.exercise_note,'Slow eccentric');
+    assert.equal(history[0].drop_set_weights,'8.5');
+    assert.equal(history[0].drop_set_reps,'5');
     assert.deepEqual(history.map(r => r.set_number),[1,2,1]);
     assert.equal(history[2].time_duration,'45');
     const source = fs.readFileSync('js/dashboard/pbb-deferred-yourworkouts.js','utf8');
@@ -84,4 +101,36 @@ test('atomic retry, attribution and client journal readback preserve actuals and
     assert.equal(sessions[0].exercises[0].name,'Row');
     assert.equal(sessions[0].sets[1].reps,'7');
     assert.equal(sessions[0].sets[0].weight_kg,'12.5');
+});
+
+test('client tabs recheck assignment, use scoped data and exclude private feed items',async t => {
+    const f = fixture(t);
+    const read = (client,tab) => f.call({action:'tab',client,tab});
+    for (const [client,index] of [[f.id,0],[f.other,1]]) {
+        assert.equal((await read(client,'dashboard')).data.points.lifetime_points,[21,44][index]);
+        assert.equal((await read(client,'learning')).data.progress.total_lessons_completed,2+index);
+        const nutrition = (await read(client,'meals')).data;
+        assert.equal(nutrition.meals[0].plan_id,client);
+        assert.equal(nutrition.logs[0].calories,100+100*index);
+        assert.deepEqual((await read(client,'friends')).data.posts,[{story_id:'shared'}]);
+        assert.equal((await read(client,'messages')).status,400);
+    }
+    f.active = false;
+    for (const tab of ['dashboard','learning','friends','meals']) assert.equal((await read(f.id,tab)).status,403);
+    assert.deepEqual(f.rows,[]);
+});
+test('dated replacements are bound to the current assignment and checked again at finish', async t => {
+    const f = fixture(t);
+    f.swaps = [{id:randomUUID(),day_of_week:0,start_date:'2020-01-01',end_date:'2099-12-31',
+        replacement_workout:{type:'inline',name:'Alternate',exercises:['Pulldown','Plank']}}];
+    const body = await f.payload();
+    const {program} = await f.call({action:'open',client:f.id});
+    assert.equal(program.order.base[0],1);
+    body.key = program.replacements[0].key;
+    assert.equal((await f.call({...body,client:f.other})).status,409);
+    assert.equal((await f.call(body)).status,200);
+    assert.equal(f.rows[0].exercise_name,'Pulldown');
+    assert.equal(f.rows[0].template_data.replacement_id,f.swaps[0].id);
+    f.swaps = [];
+    assert.equal((await f.call({...body,session:randomUUID()})).status,409);
 });

@@ -9,13 +9,26 @@ const reply = (statusCode, data) => ({
 });
 const fail = (code, error) => reply(code, { error });
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const fields = 'id,workout_date,template_name,exercise_name,set_number,reps,weight_kg,time_duration,template_data';
+const fields = 'id,created_at,workout_date,template_name,exercise_name,set_number,reps,weight_kg,time_duration,template_data,is_drop_set,drop_set_reps,drop_set_weights';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Brisbane' }).format(new Date());
 
 async function activeProgram(id) {
-    const [program] = await query('custom_workout_programs?select=id,program_name,start_date,duration_weeks,weekly_schedule' +
-        '&user_id=eq.' + id + '&is_active=eq.true&order=updated_at.desc&limit=1');
-    if (!program) return null;
+    const [[base], replacements, [order]] = await Promise.all([
+        query('custom_workout_programs?select=id,program_name,start_date,duration_weeks,weekly_schedule,updated_at' +
+            '&user_id=eq.' + id + '&is_active=eq.true&order=updated_at.desc&limit=1'),
+        query('workout_replacements?select=id,day_of_week,start_date,end_date,replacement_workout&user_id=eq.' + id + '&end_date=gte.' + today()),
+        query('user_facts?select=base:additional_data->workout_day_order,weeks:additional_data->weekly_workout_day_orders&user_id=eq.' + id + '&limit=1')
+    ]);
+    if (!base && !replacements.length) return null;
+    const program = base || {id:null,program_name:'Assigned sessions',start_date:today(),
+        weekly_schedule:['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map(day => ({day}))};
+    program.order = order;
+    program.replacements = replacements.map(r => {
+        const w = r.replacement_workout;
+        if (w?.type !== 'inline' || !Array.isArray(w.exercises)) return r;
+        const workout = {...w, name:w.name || 'Assigned workout',exercises:w.exercises.map(e => typeof e === 'string' ? {name:e} : e)};
+        return {...r,replacement_workout:workout,key:digest([id,r.id,r.start_date,r.end_date,workout])};
+    });
     const schedule = program.weekly_schedule || [];
     const ids = schedule.map(s => s.workout?.customWorkoutId).filter(v => uuid.test(v));
     const templates = ids.length ? await query('workouts?select=id,template_name,template_data&workout_type=eq.custom_template&user_id=eq.' +
@@ -28,7 +41,46 @@ async function activeProgram(id) {
             exercises: exercises.map(e => typeof e === 'string' ? {name:e} : e) };
         return { day, workout: resolved, key: digest([id, program.id, day, resolved]) };
     });
+    program.is_active = true;
     return program;
+}
+
+// No generic client queries. Each projection is fetched after checking the active link.
+async function readTab(id, tab) {
+    const user = '&user_id=eq.' + id;
+    switch (tab) {
+        case 'dashboard': {
+            const [points] = await query('user_points?select=current_streak,lifetime_points,total_workouts_logged,total_meals_logged' + user);
+            const [goals] = await query('weekly_goals?select=week_start,selected_goals,completed_count,total_count' +
+                user + '&week_start=lte.' + today() + '&week_end=gte.' + today() + '&order=week_start.desc&limit=1');
+            return {points:points || {},goals};
+        }
+        case 'learning': {
+            const [progress] = await query('user_learning_progress?select=total_lessons_completed,total_xp_from_learning,lessons_completed,modules_completed,units_completed,current_streak:current_learning_streak,longest_streak:longest_learning_streak' + user);
+            return {progress:progress || {total_lessons_completed:0, lessons_completed:[]}};
+        }
+        case 'friends': {
+            // Only posts visible to both accounts. Omit viewer state, emails and private interactions.
+            const shared = user_uuid => query('rpc/get_network_active_stories?select=story_id,user_id,user_name,profile_photo,media_type,media_url,thumbnail_url,caption,background_color,view_count,created_at,expires_at&limit=30',
+                {method:'POST',body:{user_uuid}});
+            const [feed, visible] = await Promise.all([shared(id),shared(COACH_ID)]);
+            const ids = new Set(visible.map(p => p.story_id));
+            return {posts:feed.filter(p => ids.has(p.story_id))};
+        }
+        case 'meals': {
+            const [[plan], logs] = await Promise.all([
+                query('ai_generated_meal_plans?select=id,plan_name,plan_description,current_week,weekly_release_start,generated_at,calorie_goal,protein_goal_g,status' + user + '&status=eq.active&order=created_at.desc&limit=1'),
+                query('meal_logs?select=meal_type,meal_description,calories,protein_g,carbs_g,fat_g' + user + '&meal_date=eq.' + today())
+            ]);
+            if (!plan) return {logs};
+            const [meals,weeks] = await Promise.all([
+                query('ai_generated_meals?select=*&plan_id=eq.' + plan.id + '&order=week_number,day_of_week,meal_slot'),
+                query('ai_meal_plan_weeks?select=week_number,theme,theme_description&plan_id=eq.' + plan.id)
+            ]);
+            return {plan, meals, weeks, logs};
+        }
+        default: return null;
+    }
 }
 
 function validSet(s, workout) {
@@ -36,7 +88,10 @@ function validSet(s, workout) {
         typeof s.reps === 'string' && /^(?:[1-9]\d{0,3})?$/.test(s.reps) &&
         typeof s.seconds === 'string' && /^(?:[1-9]\d{0,4})?$/.test(s.seconds) &&
         typeof s.kg === 'string' && /^(?:\d{1,4}(?:\.\d{1,3})?)?$/.test(s.kg) &&
-        (s.reps || s.seconds);
+        (s.reps || s.seconds) &&
+        (s.exerciseNote == null || typeof s.exerciseNote === 'string' && s.exerciseNote.length <= 1000) &&
+        (!s.drops || Array.isArray(s.drops) && s.drops.length <= 20 &&
+            s.drops.every(d => d && /^[1-9]\d{0,3}$/.test(d.reps) && /^\d{1,4}(?:\.\d{1,3})?$/.test(d.kg)));
 }
 
 async function finish(id, body) {
@@ -58,20 +113,25 @@ async function finish(id, body) {
     const saved = await previous();
     if (saved) return saved;
     const program = await activeProgram(id);
-    const workout = program?.weekly_schedule.find(slot => slot.key === key)?.workout;
     const date = today();
+    const replacement = program?.replacements.find(r => r.key === key && r.start_date <= date && date <= r.end_date);
+    const workout = replacement?.replacement_workout || program?.weekly_schedule.find(slot => slot.key === key)?.workout;
     if (!workout || date < workout.availableFrom || date > workout.availableUntil)
         return fail(409, 'This workout changed or is unavailable. Reopen the program.');
     if (!sets.every(s => validSet(s, workout))) return fail(400, 'Enter reps or seconds for every logged set.');
     const counts = new Map();
-    const batch = sets.map(({index, reps, kg, seconds}, i) => {
+    const batch = sets.map(({index, reps, kg, seconds, exerciseNote, drops = []}, i) => {
         counts.set(index, (counts.get(index) || 0) + 1);
         return {
             id: i ? randomUUID() : session, user_id: id, workout_type: 'history', workout_date: date,
             template_name: workout.name, exercise_name: workout.exercises[index].name,
             set_number: counts.get(index), reps, weight_kg: kg, time_duration: seconds,
+            is_drop_set: !!drops.length, drop_set_reps:drops.map(d => d.reps).join(',') || null,
+            drop_set_weights:drops.map(d => d.kg).join(',') || null,
             template_data: {workout_session_id: session, exercise_order: index, coach_id: COACH_ID,
-                coach_request: fingerprint, program_id: program.id, session_note: i ? null : note.trim()}
+                exercise_note: counts.get(index) === 1 ? exerciseNote || null : null,
+                coach_request: fingerprint, program_id: program.id, replacement_id:replacement?.id || null,
+                session_note: i ? null : note.trim()}
         };
     });
     try {
@@ -108,6 +168,10 @@ exports.handler = async event => {
         const client = clients.find(c => c.id === id);
         if (!client) return fail(403, 'Active client assignment required.');
         if (body.action === 'finish') return await finish(id, body);
+        if (body.action === 'tab') {
+            const data = await readTab(id, body.tab);
+            return data ? reply(200, {id,data}) : fail(400,'Unknown tab.');
+        }
         if (body.action !== 'open') return fail(400, 'Unknown action.');
         const [program, history] = await Promise.all([activeProgram(id),
             query('workouts?select=' + fields + '&user_id=eq.' + id +

@@ -7,7 +7,7 @@ function cacheWorkoutVideosForOffline(videoUrls) {
 }
 window.cacheWorkoutVideosForOffline = cacheWorkoutVideosForOffline;
 
-if ('caches' in window) {
+if (!window.balanceClientFrame && 'caches' in window) {
     caches.delete('pbb-workout-videos-v1').catch(() => {});
     caches.delete('pbb-workout-videos-v2').catch(() => {});
 }

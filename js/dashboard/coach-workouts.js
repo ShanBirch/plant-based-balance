@@ -3,8 +3,8 @@
     const coach = '00a6605e-8edb-4917-85ba-24a23f179059';
     const view = document.getElementById('coach-workouts');
     const entry = document.getElementById('coach-entry');
-    const allowed = () => window.currentUser?.id === coach;
-    let revision = 0, dirty = false, saving = false;
+    const allowed = () => window.currentUser?.id === coach && !window.isAdminViewing;
+    let port, revision = 0, dirty = false, saving = false;
     const el = (tag, text, cls) => {
         const node = document.createElement(tag);
         if (text != null) node.textContent = text;
@@ -18,13 +18,18 @@
         return b;
     }
     async function request(body) {
+        const owner = revision;
         const {data} = await window.supabaseClient.auth.getSession();
-        if (!allowed() || data?.session?.user?.id !== coach) throw Error('Sign in as coach again.');
+        if (owner !== revision || !allowed() || data?.session?.user?.id !== coach) throw Error('Sign in as coach again.');
         const response = await fetch('/.netlify/functions/coach-workouts', {
             method:'POST', headers:{Authorization:'Bearer ' + data.session.access_token, 'Content-Type':'application/json'},
             body:JSON.stringify(body), signal:AbortSignal.timeout(25000)
         });
         const result = await response.json();
+        if (owner === revision && (response.status === 401 || response.status === 403)) {
+            reset();
+            window.showToast?.(result.error || 'Client access ended.');
+        }
         if (!response.ok) throw Error(result.error || 'Please try again.');
         return result;
     }
@@ -32,6 +37,7 @@
         return !saving && (!dirty || confirm('Discard the unsaved workout for this client?'));
     }
     function reset() {
+        port?.close();
         revision++;
         dirty = saving = false;
         view.close();
@@ -49,11 +55,15 @@
         if (entry.hidden && view.open) reset();
     }
     document.addEventListener('pbbInitComplete', refresh);
+    window.supabaseClient?.auth?.onAuthStateChange?.((event,session) => {
+        if (view.open && (event === 'SIGNED_OUT' || session?.user?.id !== coach)) reset();
+    });
     window.addEventListener('focus', refresh);
     new MutationObserver(refresh).observe(document.getElementById('view-profile'), {attributes:true, attributeFilter:['style','class']});
     refresh();
 
     function screen(client) {
+        port?.close();
         revision++;
         dirty = false;
         const head = el('header');
@@ -82,7 +92,7 @@
             const data = await request(body);
             if (current !== revision || !allowed()) return;
             main.replaceChildren();
-            render(main, data);
+            await render(main, data);
         } catch (err) {
             if (current === revision) main.replaceChildren(el('p',err.message), button('Try again', () => load(client, body, render)));
         }
@@ -126,130 +136,120 @@
             for (const s of sets) {
                 const actual = [s.reps && s.reps + ' reps', s.weight_kg && s.weight_kg + ' kg', s.time_duration && s.time_duration + ' sec'];
                 details.append(el('p',s.exercise_name + ' · ' + s.set_number + ' — ' + actual.filter(Boolean).join(' · ')));
+                if (s.is_drop_set) {
+                    const weights = String(s.drop_set_weights || '').split(',');
+                    String(s.drop_set_reps || '').split(',').forEach((reps,i) =>
+                        details.append(el('p','Drop ' + (i+1) + ' · ' + reps + ' reps · ' + weights[i] + ' kg')));
+                }
+                if (s.template_data?.exercise_note) details.append(el('p',s.template_data.exercise_note));
                 if (s.template_data?.session_note) details.append(el('p','Note · ' + s.template_data.session_note));
             }
             if (first.template_data?.coach_id === coach) details.append(el('small','Logged by Coach Shannon'));
             main.append(details);
         }
     }
-    function openClient(client) {
-        load(client, {action:'open', client:client.id}, (main, data) => {
-            if (data.client.id !== client.id) throw Error('Client mismatch.');
-            const {program,history,date} = data;
-            main.append(el('small','CURRENT PROGRAM'), el('h2',program?.program_name || 'No active program'));
-            for (const slot of program?.weekly_schedule || []) {
-                const w = slot.workout;
-                if (!w || date > w.availableUntil) continue;
-                const row = el('div', null, 'cw-slot');
-                const start = button(w.name, () => workout(data, slot, true), 'cw-start');
-                start.disabled = !w.exercises.length || date < w.availableFrom;
-                start.append(el('span', slot.day + ' · ' + (date < w.availableFrom ? 'From ' + w.availableFrom :
-                    w.exercises.length ? 'Log workout →' : 'No prescribed sets')));
-                row.append(start, button('Preview', () => workout(data, slot, false)));
-                main.append(row);
-            }
-            main.append(el('h2','Recent history'));
-            if (!history.length) main.append(el('p','No workouts recorded.'));
-            review(main, history);
-        });
-    }
-    function addSet(list, name) {
-        const wrap = el('div', null, 'cw-set');
-        const index = list.children.length + 1;
-        // Use the app logger inputs without its personal autosave, timers or drop-set controls.
+    // Parse the pristine dashboard, never the coach's populated DOM. No auth,
+    // native bridges, analytics, account bootstrap or service worker in the frame.
+    let shell;
+    async function dashboardShell() {
+        if (shell) return shell;
+        const response = await fetch('/dashboard.html', {credentials:'omit'});
+        if (!response.ok) throw Error('Could not load the Balance dashboard.');
         const template = el('template');
-        template.innerHTML = getSetRowHtml(name, index, false, null);
-        wrap.append(el('strong',index));
-        for (const key of ['reps','kg','time']) {
-            const input = template.content.querySelector('.input-' + key);
-            input.removeAttribute('style');
-            input.inputMode = key === 'kg' ? 'decimal' : 'numeric';
-            input.placeholder = key === 'time' ? 'Sec' : input.placeholder;
-            input.setAttribute('aria-label', name + ' set ' + index + ' ' + input.placeholder);
-            wrap.append(input);
-        }
-        list.append(wrap);
+        template.innerHTML = await response.text();
+        const root = template.content;
+        const sharedStyles = [...root.querySelectorAll('style')].filter(n => /\.calendar-day-row|\.exercise-note-toggle|\.drop-set-container|\.cal-context|\.cal-drag-handle/.test(n.textContent)).map(n => n.outerHTML).join('');
+        root.querySelectorAll('script,iframe,object,embed,form[action],link,base,model-viewer,style').forEach(n => n.remove());
+        const selectors = ['#video-modal','#movement-tab','#view-active-workout','#view-your-workouts','#view-workout-journal-detail',
+            '#view-dashboard','#view-learning','#view-meals','#view-cycle','#view-friends','.bottom-nav'];
+        shell = sharedStyles + selectors.map(selector => {
+            const node = root.querySelector(selector);
+            if (!node) throw Error('Dashboard update required. Refresh Balance.');
+            node.remove();
+            return node.outerHTML;
+        }).join('');
+        return shell;
     }
 
-    function workout(data, slot, edit) {
-        const {client,program,history} = data;
-        const w = slot.workout, main = screen(client);
-        const week = getCustomProgramWorkoutWeekNumber(w, program, getDateBasedCustomProgramWeekNumber(program), history);
-        const session = crypto.randomUUID();
-        const programButton = button('View program', () => openClient(client));
-        main.append(programButton, el('h2',w.name), el('small',(edit ? 'LOG ACTUAL SETS' : 'PREVIEW') + ' · WEEK ' + week));
-        if (w.notes || w.description || w.note) main.append(el('p',w.notes || w.description || w.note));
-        const completedToday = history.some(row => row.workout_date === data.date && row.template_name === w.name);
-        if (completedToday) main.append(el('strong','Already logged today. Check recent history before saving another session.'));
-        if (edit) main.append(el('p','Leave skipped sets blank. Enter reps or seconds for each completed set.'));
-        const form = el('fieldset');
-        form.oninput = () => { dirty = true; };
-        main.append(form);
-        const lists = w.exercises.map(ex => {
-            const card = el('section');
-            const plan = getExerciseWeeklyPlan(ex).find((p,i) => Number(p.week || i+1) === week);
-            const count = Number(plan?.totalSets || plan?.sets || ex.sets) || 3;
-            const kg = plan?.weightKg ?? ex.prescribedWeightKg ?? ex.weight_kg ?? ex.weight;
-            const reps = plan?.targetReps || plan?.reps || ex.reps;
-            const target = [plan?.target || (count + ' sets' + (reps ? ' × ' + reps : '')),
-                kg != null && kg !== '' && String(kg).replace(/\s*kg$/i,'') + ' kg', plan?.detail];
-            card.append(el('strong',ex.name), el('p',target.filter(Boolean).join(' · ')));
-            if (ex.coachCue || ex.desc || ex.description) card.append(el('p',ex.coachCue || ex.desc || ex.description));
-            form.append(card);
-            if (!edit) return null;
-            const labels = el('div', null, 'cw-set');
-            for (const label of ['#','Reps','Kg','Sec']) labels.append(el('small', label));
-            card.append(labels);
-            const list = el('div');
-            for (let i=0; i<Math.min(30,count); i++) addSet(list, ex.name);
-            card.append(list,button('+ Add set', () => addSet(list, ex.name)));
-            return list;
-        });
-        if (!edit) return;
-        const note = el('textarea');
-        note.placeholder = 'Session notes (optional)';
-        note.maxLength = 1000;
-        const error = el('p');
-        error.setAttribute('role','alert');
-        const finish = button('Finish & save for ' + (client.name || client.email), save, 'cw-primary');
-        form.append(note);
-        main.append(error, finish);
+    function frameSource(markup) {
+        const theme = document.documentElement.dataset.pbbTheme === 'light' ? 'light' : 'dark';
+        const styles = ['dashboard-style-1','dashboard-style-2','pbb-premium-overlays','coach-client-view'];
+        const scripts = ['js/dashboard/coach-client-view.js','lib/balance-curriculum.js','lib/balance-course-layout.js','lib/balance-course-weeks.js','exercise_videos.js','js/dashboard/script_part_4.js',
+            'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js','js/dashboard/dashboard-script-7-video_logic.js',
+            'js/dashboard/pbb-deferred-yourworkouts.js','js/dashboard/pbb-workout-swipe-player.js'];
+        return '<!doctype html><html class="pbb-theme-' + theme + '" data-pbb-theme="' + theme + '"><head><meta charset="utf-8">' +
+            '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; style-src \'unsafe-inline\' ' +
+            location.origin + '; script-src ' + location.origin + '; script-src-attr \'unsafe-inline\'; img-src data: blob: https:; media-src blob: https:; font-src data: https:">' +
+            styles.map(name => '<link rel="stylesheet" href="/css/dashboard/' + name + '.css?v=client2">').join('') +
+            '<link rel="stylesheet" href="/css/balance-course-layout.css?v=1"></head><body><div class="container">' + markup + '</div>' + '<div id="client-status" role="status" hidden></div>' +
+            scripts.map(name => '<script src="/' + name + '?v=client2"></script>').join('') + '</body></html>';
+    }
 
-        async function save() {
-            if (saving) return;
-            const sets = [];
-            for (const [index,list] of lists.entries()) {
-                for (const row of list.children) {
-                    const [reps,kg,seconds] = [...row.querySelectorAll('input')].map(i => i.value.trim().replace(',','.'));
-                    if (!reps && !kg && !seconds) continue;
-                    if ((!reps && !seconds) || [reps,seconds].some(v => v && !/^[1-9]\d*$/.test(v)) || (kg && !/^\d{1,4}(?:\.\d{1,3})?$/.test(kg))) {
-                        error.textContent = 'Check ' + w.exercises[index].name + '. Enter whole reps or seconds and a numeric weight.';
-                        row.querySelector('input').focus();
-                        return;
-                    }
-                    sets.push({index,reps,kg,seconds});
-                }
-            }
-            if (!sets.length) { error.textContent = 'Log at least one set first.'; return; }
-            if (completedToday && !confirm('This workout is already in today’s history. Save another session?')) return;
+    function openClient(client) {
+        load(client, {action:'open', client:client.id}, async (main, data) => {
+            if (data.client.id !== client.id) throw Error('Client mismatch.');
             const current = revision;
-            saving = finish.disabled = form.disabled = true;
-            finish.textContent = 'Saving…';
-            error.textContent = '';
-            try {
-                const {rows} = await request({action:'finish',client:client.id,key:slot.key,session,sets,note:note.value});
-                if (current !== revision || !allowed()) return;
-                saving = dirty = false;
-                const result = screen(client);
-                result.append(el('h2','Saved to client history'));
-                review(result,rows,true);
-                result.append(programButton);
-            } catch (err) {
-                if (current !== revision) return;
-                saving = finish.disabled = form.disabled = false;
-                finish.textContent = 'Retry save';
-                error.textContent = err.message;
-            }
-        }
+            const frame = el('iframe');
+            frame.title = 'Balance · ' + (client.name || client.email);
+            frame.setAttribute('sandbox','allow-scripts');
+            frame.referrerPolicy = 'no-referrer';
+            frame.srcdoc = frameSource(await dashboardShell());
+            if (current !== revision || !allowed()) return;
+            const channel = new MessageChannel();
+            port = channel.port1;
+            const sessions = new Map();
+            frame.addEventListener('load', () => {
+                if (current === revision) frame.contentWindow.postMessage({type:'balance-client', data}, '*', [channel.port2]);
+            }, {once:true});
+            port.onmessage = async ({data:msg}) => {
+                if (current !== revision || !allowed() || msg.client !== client.id) return;
+                if (msg.type === 'active') { dirty = true; return; }
+                if (msg.type === 'cancel') {
+                    if (canLeave()) openClientAfterDiscard();
+                    return;
+                }
+                if (msg.type === 'tab') {
+                    try {
+                        const result = await request({action:'tab',tab:msg.tab,client:client.id});
+                        if (msg.tab === 'dashboard' && window.calculateLevel && window.getLevelTitle) {
+                            const level = window.calculateLevel(result.data.points.lifetime_points);
+                            result.data.level = {...level,title:window.getLevelTitle(level.level)};
+                        }
+                        if (current === revision && result.id === client.id && allowed())
+                            channel.port1.postMessage({tab:msg.tab, data:result.data});
+                    } catch (err) {
+                        if (current === revision) channel.port1.postMessage({tab:msg.tab,error:err.message});
+                    }
+                    return;
+                }
+                if (msg.type !== 'finish' || saving || !dirty) return;
+                const slot = data.program?.weekly_schedule.find(s => s.key && s.key === msg.key);
+                const workout = slot?.workout || data.program?.replacements?.find(s => s.key && s.key === msg.key)?.replacement_workout;
+                if (!workout || !Array.isArray(msg.sets) || !msg.sets.length) return;
+                if (!sessions.has(msg.key)) sessions.set(msg.key,crypto.randomUUID());
+                const repeat = data.history.some(r => r.workout_date === data.date && r.template_name === workout.name);
+                const prompt = (repeat ? 'Already logged today. Save another session?\n' : '') +
+                    'Save ' + msg.sets.length + ' sets of ' + workout.name + ' to ' + (client.name || client.email) + '’s history?';
+                if (!confirm(prompt)) { channel.port1.postMessage({cancelled:true}); return; }
+                saving = true;
+                try {
+                    const result = await request({action:'finish',session:sessions.get(msg.key),client:client.id,
+                        key:msg.key,sets:msg.sets,note:msg.note || ''});
+                    if (current !== revision || !allowed()) return;
+                    dirty = saving = false;
+                    const receipt = screen(client);
+                    receipt.append(el('h2','Saved to client history'));
+                    review(receipt,result.rows,true);
+                    receipt.append(button('Return to Movement',() => openClient(client),'cw-primary'));
+                } catch (err) {
+                    if (current !== revision) return;
+                    saving = false;
+                    channel.port1.postMessage({error:err.message});
+                }
+            };
+            function openClientAfterDiscard() { dirty = false; openClient(client); }
+            main.classList.add('cw-frame');
+            main.replaceChildren(frame);
+        });
     }
 })();

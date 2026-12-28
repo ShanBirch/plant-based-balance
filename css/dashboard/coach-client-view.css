@@ -1,0 +1,77 @@
+/* The outer native dialog owns all physical safe areas, including landscape. */
+html, body { margin:0; width:100%; overflow-x:hidden; overscroll-behavior:contain }
+body { visibility:visible!important; opacity:1!important; padding:0!important; font-family:system-ui,sans-serif }
+body > .app-view { display:none; padding-bottom:100px!important }
+body .app-header { padding-top:12px!important; position:sticky; top:0 }
+body .app-header .profile-icon, body .header-msg-icon, body .app-header > div:nth-child(2),
+#view-dashboard > :not(.app-header,.dashboard-welcome,#daily-workout-trend-card,#weekly-goals-card),
+#tamagotchi-widget-container > :not(#balance-level-bar,.home-welcome,.home-welcome-overlay),
+#movement-grid-container > :not(.client-shortcut,#today-workout-card,#program-gym-session-card,#previous-workouts-card),
+#view-friends > :not(.app-header,#friends-feed-section), #friends-feed-empty button,
+#view-cycle [onclick*=profile],#view-cycle .profile-icon, #view-learning .profile-icon,
+#view-meals > :not(.app-header,#meals-content-container,#client-meal-totals),
+#meals-content-container > :not(#meal-plan-store), #meal-plan-store > :not(#ai-meal-plan-container),
+#ai-plan-empty,#ai-plan-generating,#ai-plan-shopping-card,.cal-drag-handle,.cal-options-btn,
+#view-active-workout [onclick*="addExercise"],#view-active-workout [onclick*="openAdd"],
+#view-active-workout [onclick*="deleteExercise"],#view-active-workout [onclick*="share"],
+.workout-focus-menu-item:nth-of-type(1),.workout-focus-menu-item:nth-of-type(2),.workout-focus-menu-item:nth-of-type(4),
+#workout-focus-messages-button, #workout-focus-add-button,
+#view-meals [onclick*="Log"],#view-meals [onclick*="enerate"],#view-meals [onclick*="Swap"] { display:none!important }
+#tamagotchi-widget-container { height:auto!important; min-height:140px; padding:15px }
+#balance-level-bar { position:relative!important; inset:auto!important }
+#movement-tab > div:nth-child(2), #client-meal-totals { padding:12px!important }
+#movement-grid-container { gap:10px!important; grid-template-columns:repeat(2,minmax(0,1fr))!important }
+#movement-grid-container > div { grid-column:1/-1 }
+#weekly-calendar { padding:12px }
+.client-shortcut { display:block; grid-column:1/-1; width:100%; padding:15px; border-radius:16px; background:var(--card-bg,#fff); color:var(--text-main,#221d18); border:1px solid #bba477; font-size:16px; font-weight:700; text-align:left }
+#client-status { position:fixed; bottom:80px; left:5%; width:90%; z-index:2147483647; background:#201d1b; color:white; padding:14px; border-radius:12px; box-sizing:border-box; pointer-events:none }
+#client-status[hidden] {display:none!important}
+body .bottom-nav { padding-bottom:6px!important; bottom:0!important; width:100%!important; left:0!important; transform:none!important; box-sizing:border-box }
+#view-active-workout { padding-bottom:0!important }
+#workout-player-topbar { padding-top:8px!important }
+html:not([data-pbb-theme="light"]) .client-shortcut { background:#252126; color:#fffaf2 }
+#friends-photo-feed input,#friends-photo-feed textarea,#friends-photo-feed button { display:none!important }
+html body .container { width:100%; max-width:none; margin:0; padding:0; height:auto; overflow:visible }
+html body .container > .app-view { padding-bottom:100px!important }
+html body #view-active-workout.workout-focus-pilot #workout-player-topbar { padding:6px 12px!important; min-height:52px; grid-template-columns:54px minmax(0,1fr) 44px }
+html body #view-active-workout.workout-focus-pilot #workout-focus-messages-button { display:none!important }
+html body #view-active-workout.workout-focus-pilot .exercise-note-section { display:block!important }
+html body #view-active-workout.workout-focus-pilot .exercise-note-section > :not(.exercise-note-toggle,.exercise-note-input,.coach-note-bubble) { display:none!important }
+html body #view-active-workout .drop-set-container:not(.visible):not([style*="display: block"]) { display:none }
+html body #view-active-workout.workout-focus-pilot .workout-focus-menu-item:not(:nth-of-type(3)):not(.is-finish) { display:none!important }
+html body #view-dashboard .dashboard-welcome > :not(#balance-level-bar), #home-challenge-announcement { display:none!important }
+#balance-level-bar { display:block!important; padding:20px!important; height:auto!important }
+#weekly-calendar details { margin:-6px 8px 4px; color:var(--text-main); font-size:14px }
+#weekly-calendar summary { padding:10px; cursor:pointer }
+#view-cycle .calendar-workout-header { padding-top:10px!important }
+html body .container #view-active-workout { padding-bottom:0!important }
+@media(max-height:360px) {
+    html body #view-active-workout.workout-focus-pilot #workout-player-topbar { position:relative!important }
+    html body .app-header { position:relative!important }
+}
+html body #view-active-workout.workout-focus-pilot #workout-focus-progress { top:55px!important }
+html body #view-active-workout .exercise-note-toggle svg { width:16px; height:16px }
+html body #view-active-workout .exercise-note-toggle { min-height:42px; display:flex; gap:8px; align-items:center }
+html body #view-active-workout .exercise-note-input { width:100%; font-size:16px }
+html body #view-active-workout .exercise-note-section { padding:0 14px }
+#view-cycle #calendar-period-heading { overflow-wrap:anywhere; flex:1 }
+#daily-workout-trend-card [onclick*="dismiss"] { display:none!important }
+#rest-timer-card { max-height:90vh; overflow:auto }
+html body #view-active-workout.workout-focus-pilot .exercise-logger-card button[onclick^="addWorkoutSet"],
+html body #view-active-workout.workout-focus-pilot .exercise-note-toggle span { color:var(--workout-focus-text)!important; -webkit-text-fill-color:var(--workout-focus-text)!important }
+html body #view-active-workout.workout-focus-pilot :is(.input-reps,.input-kg,.input-time,.exercise-note-input):focus {
+    color:var(--workout-focus-text)!important; -webkit-text-fill-color:var(--workout-focus-text)!important;
+    background:var(--workout-focus-surface-strong)!important; outline:2px solid var(--workout-focus-gold)
+}
+html body #view-active-workout .inline-video-thumbnail-loading span { color:white!important; -webkit-text-fill-color:white!important }
+@media(max-height:360px) {
+    html body #view-active-workout.workout-focus-pilot #workout-focus-progress { display:none!important }
+    html body #view-active-workout.workout-focus-pilot #workout-focus-menu { padding:8px 12px!important; align-items:center; box-sizing:border-box }
+    html body #view-active-workout .workout-focus-menu-card { max-height:100%; overflow:auto }
+}
+#weekly-goals-card { padding:16px; color:var(--text-main); background:var(--card-bg)!important }
+#client-meal-totals summary { margin-top:10px; cursor:pointer }
+html body #view-active-workout .drop-set-container.visible { display:block!important }
+#view-learning .course-path-card-open { cursor:default }
+#view-meals #ai-plan-loaded [onclick*="Logger"], #workout-form-check-top-btn, #workout-share-set-btn,
+#workout-add-exercise-video-btn, #workout-add-existing-wrap { display:none!important }

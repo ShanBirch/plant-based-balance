@@ -31,19 +31,15 @@ html[data-pbb-theme="light"] #coach-workouts {
 #coach-workouts input::placeholder, #coach-workouts textarea::placeholder { color:var(--muted); opacity:1 }
 #coach-workouts textarea { min-height:90px }
 #coach-workouts fieldset { border:0; padding:0; margin:0; min-width:0 }
-#coach-workouts section, #coach-workouts details, #coach-workouts .cw-slot, #coach-workouts .cw-client {
+#coach-workouts details, #coach-workouts .cw-client {
     background:var(--card); color:var(--ink); padding:14px; border:1px solid var(--line);
     border-radius:16px; margin:10px 0; text-align:left; width:100%;
 }
 #coach-workouts summary { cursor:pointer; font-weight:650 }
-#coach-workouts .cw-slot { display:flex; align-items:center; gap:6px; padding:6px 10px }
-#coach-workouts .cw-start { flex:1; border:0; text-align:left; color:var(--ink); padding:8px 2px }
-#coach-workouts .cw-set { display:grid; grid-template-columns:22px repeat(3,minmax(0,1fr)); gap:7px; margin:10px 0; align-items:center }
-#coach-workouts .cw-set input { padding:6px; text-align:center }
 #coach-workouts .cw-primary { width:100%; background:var(--gold); color:var(--paper); min-height:52px }
 #coach-workouts [role="alert"] { color:var(--gold); font-weight:700 }
 /* Override the dashboard's global overlay typography in both themes. */
-html[data-pbb-theme] #coach-workouts :is(h2, strong, summary, input, textarea, .cw-client, .cw-start) {
+html[data-pbb-theme] #coach-workouts :is(h2, strong, summary, input, textarea, .cw-client) {
     color:var(--ink) !important; -webkit-text-fill-color:var(--ink) !important;
 }
 html[data-pbb-theme] #coach-workouts :is(p, span, button:disabled) {
@@ -51,4 +47,11 @@ html[data-pbb-theme] #coach-workouts :is(p, span, button:disabled) {
 }
 html[data-pbb-theme] #coach-workouts :is(small, [role="alert"]) {
     color:var(--gold) !important; -webkit-text-fill-color:var(--gold) !important;
+}
+#coach-workouts .cw-frame { padding:0; overflow:hidden; flex:1; width:100%; max-width:1040px }
+#coach-workouts iframe { border:0; display:block; width:100%; height:100% }
+#coach-workouts:has(.cw-frame) { padding-inline:max(0px,env(safe-area-inset-left,0px)) max(0px,env(safe-area-inset-right,0px)) }
+#coach-workouts:has(.cw-frame) header { padding-inline:12px }
+@media (max-height:450px) {
+    #coach-workouts:has(.cw-frame) header small, #coach-workouts:has(.cw-frame) header span { display:none }
 }
