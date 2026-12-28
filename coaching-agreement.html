@@ -5,11 +5,12 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <title>Coaching agreement · Balance</title>
 <link rel="stylesheet" href="/public-coaching.css?v=20261227-sign">
-<link rel="stylesheet" href="/coaching-agreement.css?v=6">
+<link rel="stylesheet" href="/coaching-agreement.css?v=8">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="/lib/supabase.js?v=3"></script>
 <script defer src="/lib/vendor/qrcode.js"></script>
-<script defer src="/coaching-agreement.js?v=6"></script>
+<script defer src="/coaching-calendar.js?v=1"></script>
+<script defer src="/coaching-agreement.js?v=8"></script>
 </head>
 <body class="public-coaching">
 <main>
@@ -37,6 +38,11 @@
 <label><input type="radio" name="learn" value="call"> A$90/week for 10 weeks · includes a dedicated weekly 60-minute coaching call</label>
 <p>Learn ends automatically after week 10. Your coaching continues.</p></fieldset>
 <strong id="learn-summary" aria-live="polite"></strong>
+</section>
+<section id="package-calendar" hidden>
+<h2>Book your first week</h2>
+<p>Optional · Sydney time. Choose available times now or book after joining. We hold your selections during checkout for up to 35 minutes. Wait for a calendar invitation after payment. Each following week is booked separately.</p>
+<div></div><p role="status"></p><button type="button">Refresh times</button>
 </section>
 <div id="documents"></div>
 <div id="access" hidden>

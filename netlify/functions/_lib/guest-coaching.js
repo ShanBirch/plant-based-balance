@@ -1,3 +1,4 @@
+const {holdTimes}=require('./coaching-times');
 const {documentFor,learnItems,ptPackage,validInk,local}=require('./coaching-agreement');
 const plans=require('../../../lib/coaching-memberships.json');
 const ORIGIN='https://balanceneurosciencefitness.com';
@@ -11,7 +12,7 @@ async function guestCheckout({event,query,stripe,reply}){
     const {tier,style,signature,requestId}=body;
     const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
     const signer=typeof body.signer==='string'?body.signer.trim():'';
-    const p=planFor(tier),doc=documentFor(tier,style,body.extras,body.learn);
+    const p=planFor(tier),doc=documentFor(tier,style,body.extras,body.learn,body.document?.preferred,body.document?.checkinTime,body.document?.callTime);
     if(!p||!doc||!UUID.test(requestId)||body.paidAgreement!==true||body.electronicConsent!==true||
        body.termsVersion!==p.termsVersion||JSON.stringify(body.document)!==JSON.stringify(doc)||
        !validInk(signature)||signer.length<2||signer.length>120||/[\x00-\x1f]/.test(signer)||
@@ -38,6 +39,10 @@ async function guestCheckout({event,query,stripe,reply}){
     }
     const lock=await query('rpc/reserve_guest_coaching',{method:'POST',body:{p_id:requestId,p_email:email,p_signer:signer,p_doc:doc,p_ink:signature}});
     if(lock?.id!==requestId)return deny(reply);
+    if(!lock.session&&!await holdTimes(doc,requestId,lock.expires,query)){
+        await query(table+'?id=eq.'+requestId+'&session_id=is.null&paid_at=is.null',{method:'PATCH',body:{closed:true},prefer:'return=minimal'});
+        return reply(409,{error:'A selected time is no longer available. Refresh times or remove the selection and sign again.'});
+    }
     const metadata={guest_coaching:'v1',agreement_id:requestId,training_style:style,balance_plan:p.plan,
         balance_product:'standard_'+tier+'_coaching',checkin_format:p.checkinFormat,checkins_per_week:'1',calls_per_week:String(p.calls),
         programme_updates:'weekly',commitment_weeks:'12',commitment_label:'12 weekly payments',onboarding_minor:'9900',
@@ -80,6 +85,6 @@ async function claimGuest({event,query,stripe,reply,user}){
        price.recurring?.interval!=='week'||price.recurring.interval_count!==1||!(end>Date.now()))return failed();
     const claimed=await query('rpc/claim_paid_guest_coaching',{method:'POST',body:{p_user:user.id,p_token:token,
         p_subscription:s.id,p_price:price.id,p_end:new Date(end).toISOString()}});
-    return claimed===true?reply(200,{linked:true}):failed();
+    return claimed===true?reply(200,{linked:true,tier:row.document.tier,learnCall:row.document.learn==='call'}):failed();
 }
 module.exports={guestCheckout,claimGuest,ORIGIN};

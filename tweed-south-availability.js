@@ -135,7 +135,18 @@
         }));
     }
 
+    function weeklyLink(){
+        if(!recurring())return;
+        const url=new URL('/coaching',location.origin);
+        url.hash='face-to-face';
+        url.searchParams.set('local_extras',weeklyCount()-1);
+        const times=selected.slice(0,weeklyCount()).map(visit=>new Date(visit.start).toISOString());
+        if(times.length)url.searchParams.set('times',times.join(','));
+        byId('weekly-sign').href=url.href;
+    }
+
     function renderSelected() {
+        weeklyLink();
         byId("tweed-progress").textContent = selected.length + " of " + count() + " selected";
         selection.hidden = !selected.length;
         selection.replaceChildren(...selected.map((visit, index) => {
@@ -170,7 +181,7 @@
         }
         page = Math.max(0, Math.min(page, Math.ceil(dayStarts.size / datesPerPage) - 1));
         calendar.hidden = !dayStarts.size;
-        if (!dayStarts.size) status.textContent = "No times are available right now. Email Shannon to find a time.";
+        if (!dayStarts.size) status.textContent = recurring() ? "No first-week times available. Choose a style to see coaching options or try again later." : "No times are available right now. Email Shannon to find a time.";
         renderDates(dayStarts);
         renderTimes(dayStarts);
         renderSelected();
@@ -185,7 +196,7 @@
         quantity.hidden = mode === "intro" || (repeat && !fewerDates);
         quantity.querySelector("legend").textContent = repeat ? "How many sessions to book now?" : "How many sessions?";
         byId("weekly-sign").hidden = !repeat;
-        if(repeat) byId("weekly-sign").href="/coaching?local_extras="+(weeklyCount()-1)+"#face-to-face";
+        weeklyLink();
         byId("tweed-weekly-quantity-label").hidden = !repeat;
         fewer.hidden = !repeat || weeklyCount() === 1;
         fewer.textContent = fewerDates ? "Book all dates now" : "Book fewer dates now";
@@ -207,9 +218,9 @@
         for (const input of contact.querySelectorAll("input")) input.disabled = !paymentEnabled;
         policy.hidden = !repeat;
         submit.textContent = memberKey ? "Book selected times"
-            : paymentEnabled ? "Pay A$" + (repeat ? total(weeklyCount()) + 99 : total()) : repeat ? "Request weekly coaching by email" : count() === 1 ? "Request this time by email" : "Request these times by email";
+            : paymentEnabled ? "Pay A$" + (repeat ? total(weeklyCount()) + 99 : total()) : repeat ? "Choose a style and review my package" : count() === 1 ? "Request this time by email" : "Request these times by email";
         note.textContent = memberKey ? "Paid credits are used first. Future sessions are confirmed when their weekly payment clears."
-            : repeat ? paymentEnabled ? "The first payment covers onboarding and week one. Your next payment is seven days later." : "Request times only. Choose a style and sign your agreement before paying. Your weekly session count carries through. Book times separately after payment."
+            : repeat ? paymentEnabled ? "The first payment covers onboarding and week one. Your next payment is seven days later." : "Times are checked against Shannon’s calendar and held during checkout. Wait for calendar invitations after payment. Book later weeks separately."
             : paymentEnabled ? "Your calendar invitations arrive after payment." : "Shannon will confirm your booking by email.";
     }
 
@@ -232,6 +243,7 @@
             if (!data.calendarConnected || !Array.isArray(data.slots)) throw Error();
             const slots = new Map();
             for (const { start, end } of data.slots) {
+                if(recurring()&&Date.parse(end)+900000>Date.now()+604800000)continue;
                 if (typeof start === "string" && Number.isFinite(Date.parse(start)) && Date.parse(end) > Date.parse(start)) {
                     slots.set(start, { end: Date.parse(end) });
                 }
@@ -253,7 +265,7 @@
             track("booking_available", { checkout_available: paymentEnabled });
         } catch {
             if (controller !== request) return;
-            status.textContent = "Live times are unavailable right now. Email Shannon to ask about sessions.";
+            status.textContent = "Live times are unavailable right now. Try again later or contact Shannon.";
             track("booking_unavailable", { reason: "availability_request_failed" });
         }
     }
@@ -351,6 +363,7 @@
         if (sending || form.hidden || review.hidden || !form.reportValidity()) return;
         const starts = selected.map(visit => visit.start);
         if (memberKey) return reserveMemberVisits(selected);
+        if (recurring()) { weeklyLink(); location.assign(byId('weekly-sign').href); return; }
         if (!paymentEnabled) {
             const mail = new URL(alternative.href);
             const visit = starts.length === 1 ? "this time" : "these times";

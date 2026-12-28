@@ -2,7 +2,7 @@
 (async()=>{
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
- const withExtras=doc=>({...doc.extras?{extras:doc.extras}:{},...doc.learn?{learn:doc.learn}:{}});
+ const withExtras=doc=>({...doc.extras?{extras:doc.extras}:{},...doc.learn?{learn:doc.learn}:{},...doc.preferred?{times:doc.preferred.join(',')}:{}});
  const ptSummary=doc=>doc.breakdown|| (doc.extras?(1+doc.extras)+' × 45 min/week · A$'+(doc.weekly+99)+' initially, then A$'+doc.weekly+'/week.':'');
  const endpoint='/.netlify/functions/coaching-membership';
  const message=text=>{$('status').textContent=text};
@@ -41,7 +41,7 @@
     return data;
  }
  function handoff(url){
-    $('pt-options').hidden=true;$('learn-options').hidden=true;
+    $('package-calendar').hidden=true;$('pt-options').hidden=true;$('learn-options').hidden=true;
     const qr=qrcode(0,'M');qr.addData(url);qr.make();
     $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
     $('same').href=url;$('pay').hidden=false;
@@ -157,7 +157,7 @@
     let doc,choices,configured=false;
     if(copies)$('title').textContent='My signed agreements';
     else{
-        const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras,learn:params.get('learn')||'none',choices:'1'})+(practice?'&practice=1':''));
+        const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras,times:params.get('times')||'',checkin:params.get('checkin')||'',call:params.get('call')||'',learn:params.get('learn')||'none',choices:'1'})+(practice?'&practice=1':''));
         doc=data.document;choices=data.choices;configured=data.testCheckoutConfigured===true;
         if(practice&&params.get('practice')==='complete'){
             $('title').textContent='Test checkout return';
@@ -183,8 +183,29 @@
     if(copies&&!signedIn){message('');$('access').hidden=false;return}
     if(signedIn)auth.onAuthStateChange((event,next)=>{if(!next||next.user.id!==session.user.id)location.reload()});
     if(copies){
-        const records=(await request('?copies=1',session)).copies;
-        message(records.length?'Private copies for '+session.user.email:'No signed agreements yet.');
+        const {copies:records,paidIds=[],booked=[]}=await request('?copies=1',session);
+        for(const row of records){
+            const doc=row.document;
+            if(!paidIds.includes(row.id)||(doc.tier==='voice'&&doc.learn!=='call'))continue;
+            const panel=add($('documents'),'section','');
+            add(panel,'h2',doc.title+' · '+doc.delivery);
+            for(const a of doc.appointments||[]){
+                const b=booked.find(b=>b.id===row.id&&Date.parse(b.start)===Date.parse(a.start));
+                const label=a.kind==='learn_call'?'Learn call':a.kind==='signed_checkin'?'Check-in':'PT';
+                add(panel,'p',label+' · '+new Date(a.start).toLocaleString('en-AU',{timeZone:'Australia/Sydney'})+' Sydney · '+(b?.confirmed?'Confirmed':b?'Calendar invitation pending':'Awaiting confirmation or unavailable. Refresh before choosing another time.'));
+            }
+            if(doc.learn==='call')add(panel,'a','Book a 60-minute Learn call','pt-sign').href='/book?source=learn_call';
+            if(doc.tier==='voice')continue;
+            const base='/book?source=member_'+doc.tier+'_pt';
+
+            add(panel,'a','Choose a 45-minute PT time','pt-sign').href=base;
+            add(panel,'a','Book your 20-minute check-in','pt-sign').href='/book?source=signed_checkin';
+        }
+        if(params.has('book')){
+            add($('documents'),'a','Refresh payment status','pt-sign').href=location.href;
+            add($('documents'),'a','Continue to Balance','pt-sign').href='/dashboard.html?membership=complete';
+        }
+        message(params.has('book')&&!paidIds.length?'Waiting for payment confirmation. Refresh shortly to book.':records.length?'Private copies for '+session.user.email:'No signed agreements yet.');
         for(const row of records)render(row.document,row);
         return;
     }
@@ -240,6 +261,19 @@
             $('learn-summary').textContent=doc.breakdown||'';
         };
         totals();
+        const calendar=window.packageCalendar?.({
+            getDoc:()=>doc,
+            reset:()=>{$('accept').checked=false;$('clear').click();$('sign').hidden=true;lockOptions(true)},
+            apply:async times=>{
+                try{
+                    const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras:select.value,learn:doc.learn||'none',choices:'1',...times}));
+                    choices=data.choices;
+                    for(const [key,value] of Object.entries(times))value?params.set(key,value):params.delete(key);
+                    change();
+                }finally{lockOptions(false)}
+            }
+        });
+        calendar?.();
         const change=()=>{
             if(!toggle.checked)for(const r of radios)r.checked=false;
             options.hidden=!toggle.checked;
@@ -248,13 +282,15 @@
             $('accept').checked=false;$('clear').click();
             $('pt-summary').hidden=!learn;
             $('documents').replaceChildren();
-            if(!learn){$('learn-summary').textContent='Choose a Learn option to see your total and sign.';return}
+            if(!learn){$('package-calendar').hidden=true;$('learn-summary').textContent='Choose a Learn option to see your total and sign.';return}
             doc=choices[learn][Number(select.value)];
-            render(doc);totals();
+            render(doc);totals();$('sign').querySelector('[type=submit]').disabled=false;calendar?.();
             $('consent').textContent=practice?$('consent').textContent:doc.clauses.at(-1)[1];
             $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1',...withExtras(doc)});
             params.set('extras',select.value);
+            if(doc.preferred)params.set('times',doc.preferred.join(','));else params.delete('times');
             if(doc.learn)params.set('learn',doc.learn);else params.delete('learn');
+            if(!doc.callTime)params.delete('call');
             history.replaceState(null,'','?'+params);
             if(!practice)sessionStorage.setItem(key,location.search);
             $('issue').textContent='Package changed. Review your new total and sign again.';
@@ -262,7 +298,7 @@
         for(const el of [select,toggle,...radios])el.onchange=change;
     }
     function lockOptions(locked){
-        for(const el of document.querySelectorAll('#pt-extra,#learn-options input'))el.disabled=locked;
+        for(const el of document.querySelectorAll('#pt-extra,#learn-options input,#package-calendar select,#package-calendar button'))el.disabled=locked;
     }
     function clearGuest(){
         ink.length=0;draw(pad,ink);$('sign').reset();
@@ -285,6 +321,7 @@
     }
     $('sign').onsubmit=async e=>{
         e.preventDefault();
+        if($('sign').hidden)return;
         if(!ink.length||pointer!==null){$('issue').textContent='Please finish signing first.';return}
         if(practice){lockOptions(true);try{await practiceSign(doc,ink,configured,requestId)}finally{lockOptions(false)}return}
         const button=e.target.querySelector('[type=submit]');

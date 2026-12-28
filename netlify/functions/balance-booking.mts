@@ -113,8 +113,9 @@ function normalizeBookingMode(value: unknown): BookingMode {
     return trimText(value, 30).toLowerCase() === "outside_hours" ? "outside_hours" : "standard";
 }
 
-export function normalizeBookingSource(value: unknown): "public_booking_page" | "zoom_pt" | "weekly_checkin_pt" | "member_local_pt" | "member_zoom_pt" | "first_pt_session" | "pt_accountability" | "plant_based_challenge" | "home_pt" | "client_coaching" {
+export function normalizeBookingSource(value: unknown): "public_booking_page" | "zoom_pt" | "weekly_checkin_pt" | "member_local_pt" | "member_zoom_pt" | "first_pt_session" | "pt_accountability" | "signed_checkin" | "learn_call" | "plant_based_challenge" | "home_pt" | "client_coaching" {
     const source = trimText(value, 40).toLowerCase();
+    if (source === "signed_checkin" || source === "learn_call") return source;
     if (source === "plant_based_challenge" || source === "home_pt") return source;
     if (source === "zoom_pt" || source === "weekly_checkin_pt" || source === "member_local_pt" || source === "member_zoom_pt" || source === "first_pt_session" || source === "pt_accountability" || source === "client_coaching") return source;
     return "public_booking_page";
@@ -134,7 +135,8 @@ export function normalizeBookingAttribution(value: unknown): Record<string, unkn
 function applyPtDuration(settings: BookingSettings, source: unknown) {
     const type = normalizeBookingSource(source);
     if (type === "weekly_checkin_pt" || type === "member_local_pt" || type === "member_zoom_pt" || type === "first_pt_session") settings.duration_minutes = 45;
-    if (type === "pt_accountability") settings.duration_minutes = 20;
+    if (type === "pt_accountability" || type==="signed_checkin") settings.duration_minutes = 20;
+    if (type==="learn_call") settings.duration_minutes=60;
 }
 
 function normalizePtAddonType(value: unknown): "zoom_pt_1_upgrade" | "extra_zoom_pt" | null {
@@ -543,7 +545,7 @@ function overlaps(slotStart: Date, slotEnd: Date, busy: BusyRange): boolean {
 
 async function databaseBusyRanges(timeMin: string, timeMax: string): Promise<BusyRange[]> {
     const rows = await supabaseRequest(
-        `balance_bookings?select=starts_at,ends_at&status=eq.confirmed&starts_at=lt.${encodeURIComponent(timeMax)}&ends_at=gt.${encodeURIComponent(timeMin)}`
+        `balance_bookings_busy?select=starts_at,ends_at&status=eq.confirmed&starts_at=lt.${encodeURIComponent(timeMax)}&ends_at=gt.${encodeURIComponent(timeMin)}`
     ) as Array<{ starts_at?: unknown; ends_at?: unknown }>;
     return rows
         .map(row => ({ start: trimText(row.starts_at, 50), end: trimText(row.ends_at, 50) }))
@@ -807,7 +809,7 @@ async function createCalendarEvent(settings: BookingSettings, booking: Record<st
     const bookingSource = normalizeBookingSource(metadata.source);
     const ptAddonType = normalizePtAddonType(metadata.addon_type);
     const ptSessionsPerWeek = normalizePtSessionsPerWeek(metadata.pt_sessions_per_week);
-    const eventPrefix = bookingSource === "member_zoom_pt" ? "45-minute Zoom PT" : bookingSource === "pt_accountability" ? "20-minute PT accountability check-in" : bookingSource === "first_pt_session" ? "First PT training session" : bookingSource === "weekly_checkin_pt"
+    const eventPrefix = bookingSource==='learn_call'?'Balance Learn · 60-minute coaching call':bookingSource==='signed_checkin'?'20-minute PT accountability check-in':bookingSource === "member_zoom_pt" ? "45-minute Zoom PT" : bookingSource === "pt_accountability" ? "20-minute PT accountability check-in" : bookingSource === "first_pt_session" ? "First PT training session" : bookingSource === "weekly_checkin_pt"
         ? (ptAddonType === "extra_zoom_pt" ? "Extra weekly Zoom PT" : "Weekly Zoom PT")
         : bookingSource === "zoom_pt" && ptSessionsPerWeek
         ? `Zoom PT ${ptSessionsPerWeek} fit call`
@@ -820,6 +822,7 @@ async function createCalendarEvent(settings: BookingSettings, booking: Record<st
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({
+            ...(metadata.signed_agreement_id?{id:'ba1c'+String(booking.id).replaceAll('-','')}:{}),
             summary: `${eventPrefix} (${callTypeLabel(callType)}) with ${name}`,
             description: [
                 `Booked through Balance`,
@@ -852,6 +855,11 @@ async function createCalendarEvent(settings: BookingSettings, booking: Record<st
         }),
     });
     const data = await response.json().catch(() => ({}));
+    if(response.status===409&&metadata.signed_agreement_id){
+        const eventId='ba1c'+String(booking.id).replaceAll('-','');
+        const prior=await fetch('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(settings.calendar_id||'primary')+'/events/'+eventId,{headers:{Authorization:'Bearer '+accessToken}});
+        if(prior.ok)return {id:eventId,meetingUrl:videoMeetingUrl(await prior.json() as any)};
+    }
     if (!response.ok) throw new Error("Google Calendar event could not be created");
     return { id: trimText((data as Record<string, unknown>).id, 300), meetingUrl: createMeet ? videoMeetingUrl(data) : "" };
 }
@@ -978,7 +986,7 @@ async function getOwnerSelectedSlot(settings: BookingSettings, startsAt: string)
         .find(slot => slot.start === start.toISOString()) || null;
 }
 
-async function signedPt(req: Request, email: string, local: boolean, start: Date) {
+async function signedPt(req: Request, email: string, local: boolean, start: Date,kind:string) {
     const Authorization = req.headers.get("authorization") || "";
     if (!/^Bearer \S+$/i.test(Authorization)) return null;
     const { url, key } = serviceConfig();
@@ -986,18 +994,21 @@ async function signedPt(req: Request, email: string, local: boolean, start: Date
     if (!response.ok) return null;
     const user = await response.json();
     if (!user.id || !user.email_confirmed_at || user.email?.toLowerCase() !== email) return null;
+    const support=kind==='signed_checkin'||kind==='learn_call';
     const tier = local ? "local" : "zoom";
     const links = await supabaseRequest("stripe_subscription_links?select=raw_summary,current_period_end&user_id=eq." + user.id
-        + "&subscription_plan=eq.standard_" + tier + "_coaching_weekly&subscription_status=eq.active&limit=1") as any[];
+        + (support?'&subscription_plan=in.(standard_local_coaching_weekly,standard_zoom_coaching_weekly,standard_voice_coaching_weekly)':"&subscription_plan=eq.standard_" + tier + "_coaching_weekly")+"&subscription_status=eq.active&limit=1") as any[];
     const link = links[0], id = link?.raw_summary?.agreement_id;
     if (!id || !(Date.parse(link.current_period_end) > Math.max(Date.now(), start.getTime()))) return null;
-    const docs = await supabaseRequest("balance_signed_coaching?select=id,document&user_id=eq." + user.id
-        + "&document->>tier=eq." + tier + "&id=eq." + encodeURIComponent(id)) as any[];
+    const docs = await supabaseRequest("balance_signed_coaching?select=id,document,signed_at&user_id=eq." + user.id
+        + (support?"":"&document->>tier=eq." + tier) + "&id=eq." + encodeURIComponent(id)) as any[];
     const doc=docs[0]?.document;
     if (!doc || docs[0].id !== id) return null;
+    if(kind==='learn_call')return doc.learn==='call'&&Math.max(Date.now(),start.getTime())<Date.parse(docs[0].signed_at)+70*86400000?{id,count:1,suffix:':learn'}:null;
+    if(kind==='signed_checkin')return ['local','zoom'].includes(doc.tier)?{id,count:1,suffix:':checkin'}:null;
     const extras=doc.extras ?? 0;
     if (!Number.isInteger(extras) || extras < 0 || extras > 4 || doc.weekly !== 125 + extras * 90) return null;
-    return {id,count:1+extras};
+    return {id,count:1+extras,suffix:''};
 }
 
 async function createBooking(req: Request, ownerSelectedDate = false): Promise<Response> {
@@ -1048,8 +1059,8 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
 
     const start = new Date(startsAt);
     const localPt = bookingSource === "member_local_pt";
-    const memberPt = localPt || bookingSource === "member_zoom_pt";
-    const agreement = memberPt ? await signedPt(req, email, localPt, start) : null;
+    const memberPt = localPt || bookingSource === "member_zoom_pt" || bookingSource==="signed_checkin" || bookingSource==="learn_call";
+    const agreement = memberPt ? await signedPt(req, email, localPt, start,bookingSource) : null;
     if (memberPt && !agreement) return json(403, {ok:false,error:"active_paid_week_required"});
     const selectedSlot = localPt
         ? (await readTweedSouthAvailability(settings,"full")).slots.find(slot => slot.start === start.toISOString())
@@ -1081,7 +1092,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
                 timezone: visitorTimeZone,
                 metadata: {
                     source: bookingSource,
-                    ...(agreement ? {signed_pt: seat===1 ? agreement.id : agreement.id+':'+seat, signed_agreement_id: agreement.id, pt_terms:"pt45_check20"} : {}),
+                    ...(agreement ? {[agreement.suffix?'signed_support':'signed_pt']: seat===1 ? agreement.id+agreement.suffix : agreement.id+':'+seat, signed_agreement_id: agreement.id, pt_terms:"pt45_check20"} : {}),
                     ...(localPt ? {tweed_offer:"full"} : {}),
                     ...(bookingSource === "home_pt" ? { home_pt_package: body.homePtPackage === "balance" ? "balance" : "session" } : {}),
                     ...(["plant_based_challenge", "home_pt", "public_booking_page"].includes(bookingSource) ? { attribution: normalizeBookingAttribution(body.attribution) } : {}),
@@ -1098,7 +1109,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
         inserted = rows[0] || {};
         break;
     } catch (error) {
-        if(agreement && (error as any).status===409 && String(error).includes('balance_signed_pt_week')){
+        if(agreement && (error as any).status===409 && /balance_signed_(pt|support)_week/.test(String(error))){
             if(seat<agreement.count)continue;
             return json(409,{ok:false,error:'pt_week_full'});
         }
@@ -1248,10 +1259,56 @@ async function handleSettings(req: Request): Promise<Response> {
     return json(200, { ok: true, settings });
 }
 
+async function confirmPackage(req:Request){
+    const {id,stamp,proof}=await req.json() as any;
+    if(!/^[0-9a-f-]{36}$/.test(id)||!/^\d{13}$/.test(stamp)||Math.abs(Date.now()-Number(stamp))>120000||
+       !/^[0-9a-f]{64}$/.test(proof)||!timingSafeEqual(Buffer.from(proof,'hex'),createHmac('sha256',serviceConfig().key).update('confirm:'+id+':'+stamp).digest()))return json(403,{ok:false});
+    const holds=await supabaseRequest('coaching_slot_holds?agreement_id=eq.'+id) as any[];
+    if(!holds.length)return json(200,{ok:true});
+    const [owner]=await supabaseRequest('balance_signed_coaching?select=signer,email,document&id=eq.'+id) as any[];
+    const client=owner||(await supabaseRequest('balance_guest_coaching?select=signer,email,document&paid_at=not.is.null&review=eq.false&id=eq.'+id) as any[])[0];
+    if(!client?.document?.appointments)return json(409,{ok:false});
+    const settings=await getSettings();
+    const google=await googleBusyRanges(settings,new Date(Math.min(...holds.map(h=>Date.parse(h.starts_at)))).toISOString(),new Date(Math.max(...holds.map(h=>Date.parse(h.ends_at)))).toISOString());
+    if(!google.connected)return json(503,{ok:false});
+    for(const h of holds){
+        const a=client.document.appointments.find((x:any)=>x.kind===h.kind&&x.seat===h.seat&&Date.parse(x.start)===Date.parse(h.starts_at));
+        if(!a)return json(409,{ok:false});
+        const local=h.kind==='member_local_pt';
+        const existing=await supabaseRequest('balance_bookings?id=eq.'+h.id) as any[];
+        let b=existing[0];
+        if(!b&&Date.parse(h.expires_at)>Date.now()&&Date.parse(h.starts_at)>Date.now()&&settings.booking_enabled&&
+           !google.busy.some(r=>overlaps(new Date(h.starts_at),new Date(h.ends_at),r))){
+            const suffix=h.kind==='signed_checkin'?':checkin':h.kind==='learn_call'?':learn':h.seat>1?':'+h.seat:'';
+            try{
+                b=(await supabaseRequest('balance_bookings',{method:'POST',body:JSON.stringify([{
+                    id:h.id,name:client.signer,email:client.email,starts_at:h.starts_at,ends_at:h.ends_at,
+                    call_type:local?'phone':'video',status:'confirmed',timezone:'Australia/Sydney',
+                    metadata:{source:h.kind,[h.kind==='learn_call'||h.kind==='signed_checkin'?'signed_support':'signed_pt']:id+suffix,signed_agreement_id:id,pt_terms:'pt45_check20',...(local?{tweed_offer:'full'}:{})}
+                }])}) as any[])[0];
+            }catch(e){
+                if((e as any).status!==409)throw e;
+                b=(await supabaseRequest('balance_bookings?id=eq.'+h.id) as any[])[0];
+            }
+        }
+        if(b?.status==='confirmed'&&!b.calendar_event_id){
+            if(local)await tweedCheckout.writeCalendarEvent(b);
+            else{
+                const event=await createCalendarEvent(settings,b);
+                if(!event.id)throw Error('Calendar needs retry');
+                await supabaseRequest('balance_bookings?id=eq.'+h.id,{method:'PATCH',body:JSON.stringify({calendar_event_id:event.id,meeting_url:event.meetingUrl||null})});
+            }
+        }
+        await supabaseRequest('coaching_slot_holds?id=eq.'+h.id,{method:'DELETE'});
+    }
+    return json(200,{ok:true});
+}
+
 export default async function handler(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     try {
+        if(req.method==='POST'&&url.searchParams.get('mode')==='confirm-package')return await confirmPackage(req);
         if (path === "/api/booking/tweed-webhook" && req.method === "POST") return await tweedCheckout.webhook(req);
         if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { Allow: "GET, POST, OPTIONS" } });
         if (path.endsWith("/google/connect")) return startGoogleConnect(req);

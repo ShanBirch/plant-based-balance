@@ -42,9 +42,10 @@
     const outsidePanel = byId('booking-outside-panel');
     const urlParams = new URLSearchParams(window.location.search);
     const bookingSource = urlParams.get('source') || '';
-    const isPtCheckin = bookingSource === 'pt_accountability';
+    const isPtCheckin = bookingSource === 'pt_accountability'||bookingSource==='signed_checkin';
+    const learnCall=bookingSource==='learn_call';
     const localPt = bookingSource === 'member_local_pt';
-    const memberPt = localPt || bookingSource === 'member_zoom_pt';
+    const memberPt = localPt || bookingSource === 'member_zoom_pt'||learnCall||bookingSource==='signed_checkin';
     const isClientCoaching = memberPt || bookingSource === 'client_coaching' || isPtCheckin;
     if (isClientCoaching) {
         document.body.classList.add('client-coaching-booking');
@@ -67,9 +68,18 @@
         fallback.textContent = 'Message Shannon in Balance';
         fallback.href = '/dashboard.html?action=open_dm&sender_id=00a6605e-8edb-4917-85ba-24a23f179059';
     }
+    if (bookingSource==='zoom_pt' && byId('weekly-packages')) {
+        const count=Number(urlParams.get('pt_sessions'));
+        byId('weekly-packages').href='/coaching?zoom_extras='+([1,3,5].includes(count)?count-1:0)+'#zoom';
+    }
     if (memberPt) {
+        if(byId('weekly-packages'))byId('weekly-packages').hidden=true;
         byId('booking-intro-title').textContent = localPt ? 'Snap Fitness Tweed South' : 'Zoom PT';
         byId('booking-intro-copy').textContent = 'Book each 45-minute session separately within your paid period using your Balance account email. Give 24 hours’ notice for a replacement in the same Monday–Sunday week (Sydney time). Late cancellations and no-shows forfeit that session. Message Shannon for changes or exceptions.';
+    }
+    if(learnCall){
+        byId('booking-intro-title').textContent='Book a Balance Learn call';
+        byId('booking-intro-copy').textContent='Choose your dedicated 60-minute coaching call during your ten-week Learn upgrade.';
     }
     if (isPtCheckin) {
         document.title = 'Weekly PT check-in | Balance';
@@ -444,8 +454,14 @@
             }
             show(flow, true);
             trackChallengeBooking('booking_available');
+            const preferred=memberPt&&Date.parse(urlParams.get('preferred'));
+            const day=preferred?state.dates.findIndex(d=>d.slots.some(s=>Date.parse(s.start)===preferred)):-1;
+            if(day>=0)state.selectedDateIndex=day;
             renderDates();
             renderSlots();
+            if(day>=0)selectSlot(state.dates[day].slots.findIndex(s=>Date.parse(s.start)===preferred));
+            else if(preferred)byId('booking-intro-copy').textContent='Your preferred time is no longer available. Choose another 45-minute session in your paid week.';
+
         } catch (_) {
             trackChallengeBooking('booking_unavailable', { reason: 'availability_request_failed' });
             show(loading, false);
@@ -505,7 +521,7 @@
             const result = await response.json().catch(() => ({}));
             if (!response.ok || !result.ok) {
                 if (memberPt && [401,403,409].includes(response.status)) {
-                    showError(result.error==='pt_week_full'?'All PT sessions in your package for this Sydney week have been used or booked. Contact Shannon about replacements.':'Sign in with your membership email and choose an available time within your paid period.',targetError);
+                    showError(result.error==='pt_week_full'?'This weekly allowance has already been used or booked. Contact Shannon about replacements.':'Sign in with your membership email and choose an available time within your paid period.',targetError);
                     return;
                 }
                 if (result.error === 'slot_no_longer_available') {
@@ -534,6 +550,7 @@
             if (isPtCheckin) {
                 byId('booking-success-title').textContent = 'Weekly check-in booked.';
                 byId('booking-success-copy').textContent = 'Your 20-minute accountability check-in is confirmed. Your training session stays separate.';
+            } else if(learnCall){byId('booking-success-title').textContent='60-minute Learn call booked.';byId('booking-success-copy').textContent='Check your calendar invitation for the video link.';
             } else if (memberPt) {
                 byId('booking-success-title').textContent = '45-minute PT booked.';
                 byId('booking-success-copy').textContent = (localPt ? 'Meet Shannon at Snap Fitness Tweed South.' : 'Check your calendar invite for the video link.') + (result.calendarEventCreated ? '' : ' Calendar invite pending. Contact Shannon in Balance.');

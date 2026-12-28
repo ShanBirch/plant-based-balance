@@ -36,7 +36,8 @@ footer { margin-top:20px }
 #learn-plans label { border-top:1px solid var(--border) }
 #learn-summary { color:var(--secondary); display:block; margin-top:10px }
 @media print { #learn-options { display:none } }
-#pt-extra { width:100%; margin:10px 0; min-height:48px; padding:10px; font:inherit; font-size:17px; color:#372812; background:#fffaf2; border:1px solid #967241; border-radius:10px }
+#package-calendar label { display:block; margin-top:12px }
+#package-calendar select,#pt-extra { width:100%; margin:10px 0; min-height:48px; padding:10px; font:inherit; font-size:17px; color:#372812; background:#fffaf2; border:1px solid #967241; border-radius:10px }
 #pt-options p { margin:4px 0 12px }
 #pt-summary { display:block; color:var(--secondary); font-size:1.1rem }
-@media print { #pt-options { display:none } }
+@media print { #package-calendar,#pt-options { display:none } }

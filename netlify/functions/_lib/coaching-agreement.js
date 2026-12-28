@@ -9,7 +9,11 @@ const local = {...plans.find(p=>p.key==='zoom'), key:'local', name:delivery.loca
     plan:'standard_local_coaching_weekly', termsVersion:'standard_local_12500_12w_99_20261227_v2',
     price:null, product:null};
 const missed = 'Your training week runs from Monday 12 am to the next Monday 12 am, Sydney time. Give at least 24 hours’ notice before your PT session to receive a replacement credit. The replacement must take place in the same training week as the original session. Unused replacement credit expires at the end of that week. Less notice or a no-show forfeits that session. If Shannon cancels, you can choose a replacement or credit without this expiry. Reasonable exceptions, including illness, emergencies and lack of available replacement times, will be considered. Your Australian Consumer Law rights remain unaffected.';
-function documentFor(tier,style,extras=0,learn='none') {
+function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',call='') {
+    if(!Array.isArray(preferred)||preferred.length>5||(tier==='voice'&&preferred.length)||
+       preferred.some((iso,i)=>typeof iso!=='string'||iso.length!==24||!Number.isFinite(Date.parse(iso))||
+       new Date(iso).toISOString()!==iso||(i>0&&Date.parse(iso)-Date.parse(preferred[i-1])<2700000)))return null;
+    preferred=preferred.slice(0,1+extras);
     if(!['none','weekly','upfront','call'].includes(learn))return null;
     if(!Number.isInteger(extras)||extras<0||extras>4||(extras&&tier==='voice'))return null;
     if(!Object.hasOwn(styles,style)||!Object.hasOwn(delivery,tier))return null;
@@ -40,6 +44,23 @@ function documentFor(tier,style,extras=0,learn='none') {
         clauses[1][1]='All prices in AUD including GST. '+(extras?'A$125 base plus '+extras+' × A$90 recurring extra PT sessions each week under the same minimum and cancellation terms. ':'')+'Balance Learn '+cost+'. '+breakdown+' Signing alone does not take payment. Your agreement starts when payment succeeds.';
         clauses.splice(2,0,['Balance Learn','Ten weeks of app lessons with '+support+'. '+cost+'. Learn ends automatically after week 10. Coaching continues until cancelled under the terms below.']);
         addOn={learn,first,during,minimum,breakdown,learnCost:rate+once};
+    }
+    if((checkin&&tier==='voice')||(call&&learn!=='call'))return null;
+    const appointments=preferred.map((start,i)=>({start,kind:'member_'+tier+'_pt',seat:i+1}));
+    if(checkin)appointments.push({start:checkin,kind:'signed_checkin',seat:1});
+    if(call)appointments.push({start:call,kind:'learn_call',seat:1});
+    if(appointments.length){
+        let free=0;
+        for(const a of [...appointments].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))){
+            if(typeof a.start!=='string'||!Number.isFinite(Date.parse(a.start))||new Date(a.start).toISOString()!==a.start||Date.parse(a.start)<free)return null;
+            free=Date.parse(a.start)+60000*(a.kind==='signed_checkin'?20:a.kind==='member_zoom_pt'?45:60);
+        }
+        addOn.appointments=appointments;
+        if(call)addOn.callTime=call;
+        if(checkin)addOn.checkinTime=checkin;
+        const date=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Sydney',dateStyle:'medium',timeStyle:'short'});
+        clauses.splice(-1,0,['First-week appointments (Sydney)',appointments.map(a=>(a.kind==='learn_call'?'Learn call':a.kind==='signed_checkin'?'Check-in':'PT')+' '+date.format(new Date(a.start))).join(' · ')+'. Times are held during checkout and rechecked after payment. Wait for the calendar invitation. If availability changes, choose another time at no extra cost. Book subsequent weeks separately.']);
+        if(preferred.length)addOn.preferred=preferred;
     }
     return {version:learn!=='none'?'coaching-20261228-learn-v3':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
 }

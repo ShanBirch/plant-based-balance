@@ -29,6 +29,8 @@
     const data=await res.json();
     if(!res.ok||!data.linked)throw Error(data.error||'Unable to link coaching. Contact Shannon for help.');
     sessionStorage.removeItem(key);$('link').hidden=true;$('continue').hidden=false;
+    $('book-pt').hidden=!['local','zoom'].includes(data.tier)&&!data.learnCall;
+    if(data.learnCall)$('book-pt').textContent='Open coaching bookings and Learn calls';
     message('Your coaching is linked. You can now open your signed agreement and finish app setup.');
    }catch(error){message(error.message);$('activate').disabled=false}
   };

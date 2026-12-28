@@ -3,6 +3,7 @@ import { handoffPurchasedCustomer } from "./lib/customer-dm-handoff.js";
 import Stripe from "stripe";
 import { sendWebsiteCoachingHandoff } from "./lib/website-coaching-handoff.js";
 import { isOrganicContinuation, verifyOrganicContinuation, organicBillingSubscriptions } from "./lib/organic-continuation-billing.js";
+import {confirmCoachingTimes} from './lib/confirm-coaching.js';
 import {scheduleCoachingLearn} from './lib/coaching-learn.js';
 import {guestOwner} from './lib/guest-coaching.js';
 import {isSelfServeCoachingSubscription,verifySelfServeCoachingSubscription,ensureSelfServeCoachingRelationship} from "./lib/selfserve-coaching-billing.js";
@@ -483,6 +484,7 @@ async function recordStripeGrowthOutcome({ payload, mirrorRow, userIds, stripeEv
 }
 
 async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscription, invoice, session } = {}) {
+    let paidDoc;
     if (!subscription) return null;
     if(subscription.metadata?.guest_coaching==='v1'){
         // Validate the SKU without treating an unverified address as a member ID.
@@ -510,6 +512,7 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
                 throw Object.assign(Error('Signed coaching invoice needs review'),{standardTextMembership:true});
             }
             await scheduleCoachingLearn(stripe,subscription,paidInvoice,doc);
+            if(paidInvoice.billing_reason==='subscription_create')paidDoc=doc;
         }
     }
     subscription = await ensureLearnBillingSchedule(stripe, subscription);
@@ -567,6 +570,7 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
 
     const isActive = ACTIVE_SUBSCRIPTION_STATUSES.has(status);
     const mirrorRow = await mirrorStripeSubscription(payload);
+    if(paidDoc?.appointments)await confirmCoachingTimes(paidDoc,subscription.metadata.agreement_id,Deno.env);
     let replacedByActiveSubscription = false;
     if (!isActive && customerId) {
         const activeLinks = await supabaseRequest(

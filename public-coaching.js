@@ -20,9 +20,9 @@
     }
 
     const incoming=new URLSearchParams(location.search);
-    for(const link of document.querySelectorAll('#face-to-face .pt-sign, #zoom .pt-sign')){
+    for(const link of document.querySelectorAll('#face-to-face .pt-sign, #zoom .pt-sign, #online .pt-sign')){
         const url=new URL(link.href),tier=url.searchParams.get('tier');
-        if(!['local','zoom'].includes(tier))continue;
+        if(!['local','zoom','voice'].includes(tier))continue;
         const card=link.closest('section');
         const label=document.createElement('label'),select=document.createElement('select');
         label.textContent='Extra 45-min PT sessions · A$90/week each';
@@ -30,21 +30,46 @@
         select.style.cssText='display:block;min-height:46px;width:100%;font:inherit;font-size:16px;color:#382916;background:#fffaf2;border:1px solid #967241;border-radius:10px;padding-inline:8px;margin-top:6px';
         select.autocomplete='off';
         for(let i=0;i<=4;i++)select.add(new Option(i?'+'+i+' · '+(i+1)+' sessions/week':'None · 1 included',String(i)));
-        label.append(select);card.querySelector('small').replaceWith(label);
+        label.append(select);
+        if(tier!=='voice')card.querySelector('small').replaceWith(label);
+        const learn=document.createElement('label'),toggle=document.createElement('input');
+        toggle.type='checkbox';toggle.autocomplete='off';
+        toggle.style.cssText='width:22px;height:22px;accent-color:#73511e';
+        learn.style.cssText='display:flex;align-items:center;gap:8px;min-height:46px;font-weight:600;cursor:pointer';
+        learn.append(toggle,'Add Balance Learn');
+        const choice=document.createElement('select');
+        choice.style.cssText=select.style.cssText;choice.setAttribute('aria-label','Balance Learn support and payment');
+        choice.autocomplete='off';
+        for(const [key,text] of [['','Choose one option'],['weekly','A$30/week × 10'],['upfront','A$249 upfront'],['call','A$90/week × 10 + call']])choice.add(new Option(text,key));
+        const note=document.createElement('p');
+        note.style.cssText='font-size:15px;margin:8px 0;line-height:1.4';
+        link.before(learn,choice,note);
+        const cost=card.querySelector('.pt-cost');
+        const baseCost=cost.innerHTML;
         const first=card.querySelector('li'),base=first.textContent;
         const n=incoming.get(tier+'_extras');
         select.value=/^[1-4]$/.test(n)?n:'0';
         const update=()=>{
-            const extras=Number(select.value),weekly=125+90*extras;
+            const extras=Number(select.value),weekly=(tier==='voice'?75:125)+90*extras;
+            const plan=toggle.checked?choice.value:'';
+            choice.style.display=toggle.checked?'block':'none';note.hidden=!toggle.checked;
+            if(!toggle.checked)choice.value='';
+            if(plan)url.searchParams.set('learn',plan);else url.searchParams.delete('learn');
+            if(tier==='local'&&incoming.get('times'))url.searchParams.set('times',incoming.get('times').split(',').slice(0,1+extras).join(','));
+            link.style.display=toggle.checked&&!plan?'none':'flex';
+            note.textContent=plan==='call'?'Ten weeks of app lessons and a dedicated weekly 60-minute coaching call.':plan?'Ten weeks of app lessons with weekly check-in support.':'Choose a Learn option to continue. A$30/week or A$249 once includes weekly check-in support. A$90/week includes a dedicated 60-minute weekly call.';
+            const once=plan==='upfront'?249:0,rate=plan==='call'?90:plan==='weekly'?30:0;
+            cost.innerHTML=baseCost;
             if(extras)url.searchParams.set('extras',select.value);else url.searchParams.delete('extras');
             link.href=url.href;
             first.textContent=extras?(1+extras)+' × 45-minute '+(tier==='zoom'?'live Zoom':'in-person')+' PT sessions each week':base;
             card.querySelector('.pt-rate strong').textContent='A$'+weekly;
             const totals=card.querySelectorAll('.pt-cost strong');
-            totals[0].textContent='A$'+(weekly+99)+' initially';
-            totals[1].textContent='A$'+(weekly*12+99).toLocaleString('en-AU')+' minimum total';
+            totals[0].textContent='A$'+(weekly+99+once+rate)+' initially';
+            totals[1].textContent='A$'+(weekly*12+99+once+rate*10).toLocaleString('en-AU')+' minimum total';
+            if(plan)cost.append(document.createElement('br'),'Weeks 2–10 A$'+(weekly+rate)+'/week. From week 11 A$'+weekly+'/week.');
         };
-        select.onchange=update;update();
+        select.onchange=toggle.onchange=choice.onchange=update;update();
     }
     function selectFromUrl() {
         const fragment = location.hash.slice(1);
