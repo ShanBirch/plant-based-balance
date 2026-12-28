@@ -2,7 +2,7 @@
     const picker = document.querySelector('.offer-picker');
     const options = Array.from(picker.querySelectorAll('[data-offer]'));
     const panels = options.map(option => document.getElementById(option.dataset.offer));
-    const aliases = { 'zoom-pt': 'zoom', 'programming-nutrition': 'online', 'ongoing-coaching': 'online' };
+    const aliases = { 'zoom-pt': 'zoom', 'programming-nutrition': 'online', 'ongoing-coaching': 'online', 'online-foundation': 'online' };
 
     if (new URLSearchParams(location.search).has('practice')) {
         document.querySelector('h1').textContent = 'Preview packages · No charge';
@@ -95,10 +95,16 @@
         const offer = Object.hasOwn(aliases, fragment) ? aliases[fragment] : fragment;
         const selected = options.findIndex(option => option.dataset.offer === offer);
         const index = selected === -1 ? 0 : selected;
+        const mode = options[index].dataset.offer === 'online' ? 'online' : 'pt';
+        for (const part of document.querySelectorAll('[data-foundation]')) {
+            part.hidden = part.dataset.foundation !== mode;
+        }
         options.forEach((option, position) => {
             option.setAttribute('aria-current', String(position === index));
             panels[position].hidden = position !== index;
         });
+        // The online label is hidden until the offer has been selected.
+        if (fragment === 'online-foundation') document.getElementById('online-foundation').scrollIntoView();
     }
 
     picker.addEventListener('click', event => {

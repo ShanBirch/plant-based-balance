@@ -17,12 +17,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/site-navigation.css?v=20261201">
-    <link rel="stylesheet" href="/public-coaching.css?v=20261229-foundation">
+    <link rel="stylesheet" href="/public-coaching.css?v=20261229-online-foundation">
     <script src="/analytics.js?v=20261228-preview" data-skip-practice="true" data-first-party-only="true" defer></script>
     <script src="/site-navigation.js?v=20261218-unified-menu" defer></script>
     <script src="/public-offer-links.js?v=20261217-coaching" defer></script>
     <style>html:not(.packages-ready) .pt-sign { visibility:hidden }</style>
-    <script src="/public-coaching.js?v=20261228-edit" defer></script>
+    <script src="/public-coaching.js?v=20261229-online-foundation" defer></script>
 </head>
 <body class="public-coaching" data-landing-page="coaching" data-landing-variant="bio_coaching_20261201">
     <a class="skip-link" href="#content">Skip to content</a>
@@ -223,17 +223,19 @@
                 </div>
             </article>
             <section id="foundation" aria-labelledby="foundation-title">
-                <p class="pt-label">12-week Foundation Program · Included in A$125/week PT</p>
+                <p class="pt-label" data-foundation="pt">12-week Foundation Program · Included in A$125/week PT</p>
+                <p class="pt-label" id="online-foundation" data-foundation="online" hidden>12-week Foundation Program · Included in A$75/week online coaching</p>
                 <h3 id="foundation-title">Starting from scratch? Let’s start with one workout.</h3>
-                <p>For the first two weeks, just show up for our session. You don’t need to train on your own or track a single meal yet.</p>
+                <p data-foundation="pt">For the first two weeks, just show up for our session. You don’t need to train on your own or track a single meal yet.</p>
+                <p data-foundation="online" hidden>For the first two weeks, I’ll plan one workout a week for you. Pick a day that suits you and follow it in Balance. You don’t need to track a single meal yet.</p>
                 <p>Each week we’ll look at what worked and what got in the way. When the routine fits your life, we’ll add one thing. Here’s how your first 12 weeks could look.</p>
                 <div class="foundation-steps">
                     <div>
                         <h4>First, build a training routine</h4>
                         <dl>
-                            <dt>Weeks 1–2</dt><dd>Train once a week with me.</dd>
-                            <dt>Weeks 3–4</dt><dd>Add one workout I plan for you to do on your own.</dd>
-                            <dt>Weeks 5–6</dt><dd>Build to three workouts a week. One with me and two on your own.</dd>
+                            <dt>Weeks 1–2</dt><dd><span data-foundation="pt">Train once a week with me.</span><span data-foundation="online" hidden>Complete one workout a week at home or at the gym.</span></dd>
+                            <dt>Weeks 3–4</dt><dd><span data-foundation="pt">Add one workout I plan for you to do on your own.</span><span data-foundation="online" hidden>Add a second workout on another day that fits your week.</span></dd>
+                            <dt>Weeks 5–6</dt><dd><span data-foundation="pt">Build to three workouts a week. One with me and two on your own.</span><span data-foundation="online" hidden>Build to three workouts a week, following your plan in Balance.</span></dd>
                         </dl>
                     </div>
                     <div>
@@ -245,13 +247,17 @@
                         </dl>
                     </div>
                 </div>
-                <div class="foundation-session">
+                <div class="foundation-session" data-foundation="pt">
                     <h4>One session with me every week</h4>
                     <p>We’ll spend 20 minutes checking in and 45 minutes training, in person or on Zoom. I’ll also review your data and send you a voice note in Balance each week. The workouts you do on your own are included.</p>
                 </div>
+                <div class="foundation-session" data-foundation="online" hidden>
+                    <h4>Train on your schedule. Hear from me every week.</h4>
+                    <p>You’ll do each workout independently. Every week I’ll review your data, send you a voice note in Balance and update your program based on how you’re going. There’s no appointment to book.</p>
+                </div>
                 <details>
                     <summary>What if I’m not ready for the next step?</summary>
-                    <p>We’ll repeat the current step or make it smaller. If two workouts fit your week, we can stay there. You don’t have to catch up or pay for extra sessions to follow this plan.</p>
+                    <p>We’ll repeat the current step or make it smaller. If two workouts fit your week, we can stay there. You don’t have to catch up<span data-foundation="pt"> or pay for extra sessions to follow this plan</span>.</p>
                 </details>
             </section>
             <section class="pt-learn">

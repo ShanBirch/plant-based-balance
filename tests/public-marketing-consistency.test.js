@@ -81,6 +81,17 @@ test('PT includes a flexible 12-week example before the separate Learn upgrade',
     assert.doesNotMatch(section, /<form|<select|<input|coaching-agreement/);
 });
 
+test('online Foundation uses independent workouts and voice reviews without PT sessions', () => {
+    const html = read('coaching.html');
+    const section = html.match(/<section id="foundation"[^>]*>([\s\S]*?)<\/section>/)[1];
+    const online = section.replace(/<(\w+)[^>]*data-foundation="pt"[^>]*>[\s\S]*?<\/\1>/g, '');
+    assert.match(online, /Included in A\$75\/week online coaching/);
+    assert.match(online, /one workout a week[\s\S]*second workout[\s\S]*three workouts a week/);
+    assert.match(online, /independently[\s\S]*voice note in Balance/);
+    assert.doesNotMatch(online.replace(/<[^>]*>/g, ''), /session|with me|A\$125|45 minutes|20 minutes/i);
+    assert.match(read('online-coaching.html'), /href="\/coaching#online-foundation"/);
+});
+
 test('public coaching separates Zoom consultations, online signup and Tweed South sessions', () => {
     const html = read('coaching.html');
     const cards = Object.fromEntries([...html.matchAll(/<article id="(zoom|online|face-to-face)"[\s\S]*?<\/article>/g)].map(match=>[match[1],match[0]]));

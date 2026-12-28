@@ -263,8 +263,9 @@
 .pt-styles small strong { white-space: nowrap; }
 #starting-packages .pt-policy { margin-top: 14px; color: var(--text-muted); font-size: .94rem; }
 #starting-packages .public-cta-secondary { margin: 0 0 18px; }
-/* One shared example for the two PT tabs, independent of the Learn upgrade. */
-.packages-ready #online:not([hidden]) ~ #foundation { display: none; }
+/* The online link targets the label just inside the shared Foundation section. */
+#online-foundation { scroll-margin-top: calc(var(--safe-top) + 110px); }
+#foundation [hidden] { display: none; }
 #foundation {
     display: grid;
     gap: 12px;
