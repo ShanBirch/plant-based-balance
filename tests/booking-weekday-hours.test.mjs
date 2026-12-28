@@ -62,9 +62,9 @@ test('outside-hours submission is refused, and PT and separate accountability us
  const first=await (await handler(new Request('https://balance.test/api/booking?source=first_pt_session'))).json();
  const checkin=await (await handler(new Request('https://balance.test/api/booking?source=pt_accountability'))).json();
  assert.equal(checkin.durationMinutes,20);
- for(const source of ['member_local_pt','member_zoom_pt']){
+ for(const source of ['member_local_pt','member_zoom_pt','member_local_first','member_zoom_first']){
   const get=await handler(new Request('https://balance.test/api/booking?source='+source));
-  assert.equal((await get.json()).durationMinutes,45);
+  assert.equal((await get.json()).durationMinutes,source.endsWith('_first')?65:45);
   const denied=await handler(new Request('https://balance.test/api/booking',{method:'POST',body:JSON.stringify({source,name:'Test',email:'test@example.com',phone:'0400000000',startsAt:'2027-01-08T00:00:00Z'})}));
   assert.equal(denied.status,403);
  }

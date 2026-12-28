@@ -196,7 +196,9 @@ export function createTweedCheckout(deps: {
                 method: "POST", headers,
                 body: JSON.stringify({
                     id, summary: buffer ? "PT buffer" : "Tweed South PT with " + clean(row.name, 120), location: LOCATION,
-                    description: buffer ? "" : spec === OFFERS.full && current
+                    description: buffer ? "" : row.metadata?.pt_terms==="first65"
+                        ? (sessionMinutes===65?"65 minutes · 20-minute accountability check-in followed by 45 minutes of PT.":"Extra PT · 45 minutes.")+" Meet Shannon at the gym reception."
+                        : spec === OFFERS.full && current
                         ? `Tweed South coaching: 45 minutes of personal training. Meet Shannon at the gym reception.\nBook your separate 20-minute accountability check-in: ${origin()}/book?source=pt_accountability`
                         : spec.title + " (" + sessionMinutes + " minutes).\nMeet Shannon at the gym reception."
                         + (spec === OFFERS.full ? "\nShannon will arrange your separate 15-minute accountability check-in." : ""),

@@ -7,6 +7,6 @@ test('booking terms appear once before a time is selected',()=>{
 });
 test('Google Meet remains in the form and PT terms are visible before selection',()=>{
  const form=html.match(/<form id="booking-form"[^]*?<\/form>/)[0];
- assert.ok(!form.includes('booking-intro-copy'));assert.match(js,/20-minute weekly check-in.*A\$224 initially.*A\$1,599 total/);assert.ok(form.includes('Google Meet'));
+ assert.ok(!form.includes('booking-intro-copy'));assert.match(js,/65-minute appointment.*20-minute accountability check-in then 45 minutes of PT.*A\$224 initially.*A\$1,599 total/);assert.ok(form.includes('Google Meet'));
  assert.ok(!js.includes("byId('booking-length-note')."));
 });

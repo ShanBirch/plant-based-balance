@@ -36,19 +36,31 @@ export async function paidStart(req:Request,key:string,query:Function,book:Funct
  const rows=await query('balance_bookings?select=metadata,starts_at,calendar_event_id,status&metadata->>signed_agreement_id=eq.'+id);
  const services:any[]=[];
  function add(source:string,n:number,suffix:string,label:string){
-  const prev=rows.find((b:any)=>(b.metadata.signed_support||b.metadata.signed_pt)===id+(suffix||(n>1?':'+n:'')));
+  const prev=rows.find((b:any)=>b.status==='confirmed'&&(b.metadata.signed_support||b.metadata.signed_pt)===id+(suffix||(n>1?':'+n:'')));
   services.push({source,n,suffix,label,booked:prev?.starts_at,confirmed:!!prev?.calendar_event_id&&prev.status==='confirmed'});
  }
  if(d.tier!=='voice'){
-  for(let n=1;n<=1+(d.extras||0);n++)add('member_'+d.tier+'_pt',n,'',(n>1?'Extra '+(n-1)+' · ':'')+(d.tier==='local'?'Face-to-face':'Zoom')+' PT · 45 min');
-  add('signed_checkin',1,':checkin','Accountability check-in · 20 min');
+  const mode=d.tier==='local'?'Face-to-face':'Zoom';
+  if(d.firstMinutes===65)add('member_'+d.tier+'_first',1,'',mode+' · 65 min (20 min check-in then 45 min PT)');
+  for(let n=d.firstMinutes===65?2:1;n<=1+(d.extras||0);n++)add('member_'+d.tier+'_pt',n,'',(n>1?'Extra '+(n-1)+' · ':'')+mode+' PT · 45 min');
+  if(d.firstMinutes!==65)add('signed_checkin',1,':checkin','Accountability check-in · 20 min');
  }
  if(d.learn==='call')add('learn_call',1,':learn','Balance Learn call · 60 min');
  if(seat!==undefined){
   const item=services[seat];
   if(!Number.isInteger(seat)||!item||item.booked||typeof start!=='string'||!(Date.parse(start)>Date.now()&&Date.parse(start)<end))return json(409,{changed:true});
+  if(d.firstMinutes===65&&!item.suffix){
+   const first=services[0].booked;
+   const local=d.tier==='local';
+   const week=(iso:string)=>{
+    const date=new Date(new Date(iso).toLocaleDateString('sv-SE',{timeZone:'Australia/Sydney'})+'T00:00:00Z');
+    return date.getTime()-(date.getUTCDay()+6)%7*86400000;
+   };
+   if(Date.parse(start)+60000*((item.n===1?65:45)+(local?15:0))>end||
+      (item.n>1&&(!first||week(start)!==week(first)||Date.parse(start)<Date.parse(first)+(local?80:65)*60000)))return json(409,{changed:true});
+  }
   const request=new Request(req.url,{method:'POST',body:JSON.stringify({name:row.signer,email:row.email,source:item.source,startsAt:start,visitorTimeZone:'Australia/Sydney'})});
-  const booked=await book(request,false,{id,count:item.n,seat:item.n,suffix:item.suffix});
+  const booked=await book(request,false,{id,count:item.n,seat:item.n,suffix:item.suffix,combined:d.firstMinutes===65&&!item.suffix});
   return booked.ok?json(201,{saved:true}):json(409,{changed:true});
  }
  return json(200,{guest,tier:d.tier,end,services:services.map(({source,label,booked,confirmed})=>({source,label,booked,confirmed}))});

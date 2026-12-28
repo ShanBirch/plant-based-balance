@@ -45,11 +45,12 @@ test('Stripe return '+tier+' guest='+guest+' call='+call,async t=>{
  };
  const run=(details={})=>paidStart(new Request('https://balanceneurosciencefitness.com/api/booking',{method:'POST',headers:{origin:'https://balanceneurosciencefitness.com'},body:JSON.stringify({session,...details})}),'stub',query,book,(code,data)=>({code,...data}));
  assert.equal((await run()).code,202);ready=true;
- const result=await run();assert.equal(result.code,200);assert.equal(result.services.length,(tier==='voice'?0:4)+Number(call));
+ const result=await run();assert.equal(result.code,200);assert.equal(result.services.length,(tier==='voice'?0:3)+Number(call));
  assert(!JSON.stringify(result).includes('Private'));
  checkout.invoice.amount_paid++;assert.equal((await run()).code,403);checkout.invoice.amount_paid--;
  checkout.payment_status='unpaid';assert.equal((await run()).code,202);checkout.payment_status='paid';
  if(tier!=='voice'){
+  assert.equal(result.services[0].source,'member_'+tier+'_first');assert(!result.services.some(item=>item.source==='signed_checkin'));
   doc.appointments=[{}];held=true;assert.equal((await run()).code,202);held=false;
   const slot={seat:0,start:new Date(Date.now()+86400000).toISOString()};
   assert.equal((await run({...slot,seat:99})).code,409);

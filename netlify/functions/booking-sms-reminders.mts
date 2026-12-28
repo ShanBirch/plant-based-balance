@@ -116,7 +116,7 @@ export default async function bookingSmsReminders(): Promise<void> {
         const zone = timeZone(booking.timezone);
         const sent = await sendBookingSms({
             to: String(booking.phone || ""),
-            body: `Balance reminder: Your ${booking.metadata?.source === "member_local_pt" ? "PT at Snap Fitness Tweed South" : callTypeLabel(booking.call_type)} with Shannon is in about 2 hours, ${dateTimeLabel(startsAt, zone)}. Check your calendar invite for the details.`,
+            body: `Balance reminder: Your ${booking.metadata?.source==="member_local_first"?"65-minute session at Snap Fitness Tweed South (20 min check-in then 45 min PT)":booking.metadata?.source==="member_zoom_first"?"65-minute Zoom session (20 min check-in then 45 min PT)":booking.metadata?.source === "member_local_pt" ? "PT at Snap Fitness Tweed South" : callTypeLabel(booking.call_type)} with Shannon is in about 2 hours, ${dateTimeLabel(startsAt, zone)}. Check your calendar invite for the details.`,
         });
 
         if (sent) await completeReminder(id);

@@ -67,7 +67,7 @@
             cost.innerHTML=baseCost;
             if(extras)url.searchParams.set('extras',select.value);else url.searchParams.delete('extras');
             link.href=url.href;
-            first.textContent=extras?(1+extras)+' × 45-minute '+(tier==='zoom'?'live Zoom':'in-person')+' PT sessions each week':base;
+            first.textContent=extras?base+' + '+extras+' extra × 45 minutes':base;
             price.textContent='A$'+(weekly+rate);
             period.textContent=plan?'/week for 12 weeks':' per week';
             after.textContent=once?'Plus A$249 once for Learn':'';

@@ -59,9 +59,14 @@
         window.trackBalanceEvent?.(event, { source: "tweed_south_pt", offer: recurring() ? "weekly" : mode, ...details });
     }
 
+    function weekOf(start){
+        const day=new Date(new Date(start).toLocaleDateString('sv-SE',{timeZone:'Australia/Sydney'})+'T00:00:00Z');
+        return day.getTime()-(day.getUTCDay()+6)%7*86400000;
+    }
     function sessionsFit(visits) {
         const sorted = ordered(visits);
         if (mode === "intro" && new Set(sorted.map(visit => dayFor(visit.start))).size !== sorted.length) return false;
+        if(recurring()&&sorted.length&&sorted.some(v=>weekOf(v.start)!==weekOf(sorted[0].start)))return false;
         let freeAfter = 0;
         return sorted.every((visit, index) => {
             const type = mode === "member" ? visit.kind : mode === "full" && index ? "followup" : mode;
@@ -147,6 +152,7 @@
 
     function renderSelected() {
         weeklyLink();
+        if(recurring())byId("weekly-sign").hidden=!sessionsFit(selected);
         byId("tweed-progress").textContent = selected.length + " of " + count() + " selected";
         selection.hidden = !selected.length;
         selection.replaceChildren(...selected.map((visit, index) => {
@@ -155,7 +161,7 @@
             const cross = document.createElement("span");
             const label = display(visit.start);
             const coaching = mode === "member" ? visit.kind === "full" : mode === "full" && index === 0 && availability.full.slots.has(visit.start);
-            const type = mode === "intro" ? "" : coaching ? " · Coaching" : " · Extra PT";
+            const type = recurring() ? (index ? " · Extra PT 45 min" : " · Check-in + PT 65 min") : mode === "intro" ? "" : coaching ? " · Coaching" : " · Extra PT";
             button.type = "button";
             button.dataset.remove = visit.start;
             button.setAttribute("aria-label", "Remove " + label + type);
@@ -208,7 +214,7 @@
         byId("tweed-price").textContent = "A$" + total(repeat ? weeklyCount() : count()) + (repeat ? "/week" : "");
         byId("tweed-price-detail").textContent = mode === "intro" ? "Intro offer · 2 × 45 min"
             : mode === "followup" ? "Extra training · A$90 each (45 min)"
-            : repeat ? `Each week includes one 45-minute personal training session and a separate 20-minute accountability check-in. Extras A$90 each (45 min). A$${total(weeklyCount()) + 99} initially including A$99 onboarding. Minimum 12 weekly payments (A$${(total(weeklyCount()) * 12 + 99).toLocaleString("en-AU")} total). Then weekly until cancelled with 30 days’ notice.`
+            : repeat ? `Your package includes one 65-minute session each week (20-minute accountability check-in then 45 minutes of PT). Extras A$90 each (45 min). A$${total(weeklyCount()) + 99} initially including A$99 onboarding. Minimum 12 weekly payments (A$${(total(weeklyCount()) * 12 + 99).toLocaleString("en-AU")} total). Then weekly until cancelled with 30 days’ notice.`
             : "One-off coaching A$125 (45 min PT + separate 20 min check-in). Extras A$90 each (45 min).";
 
         const available = availability?.[offer()];

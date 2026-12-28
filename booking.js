@@ -44,8 +44,9 @@
     const bookingSource = urlParams.get('source') || '';
     const isPtCheckin = bookingSource === 'pt_accountability'||bookingSource==='signed_checkin';
     const learnCall=bookingSource==='learn_call';
-    const localPt = bookingSource === 'member_local_pt';
-    const memberPt = localPt || bookingSource === 'member_zoom_pt'||learnCall||bookingSource==='signed_checkin';
+    const combinedFirst=['member_zoom_first','member_local_first'].includes(bookingSource);
+    const localPt = bookingSource === 'member_local_pt'||bookingSource==='member_local_first';
+    const memberPt = combinedFirst || localPt || bookingSource === 'member_zoom_pt'||learnCall||bookingSource==='signed_checkin';
     const isClientCoaching = memberPt || bookingSource === 'client_coaching' || isPtCheckin;
     if (isClientCoaching) {
         document.body.classList.add('client-coaching-booking');
@@ -75,7 +76,7 @@
     if (memberPt) {
         if(byId('weekly-packages'))byId('weekly-packages').hidden=true;
         byId('booking-intro-title').textContent = localPt ? 'Snap Fitness Tweed South' : 'Zoom PT';
-        byId('booking-intro-copy').textContent = 'Book each 45-minute session separately within your paid period using your Balance account email. Give 24 hours’ notice for a replacement in the same Monday–Sunday week (Sydney time). Late cancellations and no-shows forfeit that session. Message Shannon for changes or exceptions.';
+        byId('booking-intro-copy').textContent = combinedFirst?'Book your first weekly appointment. We start with a 20-minute accountability check-in, then 45 minutes of PT. Choose a time before any extra sessions in that Sydney week.':'Book each 45-minute session separately within your paid period using your Balance account email. Give 24 hours’ notice for a replacement in the same Monday–Sunday week (Sydney time). Late cancellations and no-shows forfeit that session. Message Shannon for changes or exceptions.';
     }
     if(learnCall){
         byId('booking-intro-title').textContent='Book a Balance Learn call';
@@ -175,7 +176,7 @@
             ? `${requestedPtSessions} live session${requestedPtSessions === '1' ? '' : 's'} each week`
             : '1:1 Zoom PT options';
         byId('booking-intro-title').innerHTML = 'Check your Zoom PT<br><span>availability.</span>';
-        byId('booking-intro-copy').textContent = 'Choose a free call to discuss your goals and training times. New Zoom PT includes 45 minutes of training and a separate 20-minute weekly check-in. A$125/week plus A$99 onboarding. A$224 initially, 12 weekly payments minimum (A$1,599 total). Extra sessions are A$90 each.';
+        byId('booking-intro-copy').textContent = 'Choose a free call to discuss your goals and training times. New Zoom PT starts each week with one 65-minute appointment (20-minute accountability check-in then 45 minutes of PT). A$125/week plus A$99 onboarding. A$224 initially, 12 weekly payments minimum (A$1,599 total). Extra sessions are A$90 each.';
         byId('booking-card-title').textContent = 'Choose your fit call.';
     }
 
@@ -460,7 +461,7 @@
             renderDates();
             renderSlots();
             if(day>=0)selectSlot(state.dates[day].slots.findIndex(s=>Date.parse(s.start)===preferred));
-            else if(preferred)byId('booking-intro-copy').textContent='Your preferred time is no longer available. Choose another 45-minute session in your paid week.';
+            else if(preferred)byId('booking-intro-copy').textContent='Your preferred time is no longer available. Choose another session in your paid week.';
 
         } catch (_) {
             trackChallengeBooking('booking_unavailable', { reason: 'availability_request_failed' });
@@ -521,7 +522,7 @@
             const result = await response.json().catch(() => ({}));
             if (!response.ok || !result.ok) {
                 if (memberPt && [401,403,409].includes(response.status)) {
-                    showError(result.error==='pt_week_full'?'This weekly allowance has already been used or booked. Contact Shannon about replacements.':'Sign in with your membership email and choose an available time within your paid period.',targetError);
+                    showError(result.error==='first_session_required'?'Book your 65-minute session first. Extras must be later in the same Sydney week.':result.error==='pt_week_full'?'This weekly allowance has already been used or booked. Contact Shannon about replacements.':'Sign in with your membership email and choose an available time within your paid period.',targetError);
                     return;
                 }
                 if (result.error === 'slot_no_longer_available') {
@@ -552,7 +553,7 @@
                 byId('booking-success-copy').textContent = 'Your 20-minute accountability check-in is confirmed. Your training session stays separate.';
             } else if(learnCall){byId('booking-success-title').textContent='60-minute Learn call booked.';byId('booking-success-copy').textContent='Check your calendar invitation for the video link.';
             } else if (memberPt) {
-                byId('booking-success-title').textContent = '45-minute PT booked.';
+                byId('booking-success-title').textContent = combinedFirst?'65-minute check-in and PT booked.':'45-minute PT booked.';
                 byId('booking-success-copy').textContent = (localPt ? 'Meet Shannon at Snap Fitness Tweed South.' : 'Check your calendar invite for the video link.') + (result.calendarEventCreated ? '' : ' Calendar invite pending. Contact Shannon in Balance.');
             } else if (isFirstPtSession) {
                 byId('booking-success-title').textContent = 'First PT session booked.';

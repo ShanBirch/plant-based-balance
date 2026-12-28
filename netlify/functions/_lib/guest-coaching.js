@@ -50,7 +50,7 @@ async function guestCheckout({event,query,stripe,reply}){
         cancellation_notice_days:tier==='local'?'30':'0',paid_agreement:p.termsVersion,terms_version:p.termsVersion,
         renewal_policy:'weekly',acquisition_lane:'guest_membership',outreach_enrolment:'none'};
     const main=p.price?{quantity:1,price:p.price}:{quantity:1,price_data:{currency:'aud',unit_amount:12500,tax_behavior:'inclusive',
-        recurring:{interval:'week'},product_data:{name:'Balance · Snap Fitness Tweed South PT',description:'45-minute PT and separate 20-minute weekly check-in'}}};
+        recurring:{interval:'week'},product_data:{name:'Balance · Snap Fitness Tweed South PT',description:'65 minutes each week (20-minute accountability check-in then 45 minutes of PT)'}}};
     const session=lock.session?await stripe.checkout.sessions.retrieve(lock.session):await stripe.checkout.sessions.create({
         mode:'subscription',payment_method_types:['card'],customer_email:email,expires_at:lock.expires,
         line_items:[ptPackage(doc,metadata,main),{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}},...learnItems(doc,metadata)],

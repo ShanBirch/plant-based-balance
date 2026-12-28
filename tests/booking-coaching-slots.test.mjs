@@ -21,7 +21,7 @@ test('verified confirmation rechecks Google busy, only creates paid slots once a
  const saved=globalThis.fetch,original=globalThis.Netlify;
  const env={get:n=>({SUPABASE_URL:'https://example.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',GOOGLE_CALENDAR_CLIENT_ID:'test',GOOGLE_CALENDAR_CLIENT_SECRET:'test'}[n]||'')};
  globalThis.Netlify={env};
- const h={id:crypto.randomUUID(),kind:'member_zoom_pt',seat:1,starts_at:start,ends_at:new Date(Date.parse(start)+2700000).toISOString(),expires_at:new Date(Date.now()+360000).toISOString()};
+ const h={id:crypto.randomUUID(),kind:'member_zoom_first',seat:1,starts_at:start,ends_at:new Date(Date.parse(start)+3900000).toISOString(),expires_at:new Date(Date.now()+360000).toISOString()};
  let held=true,busy=true,events=0,rows=0;
  globalThis.fetch=async(url,init={})=>{
   const s=String(url);
@@ -35,7 +35,7 @@ test('verified confirmation rechecks Google busy, only creates paid slots once a
   if(s.includes('oauth2.googleapis.com'))return Response.json({access_token:'fixture'});
   if(s.includes('/freeBusy'))return Response.json({calendars:{primary:{busy:busy?[{start,end:h.ends_at}]:[]}}});
   if(s.includes('balance_bookings')&&init.method==='POST'){
-   rows++;const [record]=JSON.parse(init.body);assert.equal(record.metadata.signed_pt,id);return Response.json([record]);
+   rows++;const [record]=JSON.parse(init.body);assert.equal(record.metadata.signed_pt,id);assert.equal(record.metadata.pt_terms,'first65');assert.equal(Date.parse(record.ends_at)-Date.parse(record.starts_at),65*60000);return Response.json([record]);
   }
   if(s.includes('balance_bookings'))return Response.json([]);
   if(s.includes('/events?')){events++;assert(JSON.parse(init.body).id.startsWith('ba1c'));return Response.json({id:'fixture'});}
@@ -51,4 +51,20 @@ test('verified confirmation rechecks Google busy, only creates paid slots once a
   await confirmCoachingTimes(doc,id,env,execute);
   assert.equal(rows,1);assert.equal(events,1);
  }finally{globalThis.fetch=saved;globalThis.Netlify=original}
+});
+test('new weekly PT starts with one combined visit, preserves the gym buffer and keeps calls separate',()=>{
+ const a='2027-01-04T01:00:00.000Z',after=min=>new Date(Date.parse(a)+min*60000).toISOString();
+ for(const tier of ['zoom','local']){
+  const length=tier==='local'?80:65;
+  const make=times=>agreement.documentFor(tier,'glutes',1,'call',times,'',after(240));
+  assert.equal(make([a,after(length-1)]),null);
+  assert.equal(make([after(length),a]),null);
+  assert.equal(make([a,after(7*1440)]),null);
+  assert.equal(agreement.documentFor(tier,'glutes',1,'none',[a],after(130)),null);
+  const d=make([a,after(length)]);
+  assert.deepEqual(d.appointments.map(x=>x.kind),['member_'+tier+'_first','member_'+tier+'_pt','learn_call']);
+  assert.equal(d.firstMinutes,65);assert.equal(d.minimum,3759);
+  const metadata={};agreement.ptPackage(d,metadata,{});assert.equal(metadata.pt_terms,'first65');
+ }
+ assert.equal(agreement.documentFor('voice','glutes').firstMinutes,undefined);
 });

@@ -26,25 +26,30 @@
   add(main,'p','We couldn’t confirm your appointments here. Please don’t pay again. Check your email for setup or open your signed agreements after signing in. Contact Shannon if you need help.');
   add(main,'button','Check again').onclick=()=>load();
  }
- async function options(card,item,seat,end){
+ async function options(card,item,seat,end,first){
   const note=add(card,'p','Checking Shannon’s calendar…');
   try{
    const res=await fetch('/api/booking?source='+item.source,{cache:'no-store'});
    const data=await res.json();
    if(!data.ok||!data.calendarConnected)throw Error();
-   const slots=data.dates.flatMap(d=>d.slots).filter(s=>Date.parse(s.start)<end&&Date.parse(s.start)>Date.now());
-   if(!slots.length){note.textContent='No first-week times available. Contact Shannon to arrange this session.';return}
+   const {draw,group,week}=window.sessionCalendar;
+   const slots=data.dates.flatMap(d=>d.slots).filter(s=>Date.parse(s.end)+(item.source.startsWith('member_local')?900000:0)<=end&&Date.parse(s.start)>Date.now()&&
+    (!first||(week(first)===week(s.start)&&Date.parse(s.start)>Date.parse(first))));
    note.remove();
-   const select=add(card,'select','');select.setAttribute('aria-label',item.label);
-   select.add(new Option('Choose a time',''));
-   for(const slot of slots)select.add(new Option(time(slot.start),slot.start));
-   const submit=add(card,'button','Confirm time');submit.disabled=true;
-   select.onchange=()=>{submit.disabled=!select.value};
+   const grid=group(card,'session-grid');
+   let selected='';
+   const submit=add(card,'button','Confirm time');submit.disabled=true;submit.hidden=true;
+   draw(grid,slots,(value,b)=>{
+    selected=value;
+    for(const el of grid.querySelectorAll('.booking-slot'))el.setAttribute('aria-pressed',String(el===b));
+    submit.hidden=false;submit.disabled=false;submit.textContent='Confirm '+time(value);
+   });
+   grid.addEventListener('click',e=>{if(!e.target.closest('.booking-slot')){selected='';submit.hidden=true}});
    submit.onclick=async()=>{
-    if(busy||!select.value)return;
+    if(busy||!selected)return;
     busy=true;submit.disabled=true;submit.textContent='Confirming…';
     try{
-     const result=await check({seat,start:select.value});
+     const result=await check({seat,start:selected});
      await load(0,result.saved?'':'That time couldn’t be confirmed. Check your appointments and choose an available time.');
     }catch{problem()}finally{busy=false}
    };
@@ -64,7 +69,7 @@
    if(!data.services){if(data.expired)clear();return problem()}
    add(main,'header','PAYMENT CONFIRMED');
    const online=data.tier==='voice',done=data.services.every(x=>x.booked);
-   add(main,'h1',online&&!showCalls?'Welcome to Online Coaching':done?'Your first week':'Book your first week');
+   add(main,'h1',online&&!showCalls?'Welcome to Online Coaching':done?'Your first week':'Book your sessions');
    add(main,'p',data.guest?'Check your email for your private Balance setup link. Open it on your own device to access your coaching and signed agreement.':'You can find your signed agreement in your Balance account.');
    if(!data.guest)add(main,'a',online?'Set up Online Coaching':'Open Balance').href=online?'/online-coaching-welcome':'/dashboard';
    if(notice)add(main,'p',notice);
@@ -75,11 +80,15 @@
    }
    add(main,'p','Times are shown in Sydney time. Your sessions are included. No further payment is needed.');
    const pending=new Map();
+   const first=data.services.find(s=>s.source.endsWith('_first'));
+   add(main,'p',data.services.filter(s=>s.booked).length+' of '+data.services.length+' booked');
    data.services.forEach((item,seat)=>{
     const card=add(main,'article','');add(card,'h2',item.label);
     if(item.booked)add(card,'p',(item.confirmed?'Confirmed · ':'Calendar confirmation pending · ')+time(item.booked));
     else{
-     if(!pending.has(item.source))pending.set(item.source,options(card,item,seat,data.end));
+     const extra=first&&item.source.endsWith('_pt');
+     if(extra&&!first.booked)add(card,'p','Book your 65-minute session first.');
+     else if(!pending.has(item.source))pending.set(item.source,options(card,item,seat,data.end,extra?first.booked:null));
      else add(card,'p','Choose the previous PT session first.');
     }
    });

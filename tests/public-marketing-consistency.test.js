@@ -92,7 +92,7 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
     assert.equal(styles.length, 3);
     for (const [, style] of styles) {
         assert.match(style, /A\$125<\/strong> per week/);
-        assert.match(style, /One 45-minute personal training session each week[\s\S]*?One 20-minute accountability check-in each week/);
+        assert.match(style, /First weekly session · 65 minutes[\s\S]*?20-minute accountability check-in followed by 45 minutes of PT/);
         assert.match(style, /Training program[\s\S]*?Calorie-tracking support[\s\S]*?Balance app access/);
         assert.match(style, /Extra 45-minute sessions <strong>A\$90 each/);
     }
@@ -110,7 +110,7 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
             if (mode === 'online') {
                 assert.match(option, /A\$75<\/strong> per week[\s\S]*12 weekly payments[\s\S]*A\$999 minimum[\s\S]*updated weekly[\s\S]*Weekly voice-note check-in/);
             } else {
-                assert.match(option, /A\$125<\/strong> per week[\s\S]*45-minute live Zoom PT session each week[\s\S]*20-minute accountability check-in each week[\s\S]*Extra Zoom sessions <strong>A\$90 each/);
+                assert.match(option, /A\$125<\/strong> per week[\s\S]*First weekly Zoom session · 65 minutes[\s\S]*20-minute accountability check-in followed by 45 minutes of PT[\s\S]*Extra Zoom sessions <strong>A\$90 each/);
             }
         }
     }

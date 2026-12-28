@@ -3,7 +3,7 @@
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
  const withExtras=doc=>({...doc.extras?{extras:doc.extras}:{},...doc.learn?{learn:doc.learn}:{},...doc.preferred?{times:doc.preferred.join(',')}:{}});
- const ptSummary=doc=>doc.breakdown|| (doc.extras?(1+doc.extras)+' × 45 min/week · A$'+(doc.weekly+99)+' initially, then A$'+doc.weekly+'/week.':'');
+ const ptSummary=doc=>doc.breakdown|| (doc.extras?(doc.firstMinutes===65?'65 min + '+doc.extras:1+doc.extras)+' × 45 min/week · A$'+(doc.weekly+99)+' initially, then A$'+doc.weekly+'/week.':'');
  const endpoint='/.netlify/functions/coaching-membership';
  const message=text=>{$('status').textContent=text};
  const add=(parent,tag,text,css='')=>{
@@ -207,6 +207,11 @@
             if(doc.tier==='voice')continue;
             const base='/book?source=member_'+doc.tier+'_pt';
 
+            if(doc.firstMinutes===65){
+                add(panel,'a','Book your 65-minute check-in and PT','pt-sign').href=base.replace(/_pt$/,'_first');
+                if(doc.extras)add(panel,'a','Book extra PT · 45 minutes','pt-sign').href=base;
+                continue;
+            }
             add(panel,'a','Choose a 45-minute PT time','pt-sign').href=base;
             add(panel,'a','Book your 20-minute check-in','pt-sign').href='/book?source=signed_checkin';
         }

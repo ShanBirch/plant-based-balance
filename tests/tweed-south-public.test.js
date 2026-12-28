@@ -3,7 +3,7 @@ const read=f=>fs.readFileSync(f,'utf8');
 
 test('one page offers the existing call flow and the in-person PT calendar',()=>{
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
- assert.match(h,/<strong>Recurring sessions<\/strong>/); for (const source of [h,js]) assert.match(source,/one 45-minute personal training session and a separate 20-minute accountability check-in/);
+ assert.match(h,/<strong>Recurring sessions<\/strong>/); for (const source of [h,js]) assert.match(source,/one 65-minute session each week.*20-minute accountability check-in then 45 minutes of PT/);
  assert.match(h,/45 min PT \+ separate 20 min check-in/); assert.match(h,/Book extras only/); assert.match(h,/Extras A\$90 each/);
  assert.match(h,/snap-fitness-logo\.svg/); assert.match(h,/A\$125/); assert.match(h,/A\$90/); assert.match(h,/A\$75/);
  assert.match(h,/<section[^>]+id="call"[\s\S]+?id="booking-form"/);
@@ -36,9 +36,18 @@ test('marketing menu has one booking destination',()=>{
  }
 });
 
-test('face-to-face links to the intro deal and regular session chooser',()=>{
+test('package cards retain the intro, booking navigation and private account access without repeated policy text',()=>{
  const h=read('coaching.html'), panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
- assert.match(panel,/href="\/book-now#intro"/); assert.match(panel,/href="\/book-now#face-to-face"/); assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/20-minute accountability check-in each week/);
+ assert.match(panel,/href="\/book-now#intro"/); assert.match(h,/href="\/book-now">Book now/);
+ assert.doesNotMatch(h,/pt-policy|See regular session options|My signed agreements|Existing members keep|coaching continues weekly/i);
+ assert.match(read('account.html'),/coaching-agreement.html\?copies=1">My signed agreements/);
+ const {documentFor}=require('../netlify/functions/_lib/coaching-agreement');
+ for(const tier of ['local','zoom','voice']){
+  const clause=documentFor(tier,'glutes').clauses.find(([title])=>title==='Renewal and cancellation')[1];
+  assert.match(clause,/continues weekly until cancelled/);
+  assert.match(clause,tier==='local'?/30 days’ notice by email/:/no additional notice/);
+ }
+ assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/20-minute accountability check-in followed by 45 minutes of PT/);
  assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.match(h,/href="\/book\?source=zoom_pt&amp;offer=zoom"/);
 });
 

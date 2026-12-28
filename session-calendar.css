@@ -1,0 +1,11 @@
+.session-grid{margin:10px 0;min-width:0}
+.session-grid .shared-booking-dates,.session-grid .shared-booking-times{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:10px 0}
+.session-grid .shared-booking-times{grid-template-columns:repeat(3,minmax(0,1fr))}
+.session-grid button,.session-actions button{font:600 15px/1.35 system-ui;cursor:pointer;min-height:46px;min-width:0;white-space:pre-line;padding:7px 3px;margin:0;border:1px solid #b09c70;border-radius:11px;background:transparent;color:inherit}
+.session-grid .booking-date-button{min-height:58px}
+.session-grid [aria-pressed=true],.session-grid button:hover,.session-actions button[aria-pressed=true]{background:#f6d889;color:#322308;border-color:#967241}
+.session-actions,.session-nav{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.session-actions button,.session-grid>button,.session-nav button{padding:8px 12px}
+.session-actions button:disabled{opacity:.55}
+@media(max-width:440px){.session-grid button{font-size:14px}.session-grid .shared-booking-dates{grid-template-columns:repeat(auto-fit,minmax(42px,1fr))}}
+@media(max-width:360px){.session-grid .shared-booking-dates{grid-template-columns:repeat(3,minmax(0,1fr))}}

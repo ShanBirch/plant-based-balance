@@ -9,6 +9,10 @@ const local = {...plans.find(p=>p.key==='zoom'), key:'local', name:delivery.loca
     plan:'standard_local_coaching_weekly', termsVersion:'standard_local_12500_12w_99_20261227_v2',
     price:null, product:null};
 const missed = 'Your training week runs from Monday 12 am to the next Monday 12 am, Sydney time. Give at least 24 hours’ notice before your PT session to receive a replacement credit. The replacement must take place in the same training week as the original session. Unused replacement credit expires at the end of that week. Less notice or a no-show forfeits that session. If Shannon cancels, you can choose a replacement or credit without this expiry. Reasonable exceptions, including illness, emergencies and lack of available replacement times, will be considered. Your Australian Consumer Law rights remain unaffected.';
+function trainingWeek(iso){
+    const date=new Date(new Date(iso).toLocaleDateString('sv-SE',{timeZone:'Australia/Sydney'})+'T00:00:00Z');
+    return date.getTime()-(date.getUTCDay()+6)%7*86400000;
+}
 function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',call='') {
     if(!Array.isArray(preferred)||preferred.length>5||(tier==='voice'&&preferred.length)||
        preferred.some((iso,i)=>typeof iso!=='string'||iso.length!==24||!Number.isFinite(Date.parse(iso))||
@@ -20,9 +24,11 @@ function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',ca
     const plan=tier==='local'?local:plans.find(p=>p.key===tier);
     const weekly=plan.amount/100+90*extras;
     const pt=tier!=='voice';
+    if(checkin||preferred.some(start=>trainingWeek(start)!==trainingWeek(preferred[0])))return null;
+    const first='Your first '+(tier==='zoom'?'live Zoom':'in-person')+' appointment each week is 65 minutes. Start with a 20-minute accountability check-in, followed by 45 minutes of PT. ';
     const support=tier==='voice'?'Weekly training updates, a personalised meal plan and a weekly voice-note check-in with Shannon.':
-        'One 45-minute '+(tier==='zoom'?'live Zoom':'in-person')+' PT session and one separate 20-minute accountability check-in each week. Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'. Extra 45-minute PT sessions are optional at A$90 each and require separate agreement.'+(tier==='zoom'?' An extra weekly Zoom slot renews at A$90 per week until cancelled.':'');
-    const included=extras?(1+extras)+' × 45-minute '+(tier==='zoom'?'live Zoom':'in-person')+' PT sessions every week (one included plus '+extras+' extra at A$90 each per week). One separate 20-minute accountability check-in each week. Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'.':support;
+        first+'Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'. Extra 45-minute PT sessions are optional at A$90 each and require separate agreement.'+(tier==='zoom'?' An extra weekly Zoom slot renews at A$90 per week until cancelled.':'');
+    const included=extras?first+extras+' extra 45-minute PT session'+(extras>1?'s':'')+' at A$90 each per week, after your first appointment in the same Sydney week. Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'.':support;
     const clauses=[
         ['Your coaching',included+' Balance app access is included. Balance Learn is optional and billed separately only if agreed.'],
         ['Payment',(extras?'A$125 base + A$'+90*extras+' for '+extras+' extra PT session'+(extras===1?'':'s')+' each week. Extras renew with the package and share its 12-payment minimum and cancellation terms. ':'')+'All prices are AUD including GST. A$'+(weekly+99)+' today covers week one and A$99 onboarding once. Then A$'+weekly+' every seven days. Minimum 12 weekly payments, A$'+(weekly*12+99).toLocaleString('en-AU')+' total including onboarding. Signing alone does not take payment. Your agreement starts when payment succeeds.'],
@@ -45,24 +51,24 @@ function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',ca
         clauses.splice(2,0,['Balance Learn','Twelve weeks of app lessons with '+support+'. '+cost+'.']);
         addOn={learnWeeks:12,learn,first,during,minimum,breakdown,learnCost:rate+once};
     }
-    if((checkin&&tier==='voice')||(call&&learn!=='call'))return null;
-    const appointments=preferred.map((start,i)=>({start,kind:'member_'+tier+'_pt',seat:i+1}));
-    if(checkin)appointments.push({start:checkin,kind:'signed_checkin',seat:1});
+    if(call&&learn!=='call')return null;
+    const appointments=preferred.map((start,i)=>({start,kind:'member_'+tier+(i?'_pt':'_first'),seat:i+1}));
+
     if(call)appointments.push({start:call,kind:'learn_call',seat:1});
     if(appointments.length){
         let free=0;
         for(const a of [...appointments].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))){
             if(typeof a.start!=='string'||!Number.isFinite(Date.parse(a.start))||new Date(a.start).toISOString()!==a.start||Date.parse(a.start)<free)return null;
-            free=Date.parse(a.start)+60000*(a.kind==='signed_checkin'?20:a.kind==='member_zoom_pt'?45:60);
+            free=Date.parse(a.start)+60000*(a.kind==='member_local_first'?80:a.kind==='member_zoom_first'?65:a.kind==='member_zoom_pt'?45:60);
         }
         addOn.appointments=appointments;
         if(call)addOn.callTime=call;
-        if(checkin)addOn.checkinTime=checkin;
+
         const date=new Intl.DateTimeFormat('en-AU',{timeZone:'Australia/Sydney',dateStyle:'medium',timeStyle:'short'});
-        clauses.splice(-1,0,['First-week appointments (Sydney)',appointments.map(a=>(a.kind==='learn_call'?'Learn call':a.kind==='signed_checkin'?'Check-in':'PT')+' '+date.format(new Date(a.start))).join(' · ')+'. Times are held during checkout and rechecked after payment. Wait for the calendar invitation. If availability changes, choose another time at no extra cost. Book subsequent weeks separately.']);
+        clauses.splice(-1,0,['First-week appointments (Sydney)',appointments.map(a=>(a.kind==='learn_call'?'Learn call':a.seat===1?'Check-in + PT (65 min)':'Extra PT (45 min)')+' '+date.format(new Date(a.start))).join(' · ')+'. Times are held during checkout and rechecked after payment. Wait for the calendar invitation. If availability changes, choose another time at no extra cost. Book subsequent weeks separately.']);
         if(preferred.length)addOn.preferred=preferred;
     }
-    return {version:learn!=='none'?'coaching-20261228-learn-v4':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
+    return {...(pt?{firstMinutes:65}:{}),version:pt?'coaching-20261228-first65-v5':learn!=='none'?'coaching-20261228-learn-v4':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
 }
 function validInk(ink) {
     if(!Array.isArray(ink)||!ink.length||ink.length>100||JSON.stringify(ink).length>90000)return false;
@@ -78,13 +84,14 @@ function validInk(ink) {
 }
 // One recurring Stripe item keeps cancellation and billing in sync for the whole package.
 function ptPackage(doc,metadata,base){
+    if(doc?.firstMinutes===65)metadata.pt_terms='first65';
     if(!doc?.extras)return base;
     const count=1+doc.extras,amount=doc.weekly*100;
     Object.assign(metadata,{extra_pt_weekly:String(doc.extras),calls_per_week:String(count),
         initial_amount_minor:String(amount+9900),minimum_total_minor:String(amount*12+9900)});
     return {quantity:1,price_data:{currency:'aud',unit_amount:amount,tax_behavior:'inclusive',recurring:{interval:'week'},
         product_data:{name:'Balance · '+doc.delivery+' · '+count+' sessions/week',
-        description:'A$125 base + '+doc.extras+' × A$90 extra weekly PT. Each session is 45 minutes. One separate 20-minute weekly check-in.'}}};
+        description:'A$125 base + '+doc.extras+' × A$90 extra weekly PT. First session each week is 65 minutes (20 min check-in then 45 min PT). Extra sessions are 45 minutes.'}}};
 }
 function learnItems(doc,metadata){
     if(!doc?.learn)return [];
