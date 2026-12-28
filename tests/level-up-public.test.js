@@ -30,4 +30,7 @@ test('launch film is on demand with captions and no public headcount', () => {
     assert.ok(page.includes(asset) && fs.statSync(require('node:path').join(__dirname, '..', asset)).size > 0);
   }
   assert.doesNotMatch(page + promo + read('photos/level-up-2027.vtt'), /fifty|\b50\s+(?:people|places|spots|participants)|\d+\s+joined|capacity|sign up now/i);
+  const captions = read('photos/level-up-2027.vtt');
+  assert.match(captions, /Limited spots available\.[\s\S]*Join now\.\s*$/);
+  assert.equal((captions.match(/-->/g)||[]).length,19);
 });
