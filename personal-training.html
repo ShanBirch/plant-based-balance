@@ -16,12 +16,18 @@
     <link rel="icon" href="/balance_logo_transparent.png">
     <link rel="stylesheet" href="/personal-training.css">
     <script src="/analytics.js?v=public-funnel-20260922" data-first-party-only="true" defer></script>
-</head>
+<style>
+nav a[href="/level-up"]{display:inline-flex!important;align-items:center;min-height:44px;color:inherit;font-weight:700;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:900px),(pointer:coarse){
+ body nav:has(a[href="/level-up"]){padding-top:max(44px,env(safe-area-inset-top));flex-wrap:wrap;gap:6px}
+ nav .nav-links,nav .nav-right{flex-wrap:wrap;gap:10px}
+}
+</style></head>
 <body data-landing-page="local-home-pt" data-landing-variant="technique_first_v1">
     <header class="site-header">
         <nav class="wrap header-nav" aria-label="Main navigation">
             <a class="brand" href="/bio" aria-label="Balance home"><img src="/balance_logo_transparent.png" alt="" width="40" height="40">Balance</a>
-            <a href="/coaching">Coaching</a>
+            <a href="/level-up">Level Up</a> <a href="/coaching">Coaching</a>
         </nav>
     </header>
     <main>
@@ -66,7 +72,7 @@
     <footer class="site-footer">
         <div class="wrap footer-links">
             <span>Balance · Shannon Birch</span>
-            <a href="/coaching">Coaching options</a>
+            <a href="/level-up">Level Up</a> <a href="/coaching">Coaching options</a>
             <a href="/privacy.html">Privacy</a>
         </div>
     </footer>

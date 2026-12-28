@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Success Stories - FITGotchi</title>
     <meta name="description" content="Read real success stories from women who have transformed their lives with FITGotchi.">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261228">
     <!-- Load Montserrat Font -->
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -142,6 +142,7 @@
                 <img src="balance_logo.png" alt="PBB Logo" style="height: 45px; mix-blend-mode: multiply;">
             </a>
             <div class="nav-links" id="navLinks">
+                <a href="/level-up">Level Up</a>
                 <a href="coaching.html">Coaching</a>
                 <a href="calculators.html">Calculators</a>
                 <a href="blog.html">Blog</a>
@@ -165,9 +166,7 @@
                 <a href="login.html" class="nav-member">Member Login</a>
                 <a href="quiz.html" class="btn btn-primary">Start Your Reset</a>
             </div>
-            <div class="nav-toggle" style="display: none;" onclick="toggleMenu()">
-                <i data-lucide="menu"></i>
-            </div>
+            <button class="nav-toggle" type="button" aria-controls="navLinks" aria-expanded="false" onclick="this.setAttribute('aria-expanded',document.getElementById('navLinks').classList.toggle('active'))">Menu</button>
         </div>
     </nav>
 
@@ -261,7 +260,7 @@
                 Empowering women back into alignment through science-backed, plant-based nutrition and lifestyle medicine.
             </p>
             <div class="footer-links" style="display: flex; justify-content: center; gap: 30px; margin-bottom: 40px; flex-wrap: wrap;">
-                <a href="quiz.html">Quiz</a>
+                <a href="/level-up">Level Up</a> <a href="quiz.html">Quiz</a>
                 <a href="welcome.html#features">Features</a>
                 <a href="success-stories.html">Success Stories</a>
                 <a href="terms.html">Terms</a>

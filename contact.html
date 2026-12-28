@@ -272,7 +272,13 @@
         }
     </style>
 <script src="/public-offer-links.js?v=20260929" defer></script>
-</head>
+<style>
+nav a[href="/level-up"]{display:inline-flex!important;align-items:center;min-height:44px;color:inherit;font-weight:700;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:900px),(pointer:coarse){
+ body nav:has(a[href="/level-up"]){padding-top:max(44px,env(safe-area-inset-top));flex-wrap:wrap;gap:6px}
+ nav .nav-links,nav .nav-right{flex-wrap:wrap;gap:10px}
+}
+</style></head>
 <body>
 
     <nav>
@@ -280,7 +286,7 @@
             <img src="balance_logo.png" alt="Balance logo">
             Balance
         </a>
-        <a href="/coaching" class="nav-cta">Explore coaching</a>
+        <a href="/level-up">Level Up</a> <a href="/coaching" class="nav-cta">Explore coaching</a>
     </nav>
 
     <section class="hero">
@@ -381,7 +387,7 @@
     <footer>
         <p>&copy; 2026 Shannon Birch. All rights reserved.</p>
         <div class="footer-links">
-            <a href="/privacy.html">Privacy Policy</a>
+            <a href="/level-up">Level Up</a> <a href="/privacy.html">Privacy Policy</a>
             <a href="/terms.html">Terms of Service</a>
             <a href="/cancellation.html">Pause or cancel</a>
         </div>

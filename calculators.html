@@ -27,7 +27,7 @@
     src="https://www.facebook.com/tr?id=1928402271406692&ev=PageView&noscript=1"
     /></noscript>
     <!-- End Meta Pixel Code -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261228">
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         .page-header {
@@ -134,6 +134,7 @@
                 <img src="balance_logo.png" alt="Balance" style="height: 45px; mix-blend-mode: multiply;">
             </a>
             <div class="nav-links" id="navLinks">
+                <a href="/level-up">Level Up</a>
                 <a href="/founders">Balance Learn</a>
                 <a href="calculators.html">Calculators</a>
                 <a href="blog.html">Blog</a>
@@ -158,9 +159,7 @@
                 <a href="/founders" class="btn btn-primary">See your Balance preview</a>
                 <button id="points-button" class="points-button">Points: 0</button>
             </div>
-            <div class="nav-toggle" style="display: none;" onclick="toggleMenu()">
-                <i data-lucide="menu"></i>
-            </div>
+            <button class="nav-toggle" type="button" aria-controls="navLinks" aria-expanded="false" onclick="this.setAttribute('aria-expanded',document.getElementById('navLinks').classList.toggle('active'))">Menu</button>
         </div>
     </nav>
 

@@ -16,7 +16,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="balance_logo.png">
     <link rel="icon" type="image/png" href="balance_logo.png">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261228">
 
     <!-- 3D Model Viewer for character showcase -->
     <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
@@ -37,6 +37,7 @@
                 <span class="logo-text">Balance</span>
             </a>
             <div class="nav-links" id="navLinks">
+                <a href="/level-up">Level Up</a>
                 <a href="#features">Features</a>
                 <a href="#how-it-works">How It Works</a>
                 <a href="#characters">Characters</a>
@@ -44,9 +45,7 @@
                 <a href="login.html#signup" class="btn btn-primary">Sign Up Free</a>
                 <button id="points-button" class="points-button">Points: 0</button>
             </div>
-            <div class="nav-toggle" onclick="toggleMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>
-            </div>
+            <button class="nav-toggle" type="button" aria-controls="navLinks" aria-expanded="false" onclick="this.setAttribute('aria-expanded',document.getElementById('navLinks').classList.toggle('active'))">Menu</button>
         </div>
     </nav>
 
@@ -262,7 +261,7 @@
                 </div>
                 <p class="footer-tagline">Turn your fitness journey into a game.</p>
                 <div class="footer-links">
-                    <a href="privacy.html">Privacy Policy</a>
+                    <a href="/level-up">Level Up</a> <a href="privacy.html">Privacy Policy</a>
                     <a href="terms.html">Terms of Service</a>
                     <a href="mailto:shannon@balanceneurosciencefitness.com">Contact</a>
                 </div>

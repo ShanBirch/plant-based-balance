@@ -20,7 +20,11 @@
         if (!book.parentNode) nav.append(book);
         books.forEach(link => link.remove());
         // Keep the same order as the Home menu, including on older cached pages.
-        const menuPaths = ['/bio', '/coaching', '/founders', '/clients', '/journey', '/', '/book-now', '/account'];
+        const levelUp = findDestination('/level-up') || document.createElement('a');
+        levelUp.href = '/level-up';
+        levelUp.textContent = 'Level Up';
+        if (!levelUp.parentNode) nav.append(levelUp);
+        const menuPaths = ['/bio', '/level-up', '/coaching', '/founders', '/clients', '/journey', '/', '/book-now', '/account'];
         for (const path of menuPaths) {
             const link = findDestination(path);
             if (link) nav.append(link);
@@ -37,6 +41,7 @@
     }
     toggle.addEventListener('click', () => {
         drawer.showModal();
+        drawer.scrollTop = 0;
         toggle.setAttribute('aria-expanded', 'true');
     });
     drawer.querySelector('.balance-menu-close').addEventListener('click', () => drawer.close());

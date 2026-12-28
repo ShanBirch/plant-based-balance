@@ -10,7 +10,7 @@
     <meta property="og:description" content="Practical guidance from Balance for sustainable training, nutrition and behaviour change.">
     <meta property="og:url" content="https://balanceneurosciencefitness.com/blog-skin.html">
     <title>Skin Health | Balance Neuroscience Fitness</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261228">
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         .article-header { padding: 160px 0 60px; background: var(--color-neutral); text-align: center; }
@@ -28,6 +28,7 @@
                 <img src="balance_logo.png" alt="Balance" style="height: 45px; mix-blend-mode: multiply;">
             </a>
             <div class="nav-links" id="navLinks">
+                <a href="/level-up">Level Up</a>
                 <a href="/founders">Balance Learn</a>
                 <a href="calculators.html">Calculators</a>
                 <a href="blog.html">Blog</a>
@@ -50,9 +51,7 @@
                 </div>
                 <a href="/founders" class="btn btn-primary">See your Balance preview</a>
             </div>
-            <div class="nav-toggle" style="display: none;" onclick="toggleMenu()">
-                <i data-lucide="menu"></i>
-            </div>
+            <button class="nav-toggle" type="button" aria-controls="navLinks" aria-expanded="false" onclick="this.setAttribute('aria-expanded',document.getElementById('navLinks').classList.toggle('active'))">Menu</button>
         </div>
     </nav>
     <header class="article-header"><div class="container"><div class="article-meta">Beauty • Dec 25, 2026 • 4 min read</div><h1>Collagen & <span class="text-gold">Skin Health</span></h1><p style="max-width: 600px; margin: 1rem auto 0;">Restoring your glow from the inside out.</p></div></header>
