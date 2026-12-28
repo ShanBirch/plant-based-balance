@@ -4447,6 +4447,13 @@ async function refreshJanuaryLevelUp(action = 'read') {
         if (writing) {
             const session = await client.auth.getSession();
             if (session.data?.session?.user?.id !== uid || window.currentUser?.id !== uid) throw Error('Account changed');
+            if (action === 'join' && session.data.session.access_token) {
+                const check = await fetch('/.netlify/functions/level-up-entry', {
+                    method:'POST', headers:{Authorization:'Bearer '+session.data.session.access_token,
+                        'Content-Type':'application/json'}, body:JSON.stringify({action:'join'})
+                });
+                if (!check.ok || window.currentUser?.id !== uid) throw Error('Entry unavailable');
+            }
         }
         if (action === 'leave') {
             const result = await client.rpc('leave_january_level_up');
@@ -4462,7 +4469,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
             return;
         }
         const full = !data.joined && (data.full === true || data.participants >= 50);
-        if (data.id !== JANUARY_LEVEL_UP_ID || (action === 'join' && !data.joined && !full)) throw Error('Entry unavailable');
+        if (data.id !== JANUARY_LEVEL_UP_ID || (action === 'join' && !data.joined && !full && !data.verification_required)) throw Error('Entry unavailable');
         const n = data.participants;
         count.textContent = Number.isSafeInteger(n) && n >= (data.joined ? 1 : 0)
             ? n + (n === 1 ? ' person joined' : ' people joined')
@@ -4474,6 +4481,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
         if (!data.joined) closeJanuaryOverview();
         status.textContent = data.started ? '' : Date.now() < januaryStart
             ? 'Midnight · Brisbane time' : 'Waiting for scoring to open.';
+        if (data.verification_required && !full) status.textContent = 'Entry not confirmed. Check your sign-in and tap Join to retry.';
         card.dataset.joined = String(data.joined);
         button.textContent = ranking ? 'View leaderboard' : data.joined ? 'View overview' : 'Join';
         if (full) button.textContent = 'Full';
@@ -4482,7 +4490,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
             : data.joined ? openJanuaryOverview : () => refreshJanuaryLevelUp('join');
         leave.hidden = !data.joined;
         leave.onclick = () => {
-            if (confirm(data.started ? 'Leave Level Up? You’ll lose your spot. Rejoining resets your score.' : 'Leave Level Up? Someone else can take your spot.')) refreshJanuaryLevelUp('leave');
+            if (confirm(data.started ? 'Leave Level Up? Rejoining resets your score.' : 'Leave Level Up? You’ll be removed from the leaderboard.')) refreshJanuaryLevelUp('leave');
         };
     } catch (error) {
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;

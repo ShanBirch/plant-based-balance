@@ -86,9 +86,9 @@ assert(
 );
 
 assert(
-    webhook.includes('async function patchUsersForSubscription(payload, { patchByEmail = true } = {})') &&
+    webhook.includes('async function patchUsersForSubscription(payload, { patchByEmail = true, ownerOnly = false } = {})') &&
     webhook.includes('const isActive = ACTIVE_SUBSCRIPTION_STATUSES.has(status);') &&
-    webhook.includes('patchUsersForSubscription(payload, { patchByEmail: isActive })') &&
+    webhook.includes('patchUsersForSubscription(payload, { patchByEmail: isActive, ownerOnly: isSelfServeCoachingSubscription(subscription) })') &&
     webhook.includes('mirrored without user/status side effects') &&
     webhook.includes('function subscriptionOfferDetails(plan)') &&
     webhook.includes('online_coaching_6_month') &&

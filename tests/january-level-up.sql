@@ -9,6 +9,8 @@ begin
     values(c,'pending',0,'2027-01-18','2027-02-07','xp');
   assert january_level_up(false) @> '{"open":true,"joined":false,"participants":0,"started":false}';
   assert not exists(select from challenge_participants where challenge_id=c);
+  assert january_level_up(true) @> '{"joined":false,"verification_required":true}';
+  perform level_up_manage('client',u);
   receipt:=january_level_up(true);
   assert receipt @> '{"open":true,"joined":true,"participants":1,"started":false}';
   assert january_level_up(true)=receipt and january_level_up(false)=receipt;

@@ -21,6 +21,10 @@
 
 # Edge Function Mappings
 [[edge_functions]]
+  function = "level-up-entry"
+  path = "/.netlify/functions/level-up-entry"
+
+[[edge_functions]]
   function = "create-challenge-buyin-checkout"
   path = "/.netlify/functions/create-challenge-buyin-checkout"
 

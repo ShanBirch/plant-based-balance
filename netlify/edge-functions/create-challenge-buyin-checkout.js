@@ -10,6 +10,10 @@ export default async (request, context) => {
         const nativeApp = body.nativeApp === true || /FitGotchi-Native/i.test(request.headers.get("user-agent") || "");
         const { userId, email, challengeId } = body;
 
+        if (String(challengeId).toLowerCase().replace(/[^a-f0-9]/g,'') === '02b4c10f99744d42bdfd831dbc6af733') {
+            return new Response('Entry unavailable here', {status:403});
+        }
+
         if (!userId || !email || !challengeId) {
             return new Response(JSON.stringify({ error: { message: "Missing userId, email, or challengeId" } }), {
                 status: 400,

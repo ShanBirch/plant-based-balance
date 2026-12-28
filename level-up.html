@@ -45,7 +45,20 @@ strong{color:var(--gold);white-space:nowrap}
 footer{padding:24px 4% 0;flex-wrap:wrap;color:var(--sub)}
 @media(max-width:880px){.grid{grid-template-columns:1fr;gap:14px;padding:34px 4%}.hero{padding-bottom:clamp(135px,32vw,225px)}svg{width:min(100%,490px)}}
 @media(prefers-reduced-motion:no-preference){.trail{stroke-dasharray:1;animation:climb 1.7s ease-out}@keyframes climb{from{stroke-dashoffset:1}}}
+[hidden]{display:none!important}
+#join{min-width:0;overflow-wrap:anywhere}
+#join button,#join input{font:inherit;border-radius:22px;min-height:46px;margin:5px 0;padding:10px 17px;max-width:100%;border:1px solid var(--line);color:inherit;background:transparent}
+#join button{font-weight:700;cursor:pointer}
+#join .button{background:#f6d78f;color:#271d0e}
+#join button:disabled{opacity:.65}
+#actions{display:flex;flex-direction:column;align-items:flex-start}
+#account{font-size:15px;margin-bottom:8px}
+#manager{border-top:1px solid var(--line);padding-top:16px}
+#manager label{display:block}
 </style>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="/lib/supabase.js?v=3"></script>
+<script defer src="/js/level-up-entry.js"></script>
 </head>
 <body>
 <header><a href="/"><img src="/balance_logo_transparent.png" alt="" width="36" height="36">Balance</a><a href="#join">How to join</a></header>
@@ -55,9 +68,9 @@ footer{padding:24px 4% 0;flex-wrap:wrap;color:var(--sub)}
 <h1>Level Up</h1>
 <p>Ready to start 2027 the right way? Start small and pick one habit you can stick to.</p>
 <p class="date">18 Jan – 7 Feb 2027<small>Brisbane time</small></p>
-<a class="button" href="/download-balance.html">Download Balance →</a>
+<a class="button" href="#join">Check entry · A$60 once →</a>
 <a class="watch" href="#watch">Watch the video · 58 sec</a>
-<p class="path">In Balance, go to<br>Home → Level Up → Join</p>
+<p class="path">Current paying Balance clients are included.<br>Check your entry here before downloading.</p>
 <svg aria-hidden="true" viewBox="0 0 520 225">
 <defs><linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffe6a0"/><stop offset="1" stop-color="#dca451"/></linearGradient></defs>
 <circle cx="344" cy="116" r="95" fill="none" stroke="#e4be69" opacity=".25"/>
@@ -102,9 +115,21 @@ footer{padding:24px 4% 0;flex-wrap:wrap;color:var(--sub)}
 <div><h2>Walking with your phone?</h2>
 <p>Allow Balance to read steps from Apple Health on iPhone or Health Connect on Android. Fitbit and Oura work too. Open Balance to sync. One source must reach 10,000 steps. You earn the reward once per Brisbane day.</p></div>
 <div id="join"><h2>How to join</h2>
-<p>Download Balance and sign in or create an account. On <b>Home</b>, find <b>Level Up</b> and tap <b>Join</b>. Open the card again to see the countdown.</p>
+<p><strong>A$60 AUD once</strong> for 21 days of coaching. No renewal. Current paying Balance clients join at no extra cost.</p>
+<p>Sign in or create a Balance account with your coaching email. We’ll check your eligibility before Stripe checkout. Already paying Shannon directly? Request a check before paying.</p>
+<p id="account"></p>
+<p role="status" id="entry-status">Checking your account…</p>
+<div id="actions"><a class="button" href="/login.html?redirect=%2Flevel-up">Sign in or create an account</a></div>
+<a id="download" hidden class="button" href="/download-balance.html">Download Balance →</a>
+<p class="note">After confirmation, download Balance and use the same account. Tap <b>Home → Level Up → Join</b> to enter.</p>
 <p>Scoring starts on 18 January and only activity after joining counts.</p>
-<a class="button" href="/download-balance.html">Get Balance →</a>
+<details hidden id="manager"><summary>Manage direct payments</summary>
+<p id="requests"></p>
+<form><label>Verified Balance account email<input type="email" required id="client-email" autocomplete="off"></label>
+<button value="direct">Confirm current payment</button>
+<button value="standard">Clear review for checkout</button></form>
+<p role="status" id="decision"></p></details>
+<p class="note"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
 <p class="note"><b>Limited spots available.</b></p></div>
 </section>
 </main>

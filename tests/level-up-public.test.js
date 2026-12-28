@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const read = name => fs.readFileSync(require('node:path').join(__dirname,'..',name),'utf8');
 
-test('public Level Up is discoverable and leads to the app without a checkout', () => {
+test('public Level Up is discoverable and checks coaching eligibility before download', () => {
   assert.match(read('balance.html'), /href="\/level-up"/);
   assert.match(read('netlify.toml'), /from = "\/level-up"\s+to = "\/level-up.html"\s+status = 200/);
   const page = read('level-up.html');
@@ -11,7 +11,10 @@ test('public Level Up is discoverable and leads to the app without a checkout', 
     'Apple Health','Health Connect','Fitbit','Oura','10,000 steps','leaderboard','/download-balance.html']) {
     assert.ok(page.includes(phrase), phrase);
   }
-  assert.doesNotMatch(page, /\bfree\b|checkout|stripe|snap-fitness-logo|\$\d/i);
+  assert.match(page, /A\$60 AUD once/);
+  assert.match(page, /id="download" hidden/);
+  assert.match(page, /Current paying Balance clients join at no extra cost/);
+  assert.doesNotMatch(page, /\bfree\b|snap-fitness-logo/i);
 });
 
 test('launch film is on demand with captions and no public headcount', () => {

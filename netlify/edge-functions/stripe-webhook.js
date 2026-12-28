@@ -1,3 +1,4 @@
+import {service as levelUp, product as levelUpProduct} from './lib/level-up-entry.js';
 import { ensureLearnBillingSchedule } from "./lib/learn-billing-schedule.js";
 import { handoffPurchasedCustomer } from "./lib/customer-dm-handoff.js";
 import Stripe from "stripe";
@@ -1281,6 +1282,20 @@ export default async (request, context) => {
     // Test checkouts never enter live billing, fulfilment or notifications.
     if (stripeEvent.livemode === false || stripeEvent.data.object?.livemode === false ||
         stripeEvent.data.object?.metadata?.purpose === 'balance_practice_only') return new Response('Test event ignored');
+
+    const entryObject = stripeEvent.data.object;
+    if (entryObject.metadata?.product_type === levelUpProduct) {
+        try {
+            if (['checkout.session.completed','checkout.session.expired','charge.refunded','charge.updated','payment_intent.succeeded'].includes(stripeEvent.type))
+                await levelUp().webhook(entryObject);
+            return new Response('Level Up processed');
+        } catch {
+            return new Response('Retry Level Up verification', {status:500});
+        }
+    }
+    if (entryObject.metadata?.product_type === 'challenge_buyin' &&
+        entryObject.metadata.challenge_id?.toLowerCase() === '02b4c10f-9974-4d42-bdfd-831dbc6af733')
+        return new Response('Legacy entry disabled');
 
     // Tweed training uses its own billing and calendar records.
     const tweedData = stripeEvent.data.object;
