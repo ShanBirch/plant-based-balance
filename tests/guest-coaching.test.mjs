@@ -26,6 +26,7 @@ function fixture(tier='local',style='glutes',extras=0,learn='none'){
   assert.equal(params.line_items[1].price_data.unit_amount,9900);
   assert.equal(params.line_items[0].price||params.line_items[0].price_data.unit_amount,extras?document.weekly*100:tier==='local'?12500:plan.price);
   assert(!JSON.stringify(params.metadata).includes(email));
+  assert.equal(params.success_url,'https://balanceneurosciencefitness.com/coaching-start#{CHECKOUT_SESSION_ID}');
   return Object.assign(session,params);
  }}}};
  const run=()=>guest.guestCheckout({event:{body:JSON.stringify(body)},query,reply,stripe});
@@ -72,18 +73,27 @@ test('no altered terms, duplicate subscriptions, missing ink or missing consent'
  const other=fixture();other.body.document.weekly=1;assert.equal((await other.run()).code,400);
 });
 import {finishLearnSchedule} from '../netlify/edge-functions/lib/coaching-learn.js';
-for(const tier of ['voice','local','zoom'])for(const learn of ['weekly','upfront','call'])for(const extras of tier==='voice'?[0]:[0,1,4]){
- test('Learn '+learn+' '+tier+' '+extras+' only ten weeks',async()=>{
+for(const weeks of [10,12])for(const tier of ['voice','local','zoom'])for(const learn of ['weekly','upfront','call'])for(const extras of tier==='voice'?[0]:[0,1,4]){
+ test('Learn '+learn+' '+tier+' '+extras+' only '+weeks+' weeks',async()=>{
   const {run,row,session,price,stripe,query}=fixture(tier,'strength',extras,learn);
   assert.equal((await run()).code,200);
   const doc=row.document,weekly=(tier==='voice'?75:125)+90*extras;
   const fee=learn==='call'?90:learn==='weekly'?30:249;
   assert.equal(doc.first,weekly+99+fee);
   assert.equal(doc.during,weekly+(learn==='upfront'?0:fee));
-  assert.equal(doc.minimum,12*weekly+99+fee*(learn==='upfront'?1:10));
+  assert.equal(doc.minimum,12*weekly+99+fee*(learn==='upfront'?1:12));
   assert.equal(session.line_items.length,3);
   assert.equal(session.line_items[2].price_data.unit_amount,fee*100);
   assert(!session.line_items[2].price_data.recurring);
+  assert.equal(doc.learnWeeks,12);
+  assert.equal(session.metadata.learn_weeks,'12');
+  assert.equal(doc.minimum,doc.first+11*doc.during);
+  if(weeks===10){
+   delete doc.learnWeeks;
+   doc.minimum-=learn==='upfront'?0:fee*2;
+   session.metadata.learn_weeks='10';
+   session.metadata.minimum_total_minor=String(doc.minimum*100);
+  }
   const start=Math.floor(Date.now()/1000)-30,W=604800;
   const s={id:'sub',customer:'customer',livemode:true,status:'active',start_date:start,metadata:session.metadata,items:{data:[{price,quantity:1}]}};
   verifySelfServeCoachingSubscription({...s,metadata:{...s.metadata,user_id:'test'}});
@@ -94,7 +104,12 @@ for(const tier of ['voice','local','zoom'])for(const learn of ['weekly','upfront
   stripe.coachingSchedules={
    create:async()=>{created++;s.schedule='sched';return {id:'sched',current_phase:{start_date:start},phases:[{}]}},
    update:async(id,body)=>{
-    for(const p of body.phases.slice(1)){
+    if(weeks===12){
+     const add=body.phases[1].items[1];
+     assert.equal(add.price_data.unit_amount,fee*100);
+     assert.equal(add.price_data.recurring.interval,'week');
+     body.phases[1].items[1]={price:'recurring',quantity:1};
+    }else for(const p of body.phases.slice(1)){
      assert.equal(p.add_invoice_items[0].price_data.unit_amount,fee*100);
      assert(!p.add_invoice_items[0].price_data.recurring);
      p.add_invoice_items=[{price:'once',quantity:1}];
@@ -106,7 +121,26 @@ for(const tier of ['voice','local','zoom'])for(const learn of ['weekly','upfront
   const sync=()=>guestOwner({subscription:s,session,invoice,query,stripe,env:{get:()=> 'stub'},send:async()=>({ok:true})});
   await sync();row.notified_at=null;await sync();
   assert.equal(created,learn==='upfront'?0:1);
-  if(schedule){
+  if(schedule&&weeks===12){
+   assert.equal(schedule.end_behavior,'release');
+   assert.deepEqual(schedule.phases.map(p=>[(p.start_date-start)/W,(p.end_date-start)/W,p.items.length]),[[0,1,1],[1,12,2],[12,13,1]]);
+   for(let week=1;week<=13;week++){
+    const phase=schedule.phases.find(p=>p.start_date<=start+(week-1)*W&&p.end_date>start+(week-1)*W);
+    assert.equal(phase.items.length,week>1&&week<=12?2:1);
+    schedule.current_phase=phase;
+    if(week<=12)for(const n of [12,15]){
+     const cancel=finishLearnSchedule(schedule,s,start+n*W);
+     assert.equal(cancel.get('end_behavior'),'cancel');
+     const i=week===1?1:0;
+     assert.equal(cancel.get('phases['+i+'][items][1][price]'),'recurring');
+     assert.equal(Number(cancel.get('phases['+i+'][end_date]')),start+12*W);
+     assert.equal(cancel.get('phases['+(i+1)+'][end_date]'),n===12?null:String(start+n*W));
+    }
+   }
+   const add={quantity:1,price:{...price,unit_amount:fee*100,id:'recurring'}};
+   const check=()=>verifySelfServeCoachingSubscription({...s,metadata:{...s.metadata,user_id:'test'},items:{data:[add,...s.items.data]}});
+   check();add.price.unit_amount++;assert.throws(check);
+  }else if(schedule){
    assert.equal(schedule.end_behavior,'release');assert.equal(schedule.phases.length,10);
    const charges=schedule.phases.filter(p=>p.add_invoice_items).map(p=>(p.start_date-start)/W+1);
    assert.deepEqual(charges,[2,3,4,5,6,7,8,9,10]);

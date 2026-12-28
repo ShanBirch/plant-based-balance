@@ -20,9 +20,9 @@
  function learnRate(node,doc){
     const weekly=doc.during!==doc.weekly;
     node.replaceChildren();
-    add(node,'span','A$'+doc.during+'/week'+(weekly?' · weeks 1–10':'') ,'learn-headline');
-    if(weekly)add(node,'span','A$'+doc.weekly+'/week from week 11','learn-transition');
-    else add(node,'span','Plus A$249 once for Learn','learn-transition');
+    add(node,'span','A$'+doc.during+'/week'+(doc.learnWeeks===12?' for 12 weeks':weekly?' · weeks 1–10':'') ,'learn-headline');
+    if(weekly&&doc.learnWeeks!==12)add(node,'span','A$'+doc.weekly+'/week from week 11','learn-transition');
+    else if(!weekly)add(node,'span','Plus A$249 once for Learn','learn-transition');
     add(node,'span','A$'+doc.first+' today including week one, A$99 onboarding'+(weekly?'':' and A$249 Learn')+'. Minimum 12 weekly payments, A$'+doc.minimum.toLocaleString('en-AU')+' total.');
  }
  function render(doc,signed){

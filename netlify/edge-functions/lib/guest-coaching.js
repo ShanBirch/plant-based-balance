@@ -9,7 +9,7 @@ export async function guestOwner({subscription:s,session,invoice,query,stripe,en
     if(!/^[0-9a-f-]{36}$/.test(m.agreement_id)||s.livemode!==true)fail();
     const path='balance_guest_coaching?id=eq.'+m.agreement_id;
     const [row]=await query(path+'&select=id,user_id,email,document,session_id,subscription_id,customer_id,paid_at,claim_token,notified_at,closed,review');
-    if(!row||row.document.learn!==m.coaching_learn||!row.session_id||(row.document.extras||0)!==Number(m.extra_pt_weekly||0)||row.document.style!==m.training_style||row.document.termsVersion!==m.paid_agreement||
+    if(!row||row.document.learn!==m.coaching_learn||(row.document.learn&&String(row.document.learnWeeks||10)!==m.learn_weeks)||!row.session_id||(row.document.extras||0)!==Number(m.extra_pt_weekly||0)||row.document.style!==m.training_style||row.document.termsVersion!==m.paid_agreement||
        m.balance_plan!=='standard_'+row.document.tier+'_coaching_weekly'||(row.subscription_id&&row.subscription_id!==s.id)||
        (row.customer_id&&row.customer_id!==s.customer))fail();
     if(row.user_id){

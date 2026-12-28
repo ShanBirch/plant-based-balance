@@ -36,14 +36,14 @@ function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',ca
     if(learn!=='none'){
         const rate=learn==='call'?90:learn==='weekly'?30:0;
         const once=learn==='upfront'?249:0;
-        const first=weekly+99+rate+once,during=weekly+rate,minimum=weekly*12+99+rate*10+once;
+        const first=weekly+99+rate+once,during=weekly+rate,minimum=weekly*12+99+rate*12+once;
         const support=learn==='call'?'a dedicated 60-minute coaching call each week':'weekly check-in support. Talk the lessons through with Shannon during your weekly check-in';
-        const cost=once?'A$249 once':('A$'+rate+'/week for 10 weeks');
-        const breakdown='A$'+first+' today including A$99 onboarding once, A$'+during+'/week in weeks 2–10, then A$'+weekly+'/week from week 11. Minimum 12 weekly payments, A$'+minimum.toLocaleString('en-AU')+' total.';
+        const cost=once?'A$249 once':('A$'+rate+'/week for 12 weeks');
+        const breakdown='A$'+first+' today including A$99 onboarding once. A$'+during+'/week for 12 weeks. Minimum A$'+minimum.toLocaleString('en-AU')+' total. Learn ends after 12 weeks. Coaching continues at A$'+weekly+'/week until cancelled.';
         clauses[0][1]=included+' Balance app access is included.';
         clauses[1][1]='All prices in AUD including GST. '+(extras?'A$125 base plus '+extras+' × A$90 recurring extra PT sessions each week under the same minimum and cancellation terms. ':'')+'Balance Learn '+cost+'. '+breakdown+' Signing alone does not take payment. Your agreement starts when payment succeeds.';
-        clauses.splice(2,0,['Balance Learn','Ten weeks of app lessons with '+support+'. '+cost+'. Learn ends automatically after week 10. Coaching continues until cancelled under the terms below.']);
-        addOn={learn,first,during,minimum,breakdown,learnCost:rate+once};
+        clauses.splice(2,0,['Balance Learn','Twelve weeks of app lessons with '+support+'. '+cost+'.']);
+        addOn={learnWeeks:12,learn,first,during,minimum,breakdown,learnCost:rate+once};
     }
     if((checkin&&tier==='voice')||(call&&learn!=='call'))return null;
     const appointments=preferred.map((start,i)=>({start,kind:'member_'+tier+'_pt',seat:i+1}));
@@ -62,7 +62,7 @@ function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',ca
         clauses.splice(-1,0,['First-week appointments (Sydney)',appointments.map(a=>(a.kind==='learn_call'?'Learn call':a.kind==='signed_checkin'?'Check-in':'PT')+' '+date.format(new Date(a.start))).join(' · ')+'. Times are held during checkout and rechecked after payment. Wait for the calendar invitation. If availability changes, choose another time at no extra cost. Book subsequent weeks separately.']);
         if(preferred.length)addOn.preferred=preferred;
     }
-    return {version:learn!=='none'?'coaching-20261228-learn-v3':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
+    return {version:learn!=='none'?'coaching-20261228-learn-v4':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
 }
 function validInk(ink) {
     if(!Array.isArray(ink)||!ink.length||ink.length>100||JSON.stringify(ink).length>90000)return false;
@@ -88,9 +88,9 @@ function ptPackage(doc,metadata,base){
 }
 function learnItems(doc,metadata){
     if(!doc?.learn)return [];
-    Object.assign(metadata,{coaching_learn:doc.learn,learn_weeks:'10',initial_amount_minor:String(doc.first*100),minimum_total_minor:String(doc.minimum*100)});
+    Object.assign(metadata,{coaching_learn:doc.learn,learn_weeks:String(doc.learnWeeks||10),initial_amount_minor:String(doc.first*100),minimum_total_minor:String(doc.minimum*100)});
     return [{quantity:1,price_data:{currency:'aud',unit_amount:doc.learnCost*100,tax_behavior:'inclusive',product_data:{
-        name:'Balance Learn · '+(doc.learn==='upfront'?'10 weeks upfront':(doc.learn==='call'?'60-minute weekly call · ':'')+'week 1 of 10'),
+        name:'Balance Learn · '+(doc.learn==='upfront'?(doc.learnWeeks||10)+' weeks upfront':(doc.learn==='call'?'60-minute weekly call · ':'')+'weekly lessons ('+(doc.learnWeeks||10)+' weeks)'),
         description:doc.breakdown}}}];
 }
 module.exports={learnItems,ptPackage,documentFor,validInk,local};

@@ -79,7 +79,7 @@
     }
     if(learnCall){
         byId('booking-intro-title').textContent='Book a Balance Learn call';
-        byId('booking-intro-copy').textContent='Choose your dedicated 60-minute coaching call during your ten-week Learn upgrade.';
+        byId('booking-intro-copy').textContent='Choose your dedicated 60-minute coaching call during your Learn upgrade.';
     }
     if (isPtCheckin) {
         document.title = 'Weekly PT check-in | Balance';

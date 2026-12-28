@@ -93,7 +93,7 @@ function subscriptionOfferDetails(plan) {
 
 function appendStripeFormValue(params, prefix, value) {
     if (value === undefined || value === null) return;
-    if (typeof value === "object" && !Array.isArray(value)) {
+    if (typeof value === "object") {
         Object.entries(value).forEach(([key, nested]) => {
             appendStripeFormValue(params, `${prefix}[${key}]`, nested);
         });
@@ -507,7 +507,7 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
             const tier = ({standard_local_coaching_weekly:'local',standard_voice_coaching_weekly:'voice',standard_zoom_coaching_weekly:'zoom'})[m.balance_plan];
             const docs = await supabaseRequest('balance_signed_coaching?select=document&id=eq.'+encodeURIComponent(m.agreement_id)+'&user_id=eq.'+encodeURIComponent(m.user_id));
             const doc = docs?.[0]?.document;
-            if (!tier || doc?.tier!==tier||doc.learn!==m.coaching_learn||Number(m.extra_pt_weekly||0)!==(doc.extras||0)||doc.style!==m.training_style || doc.termsVersion!==m.paid_agreement ||
+            if (!tier || doc?.tier!==tier||doc.learn!==m.coaching_learn||(doc.learn&&String(doc.learnWeeks||10)!==m.learn_weeks)||Number(m.extra_pt_weekly||0)!==(doc.extras||0)||doc.style!==m.training_style || doc.termsVersion!==m.paid_agreement ||
                 (paidInvoice.billing_reason==='subscription_create' && (paidInvoice.currency!=='aud'||paidInvoice.amount_paid!==(doc.first?doc.first*100:firstSubscriptionPrice(subscription).unit_amount+9900)))) {
                 throw Object.assign(Error('Signed coaching invoice needs review'),{standardTextMembership:true});
             }
@@ -555,6 +555,7 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
         last_event_type: stripeEvent.type,
         raw_summary: {
             agreement_id: metadata.agreement_id || null,
+            ...(metadata.learn_weeks==='12'?{learn_start:isoFromStripeTimestamp(subscription.start_date)}:{}),
             customer_email: email || null,
             commitment_weeks: Number(metadata.commitment_weeks || 0) || null,
             commitment_label: cleanString(metadata.commitment_label, 100) || null,
@@ -714,7 +715,7 @@ function buildSubscriptionSaleAlert({ adminId, syncResult, stripeEvent, subscrip
     const idempotencyKey = `subscription_sale:${subscription.id}`;
     const plan = payload.subscription_plan || "starter_weekly";
     const offer = subscriptionOfferDetails(plan);
-    if(subscription.metadata?.coaching_learn)offer.productName+=' + ten-week Balance Learn '+({call:'with a dedicated weekly 60-minute call (A$90/week)',weekly:'with weekly check-in support (A$30/week)',upfront:'with weekly check-in support (A$249 once)'})[subscription.metadata.coaching_learn];
+    if(subscription.metadata?.coaching_learn)offer.productName+=' + '+subscription.metadata.learn_weeks+'-week Balance Learn '+({call:'with a dedicated weekly 60-minute call (A$90/week)',weekly:'with weekly check-in support (A$30/week)',upfront:'with weekly check-in support (A$249 once)'})[subscription.metadata.coaching_learn];
     if (subscription.metadata?.commitment_weeks === '12') offer.commitmentWeeks = 12;
     const createdAt = new Date().toISOString();
 

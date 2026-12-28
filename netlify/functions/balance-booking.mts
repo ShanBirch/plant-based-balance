@@ -1,3 +1,4 @@
+import { paidStart } from './_lib/paid-coaching-start.mts';
 import { createTweedCheckout } from "./_lib/tweed-checkout.mts";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { normalizeSmsPhone, sendBookingSms, smsConfigured } from "./_lib/booking-sms.mts";
@@ -1004,14 +1005,14 @@ async function signedPt(req: Request, email: string, local: boolean, start: Date
         + (support?"":"&document->>tier=eq." + tier) + "&id=eq." + encodeURIComponent(id)) as any[];
     const doc=docs[0]?.document;
     if (!doc || docs[0].id !== id) return null;
-    if(kind==='learn_call')return doc.learn==='call'&&Math.max(Date.now(),start.getTime())<Date.parse(docs[0].signed_at)+70*86400000?{id,count:1,suffix:':learn'}:null;
+    if(kind==='learn_call')return doc.learn==='call'&&Math.max(Date.now(),start.getTime())<Date.parse(doc.learnWeeks===12&&link.raw_summary.learn_start||docs[0].signed_at)+(doc.learnWeeks===12?84:70)*86400000?{id,count:1,suffix:':learn'}:null;
     if(kind==='signed_checkin')return ['local','zoom'].includes(doc.tier)?{id,count:1,suffix:':checkin'}:null;
     const extras=doc.extras ?? 0;
     if (!Number.isInteger(extras) || extras < 0 || extras > 4 || doc.weekly !== 125 + extras * 90) return null;
     return {id,count:1+extras,suffix:''};
 }
 
-async function createBooking(req: Request, ownerSelectedDate = false): Promise<Response> {
+async function createBooking(req: Request, ownerSelectedDate = false, paid?:{id:string,count:number,suffix:string,seat:number}): Promise<Response> {
     let body: Record<string, unknown>;
     try { body = await req.json() as Record<string, unknown>; }
     catch { return json(400, { ok: false, error: "invalid_json" }); }
@@ -1053,14 +1054,14 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
     if (bookingSource === "weekly_checkin_pt" && !ptAddonType) {
         return json(400, { ok: false, error: "invalid_pt_option" });
     }
-    if (!phone) {
+    if (!phone && !paid) {
         return json(400, { ok: false, error: "mobile_required_for_booking_updates" });
     }
 
     const start = new Date(startsAt);
     const localPt = bookingSource === "member_local_pt";
     const memberPt = localPt || bookingSource === "member_zoom_pt" || bookingSource==="signed_checkin" || bookingSource==="learn_call";
-    const agreement = memberPt ? await signedPt(req, email, localPt, start,bookingSource) : null;
+    const agreement = paid ?? (memberPt ? await signedPt(req, email, localPt, start,bookingSource) : null);
     if (memberPt && !agreement) return json(403, {ok:false,error:"active_paid_week_required"});
     const selectedSlot = localPt
         ? (await readTweedSouthAvailability(settings,"full")).slots.find(slot => slot.start === start.toISOString())
@@ -1077,7 +1078,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
     // The existing Sydney-week unique index atomically reserves each paid session.
     // Keep the first key unchanged so existing bookings and forfeits still count.
     let inserted: Record<string, unknown> = {};
-    for(let seat=1;seat<=(agreement?.count ?? 1);seat++) {
+    for(let seat=paid?.seat??1;seat<=(paid?.seat??agreement?.count??1);seat++) {
     try {
         const rows = await supabaseRequest("balance_bookings", {
             method: "POST",
@@ -1094,6 +1095,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
                     source: bookingSource,
                     ...(agreement ? {[agreement.suffix?'signed_support':'signed_pt']: seat===1 ? agreement.id+agreement.suffix : agreement.id+':'+seat, signed_agreement_id: agreement.id, pt_terms:"pt45_check20"} : {}),
                     ...(localPt ? {tweed_offer:"full"} : {}),
+                    ...(paid ? {initial_seat:paid.id+':'+bookingSource+':'+paid.seat} : {}),
                     ...(bookingSource === "home_pt" ? { home_pt_package: body.homePtPackage === "balance" ? "balance" : "session" } : {}),
                     ...(["plant_based_challenge", "home_pt", "public_booking_page"].includes(bookingSource) ? { attribution: normalizeBookingAttribution(body.attribution) } : {}),
                     ...(verifiedDmRef ? { ig_thread_id: verifiedDmRef.threadId } : {}),
@@ -1145,6 +1147,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
         console.error("[balance-booking] calendar event failed", error);
         outcome.push("calendar_invite_pending");
     }
+    if(paid)return json(201,{ok:true,calendarEventCreated:!!calendarEventId});
     try {
         inserted.meeting_url = meetingUrl || null;
         emailSent = await sendConfirmationEmail(settings, inserted);
@@ -1308,6 +1311,11 @@ export default async function handler(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     try {
+        if(req.method==='POST'&&url.searchParams.get('mode')==='paid-start'){
+            try{
+                return await paidStart(req,getEnv('STRIPE_SECRET_KEY'),supabaseRequest,createBooking,json);
+            }catch{return json(503,{waiting:true})}
+        }
         if(req.method==='POST'&&url.searchParams.get('mode')==='confirm-package')return await confirmPackage(req);
         if (path === "/api/booking/tweed-webhook" && req.method === "POST") return await tweedCheckout.webhook(req);
         if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { Allow: "GET, POST, OPTIONS" } });

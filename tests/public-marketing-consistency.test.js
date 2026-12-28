@@ -84,7 +84,7 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
         'Women’s Glutes &amp; Core', 'Men’s Strength &amp; Muscle', 'Balance &amp; Stability'
     ]);
     const learn = html.slice(html.lastIndexOf("</article>"));
-    assert.match(learn, /Optional 10-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$90\/week[\s\S]*?60-minute coaching call each week/);
+    assert.match(learn, /Optional 12-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$90\/week[\s\S]*?60-minute coaching call each week/);
     assert.match(learn, /Weekly check-in support[\s\S]*Talk them through with me during our weekly check-in/);
     assert.match(learn, /<video controls muted loop playsinline[^>]*brain-mri-slices\.webp[\s\S]*brain-mri-slices\.mp4[\s\S]*Christian R. Linder/);
     assert.doesNotMatch(html, /In-session support|\$60\/week|30-minute coaching call/);

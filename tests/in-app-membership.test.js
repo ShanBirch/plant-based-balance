@@ -21,7 +21,7 @@ test('a cancelled online coaching signup returns to the public Voice offer', asy
     assert.equal(response.statusCode, 200);
     const { checkout } = h.calls.find(call => call.checkout);
     assert.equal(checkout.cancel_url, 'https://balanceneurosciencefitness.com/online-coaching.html');
-    assert.equal(checkout.success_url, 'https://balanceneurosciencefitness.com/online-coaching-welcome.html');
+    assert.equal(checkout.success_url, 'https://balanceneurosciencefitness.com/coaching-start#{CHECKOUT_SESSION_ID}');
     assert.equal(checkout.subscription_data.metadata.signup_source, 'website_online_coaching');
     assert.equal(checkout.metadata.balance_plan, 'standard_voice_coaching_weekly');
     assert.match(checkout.custom_text.submit.message, /A\$174 today.*12 weekly payments.*A\$999 total/);

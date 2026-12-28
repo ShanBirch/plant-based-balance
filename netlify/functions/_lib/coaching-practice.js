@@ -20,7 +20,7 @@ async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}
         'custom_text[submit][message]':'TEST ONLY. No real payment. '+doc.clauses[1][1],
         'line_items[0][price_data][recurring][interval]':'week'
     });
-    for(const [index,name,amount] of [[0,doc.title+' · '+doc.delivery+(doc.extras?' · '+(1+doc.extras)+' × 45 min/week':''),doc.weekly],[1,'One-time onboarding',99],...(doc.learn?[[2,'Balance Learn · '+(doc.learn==='upfront'?'upfront':'week 1 of 10'),doc.learnCost]]:[])]){
+    for(const [index,name,amount] of [[0,doc.title+' · '+doc.delivery+(doc.extras?' · '+(1+doc.extras)+' × 45 min/week':''),doc.weekly],[1,'One-time onboarding',99],...(doc.learn?[[2,'Balance Learn · '+(doc.learn==='upfront'?'12 weeks upfront':'week 1 of 12'),doc.learnCost]]:[])]){
         const item='line_items['+index+']';
         body.set(item+'[quantity]','1');
         body.set(item+'[price_data][currency]','aud');

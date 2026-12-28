@@ -56,7 +56,7 @@ async function guestCheckout({event,query,stripe,reply}){
         line_items:[ptPackage(doc,metadata,main),{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}},...learnItems(doc,metadata)],
         metadata,subscription_data:{metadata},client_reference_id:requestId,
         custom_text:{submit:{message:doc.title+' · '+doc.delivery+'. '+doc.clauses[1][1]}},
-        success_url:ORIGIN+'/coaching-agreement?paid=1',
+        success_url:ORIGIN+'/coaching-start#{CHECKOUT_SESSION_ID}',
         cancel_url:ORIGIN+'/coaching-agreement?cancelled=1'
     },{idempotencyKey:'guest-coaching:'+requestId});
     if(session.status!=='open'||session.livemode!==true||!/^cs_live_[a-zA-Z0-9]+$/.test(session.id)||
@@ -75,12 +75,17 @@ async function claimGuest({event,query,stripe,reply,user}){
     const [row]=await query(table+'?select=claim_token,id,subscription_id,customer_id,document,email&review=eq.false&closed=eq.false&paid_at=not.is.null&email=eq.'+encodeURIComponent(user.email.trim().toLowerCase()));
     if(!row||row.claim_token!==token||row.email!==user.email.trim().toLowerCase())return failed();
     const s=await stripe.subscriptions.retrieve(row.subscription_id);
-    const item=s.items?.data?.[0],price=item?.price,p=planFor(row.document.tier);
+    const items=s.items?.data||[],item=items.find(i=>i.price?.unit_amount===row.document.weekly*100),price=item?.price,p=planFor(row.document.tier);
+    if(row.document.learn&&s.metadata?.learn_weeks!==String(row.document.learnWeeks||10))return failed();
+    const extra=items.find(i=>i!==item);
+    if(items.length!==1&&(items.length!==2||row.document.learnWeeks!==12||!['call','weekly'].includes(row.document.learn)||
+       extra?.quantity!==1||extra.price?.unit_amount!==row.document.learnCost*100||extra.price.currency!=='aud'||
+       extra.price.recurring?.interval!=='week'||extra.price.recurring.interval_count!==1))return failed();
     const end=Number(s.current_period_end||item?.current_period_end)*1000;
     if(!p||s.livemode!==true||s.status!=='active'||s.pause_collection||s.customer!==row.customer_id||s.id!==row.subscription_id||
        s.metadata?.agreement_id!==row.id||s.metadata.guest_coaching!=='v1'||s.metadata.balance_plan!==p.plan||
        s.metadata.coaching_learn!==row.document.learn||s.metadata.training_style!==row.document.style||s.metadata.paid_agreement!==row.document.termsVersion||
-       s.items.data.length!==1||item.quantity!==1||price.unit_amount!==row.document.weekly*100||price.currency!=='aud'||
+       !item||item.quantity!==1||price.unit_amount!==row.document.weekly*100||price.currency!=='aud'||
        (row.document.extras?(s.metadata.extra_pt_weekly!==String(row.document.extras)||s.metadata.calls_per_week!==String(row.document.extras+1)):(s.metadata.extra_pt_weekly||p.price&&price.id!==p.price))||
        price.recurring?.interval!=='week'||price.recurring.interval_count!==1||!(end>Date.now()))return failed();
     const claimed=await query('rpc/claim_paid_guest_coaching',{method:'POST',body:{p_user:user.id,p_token:token,

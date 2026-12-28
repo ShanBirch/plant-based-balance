@@ -130,12 +130,12 @@ test('the intro link sends one allowlisted ref with the normal two-slot checkout
  }
 });
 
-test('headline prices include Learn exactly once and return to coaching after week ten',()=>{
+test('headline prices include Learn exactly once and return to coaching after week twelve',()=>{
  const {documentFor}=require('../netlify/functions/_lib/coaching-agreement');
- for(const tier of ['local','zoom'])for(const [n,first,during,weekly,minimum] of [[0,314,215,125,2499],[1,404,305,215,3579]]){
+ for(const tier of ['local','zoom'])for(const [n,first,during,weekly,minimum] of [[0,314,215,125,2679],[1,404,305,215,3759]]){
   const doc=documentFor(tier,'glutes',n,'call');
   assert.deepEqual([doc.first,doc.during,doc.weekly,doc.minimum],[first,during,weekly,minimum]);
-  assert.equal(doc.first+9*doc.during+2*doc.weekly,doc.minimum);
+  assert.equal(doc.first+11*doc.during,doc.minimum);
  }
  assert.match(read('public-coaching.js'),/price\.textContent='A\$'\+\(weekly\+rate\)/);
  assert.match(read('coaching-agreement.js'),/doc\.during\+'\/week'/);

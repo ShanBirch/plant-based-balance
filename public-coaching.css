@@ -284,7 +284,7 @@
 #starting-packages .remote-actions .public-cta-secondary { margin: 0; }
 .pt-cost { font-size: .94rem; line-height: 1.5; padding-block: 6px 10px; color: var(--text-muted); }
 .pt-cost strong { color: var(--text-main); }
-#starting-packages .pt-styles section { display: grid; grid-template-rows: auto 1fr auto auto auto auto auto; }
+#starting-packages .pt-styles section { display: grid; align-content: start; grid-auto-rows: max-content; }
 #starting-packages .pt-rate { margin: 0; }
 @media (min-width: 744px) and (max-width: 1366px) {
     .pt-styles { grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(9px,1.5vw,18px); }
@@ -305,4 +305,12 @@
     #starting-packages .pt-styles :is(li,small,p), .pt-cost { font-size: 1rem; line-height: 1.32; }
     .pt-styles li + li { margin-top: 2px; }
     .pt-styles .pt-sign { margin-top: 10px; }
+}
+
+@media (min-width: 744px) {
+    @supports (grid-template-rows: subgrid) {
+        #starting-packages .pt-styles { row-gap: 0; }
+        #starting-packages .pt-styles section { grid-row: span 10; grid-template-rows: subgrid; }
+        #starting-packages .pt-styles .pt-sign { grid-row: -2; }
+    }
 }

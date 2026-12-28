@@ -42,11 +42,11 @@ test('stale action submissions are rejected before any enrollment write or autom
  const result=await module.exports.handler({httpMethod:'POST',headers:{authorization:'Bearer test'},body:JSON.stringify({operation:'plan',week:1})});assert.equal(result.statusCode,410);assert.equal(JSON.parse(result.body).retired,true);assert.equal(calls,0);
 });
 test('course display and both app loading paths use ten weeks with retired tasks and the original quiz stylesheet',()=>{
- const html=read('dashboard.html');assert.equal((html.match(/learn-curriculum.js\?v=5-experience-intro/g)||[]).length,2);assert.equal((html.match(/title:'Learn at a steadier pace'/g)||[]).length,2);
- assert.equal((html.match(/learning-inline.js\?v=20261010-owner-review/g)||[]).length,2);
- assert.match(player,/course !== 'learn' && window.getCourseLessonCompletions/);assert.match(player,/!isFoundationsContext && result\?\.reflection_eligible/);
- assert.match(read('plant-based-fitness.html'),/50 lessons and quizzes/);assert.equal((read('plant-based-fitness.html').match(/<details class="course-week">/g)||[]).length,10);
+ const html=read('dashboard.html');assert.equal((html.match(/learn-curriculum.js\?v=6-coaching-twelve/g)||[]).length,2);assert.equal((html.match(/title:'Learn at a steadier pace'/g)||[]).length,2);
+ assert.equal((html.match(/learning-inline.js\?v=20261228-twelve/g)||[]).length,2);
+ assert.match(player,/window.getCourseLessonCompletions = .*lessons_completed/);assert.match(player,/const sharedActions = \{available:false,weekProgress:\[\],quizzesUnlocked:true/);
+ assert.match(read('plant-based-fitness.html'),/50 lessons with quizzes/);assert.equal(curriculum.weeks('ten_v2').length,10);
  assert.equal((html.match(/title:'Your experience, explained'/g)||[]).length,2);
- for(const file of ['dashboard.html','js/dashboard/pbb-next-obvious-steps.js']){assert.match(read(file),/learn-brain-foundations.js\?v=5-mixed-quiz/);assert.match(read(file),/learning-inline.js\?v=20261010-owner-review/);}
+ for(const file of ['dashboard.html','js/dashboard/pbb-next-obvious-steps.js']){assert.match(read(file),/learn-brain-foundations.js\?v=5-mixed-quiz/);assert.match(read(file),/learning-inline.js\?v=20261228-twelve/);}
  assert.match(html,/pbb-quiz-theme.css\?v=5-shared-player/);
 });

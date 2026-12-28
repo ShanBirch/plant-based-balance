@@ -5,16 +5,24 @@ const localPlan={key:'local',plan:'standard_local_coaching_weekly',termsVersion:
 export function isSelfServeCoachingSubscription(s){return s?.metadata?.balance_plan===localPlan.plan||isStandardTextSubscription(s)||EXTRA_COACHING_PLANS.some(p=>s?.metadata?.balance_plan===p.plan||s?.items?.data?.some(i=>i.price?.id===p.price));}
 export function verifySelfServeCoachingSubscription(s){
  if(isStandardTextSubscription(s)){verifyStandardTextSubscription(s);return;}if(!isSelfServeCoachingSubscription(s))return;
- const p=[localPlan,...EXTRA_COACHING_PLANS].find(p=>p.plan===s.metadata?.balance_plan),m=s.metadata||{},items=s.items?.data||[],price=items[0]?.price;
+ const p=[localPlan,...EXTRA_COACHING_PLANS].find(p=>p.plan===s.metadata?.balance_plan),m=s.metadata||{},items=s.items?.data||[];
  const legacy = p && legacyVersions.has(m.paid_agreement) && m.paid_agreement.startsWith('standard_'+p.key+'_') && m.commitment_weeks==='13';
  const current = p && m.paid_agreement===p.termsVersion && m.commitment_weeks==='12'
      && (m.membership_change_source==='website' || (m.onboarding_minor==='9900' && !!m.agreement_id));
  const learn=m.coaching_learn,firstLearn=learn==='upfront'?24900:learn==='call'?9000:learn==='weekly'?3000:0;
- if(learn!==undefined&&(!firstLearn||!current||m.learn_weeks!=='10'||m.membership_change_source))throw Object.assign(Error('Invalid Learn selection'),{standardTextMembership:true});
+ if(learn!==undefined&&(!firstLearn||!current||!['10','12'].includes(m.learn_weeks)||m.membership_change_source))throw Object.assign(Error('Invalid Learn selection'),{standardTextMembership:true});
  const extra=m.extra_pt_weekly===undefined?0:Number(m.extra_pt_weekly);
  if(m.extra_pt_weekly!==undefined&&(!current||m.membership_change_source||!['zoom','local'].includes(p.key)||!(/^[1-4]$/).test(m.extra_pt_weekly)||
-    m.initial_amount_minor!==String(22400+extra*9000+firstLearn)||m.minimum_total_minor!==String(159900+extra*108000+firstLearn*(learn==='upfront'?1:10))))throw Object.assign(Error('Invalid extra sessions'),{standardTextMembership:true});
- if(!p||!m.user_id||(!legacy&&!current)||m.cancellation_notice_days!==(p===localPlan?'30':'0')||m.checkin_format!==p.checkinFormat||m.calls_per_week!==String(p.calls+extra)||m.renewal_policy!==p.renewal||items.length!==1||items[0].quantity!==1||(p===localPlan||extra?!m.agreement_id:price.id!==p.price)||price.unit_amount!==p.amount+extra*9000||price.currency!=='aud'||price.recurring?.interval!=='week'||price.recurring.interval_count!==1)throw Object.assign(Error('Coaching membership price, owner or agreement mismatch'),{standardTextMembership:true});
+    m.initial_amount_minor!==String(22400+extra*9000+firstLearn)||m.minimum_total_minor!==String(159900+extra*108000+firstLearn*(learn==='upfront'?1:Number(m.learn_weeks||10)))))throw Object.assign(Error('Invalid extra sessions'),{standardTextMembership:true});
+ const combined=items.length===2&&m.learn_weeks==='12'&&['call','weekly'].includes(learn);
+ if(combined){
+  if(items[0]?.price?.unit_amount===firstLearn)items.reverse();
+  const add=items[1]?.price;
+  if(items[1]?.quantity!==1||add?.unit_amount!==firstLearn||add.currency!=='aud'||add.recurring?.interval!=='week'||add.recurring.interval_count!==1)
+   throw Object.assign(Error('Invalid Learn price'),{standardTextMembership:true});
+ }
+ const price=items[0]?.price;
+ if(!p||!m.user_id||(!legacy&&!current)||m.cancellation_notice_days!==(p===localPlan?'30':'0')||m.checkin_format!==p.checkinFormat||m.calls_per_week!==String(p.calls+extra)||m.renewal_policy!==p.renewal||(!combined&&items.length!==1)||items[0].quantity!==1||(p===localPlan||extra?!m.agreement_id:price.id!==p.price)||price.unit_amount!==p.amount+extra*9000||price.currency!=='aud'||price.recurring?.interval!=='week'||price.recurring.interval_count!==1)throw Object.assign(Error('Coaching membership price, owner or agreement mismatch'),{standardTextMembership:true});
 }
 export async function ensureSelfServeCoachingRelationship(s,query){
  verifySelfServeCoachingSubscription(s);if(isStandardTextSubscription(s))return ensureTextCoachingRelationship(s,query);if(!isSelfServeCoachingSubscription(s)||s.status!=='active')return;
