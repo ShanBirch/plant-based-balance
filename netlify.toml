@@ -2019,6 +2019,11 @@
   status = 200
 
 [[redirects]]
+  from = "/level-up"
+  to = "/level-up.html"
+  status = 200
+
+[[redirects]]
   from = "/tweed-south"
   to = "/tweed-south.html"
   status = 200
