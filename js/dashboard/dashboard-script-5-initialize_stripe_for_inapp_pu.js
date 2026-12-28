@@ -21906,14 +21906,14 @@ function getWorkoutWeeklyPlanLength(workout) {
     return weeks.length ? Math.max(...weeks) : 0;
 }
 
-function getCompletionGatedWorkoutWeekNumber(workout, program = window.activeCustomProgramCache, fallbackWeek = null) {
+function getCompletionGatedWorkoutWeekNumber(workout, program = window.activeCustomProgramCache, fallbackWeek = null, clientHistory = window.workoutHistoryCache) {
     if (!workoutUsesCompletionGating(workout, program)) return fallbackWeek || getDateBasedCustomProgramWeekNumber(program) || 1;
 
     const workoutName = normalizeWorkoutNameForProgress(workout?.name);
     if (!workoutName) return fallbackWeek || 1;
 
     const gateStart = workout.completionGateStartedAt || workout.completion_gate_started_at || program?.start_date || '';
-    const history = Array.isArray(window.workoutHistoryCache) ? window.workoutHistoryCache : [];
+    const history = Array.isArray(clientHistory) ? clientHistory : [];
     const completedDates = new Set();
 
     history.forEach(row => {
@@ -21931,9 +21931,9 @@ function getCompletionGatedWorkoutWeekNumber(workout, program = window.activeCus
     return Math.max(1, Math.min(Number.isFinite(totalWeeks) && totalWeeks > 0 ? totalWeeks : nextWeek, nextWeek));
 }
 
-function getCustomProgramWorkoutWeekNumber(workout, program = window.activeCustomProgramCache, fallbackWeek = null) {
+function getCustomProgramWorkoutWeekNumber(workout, program = window.activeCustomProgramCache, fallbackWeek = null, clientHistory = window.workoutHistoryCache) {
     if (workoutUsesCompletionGating(workout, program)) {
-        return getCompletionGatedWorkoutWeekNumber(workout, program, fallbackWeek);
+        return getCompletionGatedWorkoutWeekNumber(workout, program, fallbackWeek, clientHistory);
     }
     return fallbackWeek || getDateBasedCustomProgramWeekNumber(program) || 1;
 }
@@ -22299,6 +22299,7 @@ function enableSwipeBackNavigation(viewId, backHandler) {
 
 // Initialize swipe-back navigation for all movement views
 function initializeMovementSwipeNavigation() {
+    enableSwipeBackNavigation('coach-workouts', () => window.closeCoachWorkouts?.());
     enableSwipeBackNavigation('meta-ad-trial-inbox-preview', () => window.BalanceMetaAdTrial?.closeCoachWelcome());
     // Main movement views
     enableSwipeBackNavigation('view-workout-library', () => {
