@@ -4396,7 +4396,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
         status.textContent = data.started
             ? (data.joined ? 'You’re in. Scoring ends 14 February, Brisbane time.' : 'Join now to start scoring today.')
             : (data.joined ? 'You’re in! ' : '') + 'Scoring starts 18 January, Brisbane time.';
-        button.textContent = ranking ? 'View leaderboard' : data.joined ? '✓ Joined' : 'Join free';
+        button.textContent = ranking ? 'View leaderboard' : data.joined ? '✓ Joined' : 'Join';
         button.disabled = data.joined && !ranking;
         button.onclick = ranking ? () => openChallengeLeaderboard(data.id) : () => refreshJanuaryLevelUp('join');
         leave.hidden = !data.joined || data.started;

@@ -66,7 +66,7 @@ test('Level Up separates daily caps and private progress from account rewards', 
   }
   assert.match(guideScript, /xp_scoring_version === 1/);
   assert.doesNotMatch(guideScript, /Win a challenge'|double XP<.*on everything/);
-  assert.equal(dashboard.match(/dashboard-script-6-ai_coach_draft_mode_logic_auth\.js\?v=20261228-level-up-v2/g).length, 2);
+  assert.equal(dashboard.match(/dashboard-script-6-ai_coach_draft_mode_logic_auth\.js\?v=20261228-level-up-v3/g).length, 2);
   assert.match(dashboard, /lib\/learning-inline\.js\?v=[\w-]+/);
 });
 

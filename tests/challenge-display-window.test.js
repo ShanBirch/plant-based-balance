@@ -45,7 +45,11 @@ test('Home announces the next challenge independently of past enrolments', () =>
     const announcement = dashboard.indexOf('id="home-challenge-announcement"');
     const tail = dashboard.indexOf('id="battle-stats-row"');
     assert.ok(level >= 0 && level < stats && stats < announcement && announcement < tail);
-    assert.match(dashboard, /18 Jan – 14 Feb 2027 · Free/);
+    const card = dashboard.slice(announcement, dashboard.indexOf('</section>', announcement));
+    assert.match(card, /18 Jan – 14 Feb 2027/);
+    assert.doesNotMatch(card, /free/i);
+    assert.match(script, /'✓ Joined' : 'Join';/);
+    assert.doesNotMatch(script.slice(script.indexOf('const JANUARY_LEVEL_UP_ID'), script.indexOf('async function loadHomeChallenges')), /free/i);
     assert.match(dashboard, /id="level-up-guide" onclick="openXpGuidePage/);
     assert.match(script, /client.rpc\('january_level_up', \{p_join: action === 'join'/);
     assert.doesNotMatch(dashboard + script, /home-cohort-challenge-invite-top|\$500 cash|6-week (transformation )?challenge/i);
