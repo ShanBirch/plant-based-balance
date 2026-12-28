@@ -67,6 +67,20 @@ test('primary entries and menus lead to current packages while campaign evidence
     for (const file of pages) assert.doesNotMatch(read(file), /href="\/plant-based-challenge"[^>]*>Summer Ready Shred/);
 });
 
+test('PT includes a flexible 12-week example before the separate Learn upgrade', () => {
+    const html = read('coaching.html');
+    const section = html.match(/<section id="foundation"[^>]*>([\s\S]*?)<\/section>/)[1];
+    assert.ok(html.indexOf('id="foundation"') > html.lastIndexOf('</article>'));
+    assert.ok(html.indexOf('id="foundation"') < html.indexOf('class="pt-learn"'));
+    assert.deepEqual([...section.matchAll(/<dt>Weeks (.*?)<\/dt>/g)].map(m => m[1]),
+        ['1–2','3–4','5–6','7–8','9–10','11–12']);
+    assert.match(section, /Included in A\$125\/week PT/);
+    assert.match(section, /One with me and two on your own/);
+    assert.match(section, /one day a week[\s\S]*three days a week[\s\S]*five days a week/);
+    assert.match(section, /20 minutes checking in and 45 minutes training/);
+    assert.doesNotMatch(section, /<form|<select|<input|coaching-agreement/);
+});
+
 test('public coaching separates Zoom consultations, online signup and Tweed South sessions', () => {
     const html = read('coaching.html');
     const cards = Object.fromEntries([...html.matchAll(/<article id="(zoom|online|face-to-face)"[\s\S]*?<\/article>/g)].map(match=>[match[1],match[0]]));

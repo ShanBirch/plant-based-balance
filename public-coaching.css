@@ -263,6 +263,40 @@
 .pt-styles small strong { white-space: nowrap; }
 #starting-packages .pt-policy { margin-top: 14px; color: var(--text-muted); font-size: .94rem; }
 #starting-packages .public-cta-secondary { margin: 0 0 18px; }
+/* One shared example for the two PT tabs, independent of the Learn upgrade. */
+.packages-ready #online:not([hidden]) ~ #foundation { display: none; }
+#foundation {
+    display: grid;
+    gap: 12px;
+    margin-block: 32px 24px;
+    scroll-margin-top: calc(var(--safe-top) + 86px);
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+}
+#foundation #foundation-title { font-size: clamp(1.6rem, 3.4vw, 2.2rem); letter-spacing: -.025em; }
+#foundation > p { max-width: 76ch; }
+.foundation-steps { display: grid; gap: 14px; margin-top: 6px; }
+.foundation-steps > div, .foundation-session {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: clamp(14px, 2.2vw, 22px);
+}
+#starting-packages #foundation h4 { margin-bottom: 10px; }
+.foundation-steps dl { display: grid; grid-template-columns: max-content 1fr; }
+.foundation-steps :is(dt,dd) { border-top: 1px solid var(--border); padding-block: 11px; }
+.foundation-steps dt { color: var(--secondary); font-weight: 700; font-size: .9rem; padding-right: 14px; }
+.foundation-steps :is(dt,dd):last-of-type { padding-bottom: 0; }
+.foundation-session { background: var(--selection); border-color: transparent; }
+#foundation summary { cursor: pointer; min-height: 48px; padding-block: 12px; color: var(--secondary); font-weight: 700; }
+@media (min-width: 744px) {
+    .foundation-steps { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    @supports (grid-template-rows: subgrid) {
+        .foundation-steps { row-gap: 0; }
+        .foundation-steps > div { display: grid; grid-row: span 4; grid-template-rows: subgrid; }
+        .foundation-steps dl { grid-row: span 3; grid-template-rows: subgrid; }
+    }
+}
 #starting-packages .pt-learn h3 { font-size: 1.7rem; }
 .pt-learn dt { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 14px; font-weight: 700; }
 #starting-packages .pt-learn dd { margin-top: 4px; color: var(--text-muted); }
