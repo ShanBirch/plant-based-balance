@@ -4579,7 +4579,7 @@ async function loadHomeChallenges() {
                     <svg viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: rgba(255,255,255,0.5); flex-shrink: 0;"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
                 </div>
                 <div style="padding: 0 20px 14px 20px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
-                     <button onclick="openXpGuidePage(event)" style="background: rgba(255,255,255,0.92); color: #92400e; border: 1px solid rgba(255,255,255,0.55); border-radius: 8px; padding: 5px 12px; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: background 0.2s;">
+                     <button onclick="openXpGuidePage(event, '${challenge.challenge_id}')" style="background: rgba(255,255,255,0.92); color: #92400e; border: 1px solid rgba(255,255,255,0.55); border-radius: 8px; padding: 5px 12px; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: background 0.2s;">
                          How to earn XP
                      </button>
                      <button onclick="leaveChallengeFromCard(event, '${challenge.challenge_id}')" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; padding: 5px 12px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: background 0.2s;">
@@ -4612,7 +4612,7 @@ async function loadHomeChallenges() {
                     </div>
                 </div>
                 <div style="padding: 0 20px 14px 20px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;">
-                     <button onclick="openXpGuidePage(event)" style="background: rgba(255,255,255,0.92); color: #312e81; border: 1px solid rgba(255,255,255,0.55); border-radius: 8px; padding: 5px 12px; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: background 0.2s;">
+                     <button onclick="openXpGuidePage(event, '${challenge.challenge_id}')" style="background: rgba(255,255,255,0.92); color: #312e81; border: 1px solid rgba(255,255,255,0.55); border-radius: 8px; padding: 5px 12px; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: background 0.2s;">
                          How to earn XP
                      </button>
                      <button onclick="leaveChallengeFromCard(event, '${challenge.challenge_id}')" style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; padding: 5px 12px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: background 0.2s;">
@@ -5253,7 +5253,55 @@ function renderChallengeXpInfoRow(row) {
     `;
 }
 
-function openXpGuidePage(event) {
+let xpGuideRequest = 0;
+let xpGuideTimer;
+let xpGuideChallenge;
+
+async function refreshXpChecklist() {
+    const guide = document.getElementById('challenge-xp-info-page');
+    if (guide?.style.display !== 'block') return;
+    const box = document.getElementById('xp-today');
+    const details = document.getElementById('xp-details');
+    const title = document.getElementById('challenge-xp-info-title');
+    const request = ++xpGuideRequest;
+    const uid = window.currentUser?.id;
+    clearTimeout(xpGuideTimer);
+    const retry = box.querySelector('[data-today-retry]');
+    retry.onclick = refreshXpChecklist;
+    box.hidden = false;
+    title.textContent = 'Earn XP today';
+    window.LevelUpToday.render(box, {state:'loading'});
+    try {
+        if (!uid || window.guestMode || window.isAdminViewing) {
+            window.LevelUpToday.render(box, {state:'public'});
+            return;
+        }
+        const {data,error} = await window.supabaseClient.rpc('my_level_up_today', {p_challenge_id:xpGuideChallenge});
+        if (request !== xpGuideRequest || window.currentUser?.id !== uid) return;
+        if (error || !['active','unjoined','ended','preview','other'].includes(data?.state)) throw Error('Progress unavailable');
+        if (data.state === 'other') {
+            box.hidden = true;
+            title.textContent = 'How to earn XP';
+            document.getElementById('level-up-rules').hidden = true;
+            document.getElementById('challenge-xp-info-summary').textContent = 'This event uses its own scoring. See the leaderboard for the breakdown.';
+            details.open = true;
+            return;
+        }
+        window.LevelUpToday.render(box, data);
+        if (data.day && data.state !== 'ended') {
+            const midnight = Date.parse(data.day + 'T00:00:00+10:00') + 86400000;
+            xpGuideTimer = setTimeout(refreshXpChecklist, Math.max(15000, midnight - Date.now() + 1000));
+        }
+    } catch {
+        if (request === xpGuideRequest) window.LevelUpToday.render(box, {state:'error'});
+    }
+}
+window.addEventListener('focus', refreshXpChecklist);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshXpChecklist();
+});
+
+function openXpGuidePage(event, challengeId) {
     if (event) {
         event.preventDefault();
         event.stopPropagation();
@@ -5263,10 +5311,13 @@ function openXpGuidePage(event) {
         window.location.href = 'xp-guide.html';
         return;
     }
+    xpGuideChallenge = challengeId || getVisibleLeaderboardChallengeDetails()?.id || JANUARY_LEVEL_UP_ID;
+    document.getElementById('xp-details').open = false;
     renderChallengeXpInfoPage();
     const alreadyOpen = page.style.display === 'block';
     page.style.display = 'block';
     page.scrollTop = 0;
+    refreshXpChecklist();
     if (!alreadyOpen && typeof pushNavigationState === 'function') {
         pushNavigationState('challenge-xp-info-page', closeChallengeXpInfoPage);
     }
@@ -5274,6 +5325,8 @@ function openXpGuidePage(event) {
 window.openXpGuidePage = openXpGuidePage;
 
 function closeChallengeXpInfoPage() {
+    ++xpGuideRequest;
+    clearTimeout(xpGuideTimer);
     const page = document.getElementById('challenge-xp-info-page');
     if (page) page.style.display = 'none';
 }
@@ -5481,7 +5534,7 @@ async function loadChallenges() {
                             <button onclick="declineChallengeInvite('${challenge.challenge_id}')" style="flex: 1; padding: 10px; background: #f1f5f9; color: var(--text-muted); border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">Decline</button>
                         ` : `
                             <button onclick="openChallengeLeaderboard('${challenge.challenge_id}')" style="flex: 1; padding: 10px; background: linear-gradient(135deg, #7c3aed, #6366f1); color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">View Leaderboard</button>
-                            <button onclick="openXpGuidePage(event)" style="flex: 1; min-width: 130px; padding: 10px; background: #ecfdf3; color: #087443; border: 1px solid #bbf7d0; border-radius: 8px; font-weight: 700; cursor: pointer;">How to earn XP</button>
+                            <button onclick="openXpGuidePage(event, '${challenge.challenge_id}')" style="flex: 1; min-width: 130px; padding: 10px; background: #ecfdf3; color: #087443; border: 1px solid #bbf7d0; border-radius: 8px; font-weight: 700; cursor: pointer;">How to earn XP</button>
                         `}
                     </div>
                 </div>

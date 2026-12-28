@@ -244,10 +244,16 @@
                 gap: 6px;
             }
         }
+        main.xp-today-shell { padding:0; }
+        main.xp-today-shell h1 { font-size:1.5rem; }
+        #xp-details .rule-card, #xp-details .panel { min-width:0; }
+        #xp-details .intro, #xp-details .grid { grid-template-columns:1fr; }
         .topbar { padding-top: max(42px, env(safe-area-inset-top, 0px)); }
         main { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
         .route .route-list li { grid-template-columns: 32px 1fr; }
     </style>
+<link rel="stylesheet" href="css/level-up-today.css?v=1">
+<script src="lib/level-up-today.js?v=1"></script>
 </head>
 <body>
     <header class="topbar">
@@ -259,10 +265,20 @@
         </div>
     </header>
 
-    <main>
+    <main class="xp-today-shell">
+        <div class="xp-body">
+            <h1 id="page-title">Earn XP today</h1>
+            <section id="xp-today" aria-label="Level Up activities">
+                <div data-today-status role="status">Checking your progress…</div>
+                <button type="button" data-today-retry hidden>Retry</button>
+                <div data-today-rows></div>
+            </section>
+            <details id="xp-details">
+                <summary>See all XP details</summary>
+
         <section class="intro" aria-labelledby="page-title">
             <div class="panel">
-                <h1 id="page-title">How to Earn XP</h1>
+                <h2>How to Earn XP</h2>
                 <p>Account XP levels your character. Coins are separate. Earlier competitions retain their original scoring.</p>
                 <p>New Level Up challenges count activity from the later of joining or the start date. Days reset at midnight in Brisbane. Account XP, boosts, streaks, weekly goal bonuses and legacy wins stay separate.</p>
             </div>
@@ -401,6 +417,9 @@
                 <li>Progress photo, Sunday weigh-in, weekly goal, nudge, and Fitbit rewards follow their listed daily or weekly caps.</li>
             </ul>
         </section>
+            </details>
+        </div>
     </main>
+    <script>LevelUpToday.render(document.getElementById('xp-today'), {state:'public'});</script>
 </body>
 </html>

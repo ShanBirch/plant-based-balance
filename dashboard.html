@@ -886,6 +886,8 @@ if (window._pbbIsIOSSafari) {
     document.write('<script src="lib/weekly-wrapped.js?v=monthly-wrapped-layout-v3"><\/script>');
 }
 </script>
+<link rel="stylesheet" href="css/level-up-today.css?v=1">
+<script src="lib/level-up-today.js?v=1"></script>
 <script src="lib/challenge-display-window.js?v=1"></script>
 <script src="lib/meal-plan-shopping-list.js?v=2&diet_library=3"></script>
 <script src="lib/meal-plan-family-servings.js?v=1"></script>
@@ -11473,13 +11475,19 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     </div>
 
     <!-- Challenge XP Guide Page -->
-    <div id="challenge-xp-info-page" style="display: none; position: fixed; inset: 0; background: #0f172a; z-index: 10011; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;">
-        <div style="background: linear-gradient(135deg, #101828 0%, #1e1b4b 100%); padding: calc(12px + max(42px, env(safe-area-inset-top, 0px))) 20px 0 20px; position: sticky; top: 0; z-index: 10;">
-            <div style="display: flex; align-items: center; justify-content: center; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1);">
-                <h3 id="challenge-xp-info-title" style="margin: 0; font-size: 1.08rem; font-weight: 900; color: white; -webkit-text-fill-color: white;">How to earn XP</h3>
-            </div>
+    <div id="challenge-xp-info-page" class="xp-today-shell" style="display:none;position:fixed;inset:0;z-index:10011;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;">
+        <div class="xp-title">
+            <h3 id="challenge-xp-info-title">Earn XP today</h3>
         </div>
-        <div style="padding: 18px 16px calc(42px + env(safe-area-inset-bottom, 0px));">
+        <div class="xp-body">
+            <section id="xp-today" aria-label="Level Up activities">
+                <div data-today-status role="status">Checking your progress…</div>
+                <button type="button" data-today-retry hidden>Retry</button>
+                <div data-today-rows></div>
+            </section>
+            <details id="xp-details">
+                <summary>See all XP details</summary>
+            <div class="xp-details">
             <div style="background: linear-gradient(135deg, #fff7d6 0%, #f5d98a 56%, #d8b25e 100%); color: #101828; border: 1px solid rgba(255,255,255,0.52); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 14px 32px rgba(0,0,0,0.24);">
                 <div style="font-size: 0.72rem; font-weight: 950; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 5px;">Level Up Challenge</div>
                 <div id="challenge-xp-info-summary" style="font-size: 0.94rem; font-weight: 850; line-height: 1.35;">New Level Up challenges count activity from the later of joining or the start date. Days reset at midnight in Brisbane. Account XP, boosts, streaks, weekly goal bonuses and legacy wins stay separate.</div>
@@ -11509,6 +11517,8 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                     <div style="color: rgba(255,255,255,0.67); font-size: 0.8rem; line-height: 1.5;">Most XP only pays once per source item, day, workout, week, or challenge window. Photo XP can be rejected for low confidence, duplicates, unclear content, or old timestamps. Coins are separate from XP and are used for shop and challenge entry systems.</div>
                 </div>
             </div>
+            </div>
+            </details>
         </div>
     </div>
 
@@ -19517,13 +19527,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v4';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v5';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v4"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261228-level-up-v5"><\/script>');
 }
 </script>
 
