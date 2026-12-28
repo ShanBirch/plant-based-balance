@@ -11,10 +11,12 @@ const REFERRALS = { snap_newsletter: "Snap Fitness newsletter" } as const;
 type Referral = keyof typeof REFERRALS;
 const pickReferral = (value: unknown): Referral | null =>
     typeof value === "string" && Object.hasOwn(REFERRALS, value) ? value as Referral : null;
+const WEEKLY_TERMS = "tweed_12w_99_v2";
+const ONBOARDING = 9900;
 const MARKER = "balance_tweed_intro_v1";
 const OFFERS = {
     intro: { amount: 7500, count: 2, minutes: 45, key: "TWEED_PT_STRIPE_PRICE_ID", title: "Tweed South PT intro pack" },
-    full: { amount: 12500, count: 1, minutes: 60, key: "TWEED_PT_FULL_PRICE_ID", title: "Tweed South coaching session" },
+    full: { amount: 12500, count: 1, minutes: 45, key: "TWEED_PT_FULL_PRICE_ID", title: "Tweed South coaching session" },
     followup: { amount: 9000, count: 1, minutes: 45, key: "TWEED_PT_FOLLOWUP_PRICE_ID", title: "Tweed South follow-up PT" },
 } as const;
 type Offer = keyof typeof OFFERS;
@@ -40,7 +42,7 @@ export function createTweedCheckout(deps: {
     env: (name: string) => string;
     origin: () => string;
     store: Store;
-    slots: (offer: Offer) => Promise<{ calendarConnected: boolean; slots: Slot[] }>;
+    slots: (offer: Offer, legacyMain?: boolean) => Promise<{ calendarConnected: boolean; slots: Slot[] }>;
     calendar: () => Promise<{ token: string; id: string }>;
 }) {
     const { env, origin, store } = deps;
@@ -78,6 +80,7 @@ export function createTweedCheckout(deps: {
         const offer = pickOffer(input.offer ?? "intro");
         if (!offer) return json({ error: "invalid_request" }, 400);
         const weekly = input.frequency === "weekly";
+        if (weekly && input.termsVersion !== WEEKLY_TERMS) return json({ error: "review_terms" }, 409);
         if ((weekly && (offer !== "full" || !(await weeklyEnabled()))) || (!weekly && input.frequency != null && input.frequency !== "once")) return json({ error: "weekly_request_only" }, 409);
         if (!(await enabled(offer))) return json({ error: "booking_not_open" }, 409);
         const spec = OFFERS[offer];
@@ -116,8 +119,9 @@ export function createTweedCheckout(deps: {
         const batch = randomUUID();
         const expires = Math.floor(Date.now() / 1000) + 32 * 60;
         const meta = { source: SOURCE, tweed_batch: batch, tweed_state: "held", tweed_expires: expires, tweed_price: priceId(offer), tweed_offer: offer, tweed_count: count,
+            ...(offer === "full" ? { pt_terms: "pt45_check20", pt_main_start: requested[0] } : {}),
             ...(referral ? { tweed_referral: referral } : {}),
-            ...(weekly ? { tweed_frequency: "weekly", tweed_weekly_count: weeklyCount } : {}) };
+            ...(weekly ? { tweed_frequency: "weekly", tweed_weekly_count: weeklyCount, paid_agreement: WEEKLY_TERMS } : {}) };
         try {
             // A single DB statement reserves every start or none. Stored windows include the buffer.
             const held = await store("balance_bookings", { method: "POST", body: JSON.stringify(available.map((slot, index) => ({
@@ -131,14 +135,27 @@ export function createTweedCheckout(deps: {
         }
         // No customer receives a payable URL until all rows are bound to this exact checkout ID.
         // The reconciler releases unbound rows only after the payment session itself must have expired.
+        const weeklyTotal = amountFor("full", weeklyCount);
+        const lineItems: Row[] = items.map(({ price, quantity, amount, recurring }) => {
+            // Legacy Stripe product copy promises 60 + 15. Do not edit historical products.
+            if (offer !== "full" || amount !== OFFERS.full.amount) return { price, quantity };
+            return { quantity, price_data: { currency: "aud", unit_amount: amount, tax_behavior: "inclusive",
+                product_data: { name: "Tweed South PT · 45 minutes + separate 20-minute check-in" },
+                ...(recurring ? { recurring: { interval: "week" } } : {}) } };
+        });
+        if (weekly) lineItems.push({ quantity: 1, price_data: { currency: "aud", unit_amount: ONBOARDING,
+            tax_behavior: "inclusive", product_data: { name: "Balance coaching onboarding (once)" } } });
         const checkout = await client.checkout.sessions.create({
             mode: weekly ? "subscription" : "payment",
-            line_items: items.map(({ price, quantity }) => ({ price, quantity })),
+            line_items: lineItems,
             ...(weekly ? {
                 subscription_data: {
                     trial_end: renewalTimestamp(available[0].start),
-                    metadata: { purpose: billingMarker, tweed_batch: batch, tweed_weekly_count: weeklyCount }
+                    metadata: { purpose: billingMarker, tweed_batch: batch, tweed_weekly_count: weeklyCount,
+                        paid_agreement: WEEKLY_TERMS, commitment_weeks: "12", onboarding_minor: "9900",
+                        commitment_start: String(renewalTimestamp(available[0].start) - 604800), cancellation_notice_days: "30" }
                 },
+                custom_text: { submit: { message: `A$${(weeklyTotal+ONBOARDING)/100} today includes week one and A$99 onboarding. A$${weeklyTotal/100}/week from one week after the first visit. Minimum 12 weekly payments (A$${(12*weeklyTotal+ONBOARDING)/100} total). Then weekly until cancelled. One month’s notice by email.` } },
                 payment_method_collection: "always"
             } : {}),
             customer_email: email, phone_number_collection: { enabled: true },
@@ -159,10 +176,6 @@ export function createTweedCheckout(deps: {
         return json({ checkoutUrl: checkout.url }, 201);
     }
 
-    // Weekly signup rows carry frequency. Later credit bookings use their own ID as the batch (tweed_weekly_book).
-    const weeklyVisit = (row: Row) => row.metadata?.tweed_frequency === "weekly"
-        || Boolean(row.id && row.metadata?.tweed_batch === row.id && !row.metadata?.tweed_checkout);
-
     async function writeCalendarEvent(row: Row) {
         if (row.calendar_event_id) return;
         const { token, id } = await deps.calendar();
@@ -172,7 +185,10 @@ export function createTweedCheckout(deps: {
         const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
         const plan = pickOffer(row.metadata?.tweed_offer) || "intro";
         const sessionMinutes = Math.round((Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60000) - 15;
-        const spec = OFFERS[plan === "full" && sessionMinutes === 45 ? "followup" : plan];
+        // Equal-length visits need an explicit main slot. Legacy batches used duration.
+        const current = row.metadata?.pt_terms === "pt45_check20";
+        const extra = current ? row.metadata.pt_main_start && Date.parse(row.metadata.pt_main_start) !== Date.parse(row.starts_at) : sessionMinutes === 45;
+        const spec = OFFERS[plan === "full" && extra ? "followup" : plan];
         const sessionEnd = new Date(Date.parse(row.ends_at) - 15 * 60000).toISOString();
         // Keep the private transition buffer outside the customer’s training invitation.
         for (const [buffer, id] of [[true, eventId + "b"], [false, eventId]] as const) {
@@ -180,9 +196,9 @@ export function createTweedCheckout(deps: {
                 method: "POST", headers,
                 body: JSON.stringify({
                     id, summary: buffer ? "PT buffer" : "Tweed South PT with " + clean(row.name, 120), location: LOCATION,
-                    description: buffer ? "" : spec === OFFERS.full && weeklyVisit(row)
-                        ? "Tweed South weekly coaching: 45 minutes of personal training in a 60-minute calendar booking.\nMeet Shannon at the gym reception. Shannon will arrange your separate 20-minute accountability check-in."
-                        : spec.title + " (" + spec.minutes + " minutes).\nMeet Shannon at the gym reception."
+                    description: buffer ? "" : spec === OFFERS.full && current
+                        ? `Tweed South coaching: 45 minutes of personal training. Meet Shannon at the gym reception.\nBook your separate 20-minute accountability check-in: ${origin()}/book?source=pt_accountability`
+                        : spec.title + " (" + sessionMinutes + " minutes).\nMeet Shannon at the gym reception."
                         + (spec === OFFERS.full ? "\nShannon will arrange your separate 15-minute accountability check-in." : ""),
                     ...(buffer ? {} : { reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 10 }] } }),
                     start: { dateTime: buffer ? sessionEnd : row.starts_at, timeZone: "Australia/Sydney" },
@@ -218,8 +234,8 @@ export function createTweedCheckout(deps: {
                 text: labelFor(offer, bookings.length) + " for " + clean(first.name, 120)
                     + (meta.tweed_contact_phone ? "\nPhone: " + meta.tweed_contact_phone : "")
                     + (referralLabel ? "\nBooking link: " + referralLabel : "")
-                    + (offer !== "full" ? "" : weeklyVisit(first)
-                        ? "\nWeekly PT: 45 minutes of training. Arrange the separate 20-minute accountability check-in with this client."
+                    + (offer !== "full" ? "" : meta.pt_terms === "pt45_check20"
+                        ? "\nPT: 45 minutes of training. Confirm the separate 20-minute accountability check-in with this client."
                         : "\nArrange the 15-minute accountability check-in with this client.")
                     + "\n\n" + bookings.map(b => dateLabel(b.starts_at)).join("\n")
                     + "\nNSW local time. The sessions are in your Google Calendar.\n\n" + LOCATION,
@@ -248,7 +264,9 @@ export function createTweedCheckout(deps: {
         if (suppliedSession && suppliedSession !== meta.tweed_checkout) return { status: "unavailable" };
         if (meta.tweed_state === "held") {
             const session = await stripe().checkout.sessions.retrieve(meta.tweed_checkout);
-            if (!paymentMatches(session, batch, meta.tweed_checkout, amountFor(offer, weekly ? meta.tweed_weekly_count : bookings.length), weekly)) throw Error("Invalid Tweed payment");
+            const initialAmount = amountFor(offer, weekly ? meta.tweed_weekly_count : bookings.length)
+                + (weekly && meta.paid_agreement === WEEKLY_TERMS ? ONBOARDING : 0);
+            if (!paymentMatches(session, batch, meta.tweed_checkout, initialAmount, weekly)) throw Error("Invalid Tweed payment");
             if (session.status === "expired" && session.payment_status === "unpaid") {
                 await patch(path, { status: "cancelled" });
                 return { status: "expired" };
@@ -261,7 +279,7 @@ export function createTweedCheckout(deps: {
                 const invoiceId = session.invoice || subscription.latest_invoice;
                 if (!INVOICE.test(invoiceId) || subscription.metadata?.purpose !== billingMarker || subscription.metadata?.tweed_batch !== batch) throw Error("Weekly membership mismatch");
                 const invoice = await stripe().invoices.retrieve(invoiceId);
-                if (invoice.status !== "paid" || invoice.amount_paid !== amountFor("full", meta.tweed_weekly_count) || invoice.currency !== "aud" || invoice.customer !== session.customer) throw Error("Weekly initial invoice is not paid");
+                if (invoice.status !== "paid" || invoice.amount_paid !== initialAmount || invoice.currency !== "aud" || invoice.customer !== session.customer) throw Error("Weekly initial invoice is not paid");
                 membership = { tweed_subscription: session.subscription, tweed_customer: session.customer, tweed_invoice: invoiceId };
             }
             // Keep PT contact details out of the phone-call reminder queue.
@@ -344,12 +362,15 @@ export function createTweedCheckout(deps: {
         if (!member) return json({ error: "invalid_booking_link" }, 404);
         if (member.status === "review") return json({ error: "contact_shannon" }, 409);
 
+        const currentTerms = (await store("balance_bookings?select=id&metadata->>tweed_batch=eq." + id
+            + "&metadata->>tweed_weekly_signup=eq.true&metadata->>pt_terms=eq.pt45_check20&limit=1") as Row[]).length > 0;
         if (req.method === "GET") {
             const credits = await store("tweed_weekly_credits?member_id=eq." + id + "&revoked=eq.false&select=week_no,seat") as Row[];
             const reservations = await store("tweed_weekly_reservations?member_id=eq." + id + "&select=week_no,seat,balance_bookings(starts_at,status,calendar_event_id)&order=week_no.desc") as Row[];
             const booked = new Set(reservations.map(row => row.week_no + "/" + row.seat));
             const unused = credits.filter(row => !booked.has(row.week_no + "/" + row.seat));
             return json({
+                mainMinutes: currentTerms ? 45 : 60, checkinMinutes: currentTerms ? 20 : 15,
                 mainCredits: unused.filter(row => row.seat === 1).length,
                 extraCredits: unused.filter(row => row.seat > 1).length,
                 firstDate: member.first_visit_date, weeklyCount: member.sessions_per_week,
@@ -368,7 +389,7 @@ export function createTweedCheckout(deps: {
         if (!Array.isArray(visits) || visits.length < 1 || visits.length > 5 || visits.some(v => !v || !["full","followup"].includes(v.kind) || typeof v.start !== "string" || v.start.length !== 24)
             || new Set(visits.map(v => v.start)).size !== visits.length) return json({ error: "invalid_request" }, 400);
         const offers = [...new Set<Offer>(visits.map(v => v.kind))];
-        const current = await Promise.all(offers.map(deps.slots));
+        const current = await Promise.all(offers.map(kind => deps.slots(kind, kind === "full" && !currentTerms)));
         if (current.some(data => !data.calendarConnected)) return json({ error: "calendar_unavailable" }, 503);
         const matches = visits.map(visit => {
             const slot = current[offers.indexOf(visit.kind)].slots.find(slot => slot.start === visit.start);
@@ -418,7 +439,9 @@ export function createTweedCheckout(deps: {
             if (!member) throw Error("Weekly initial checkout pending reconciliation");
             if (event.type === "invoice.payment_failed") return sendBillingNotice(event, member);
             const invoice = await stripe().invoices.retrieve(data.id);
-            const item = invoice.lines?.data?.find((line: Row) => (line.pricing?.price_details?.price || line.price?.id) === weeklyPrice("full"));
+            const item = invoice.lines?.data?.find((line: Row) => parent.metadata.paid_agreement === WEEKLY_TERMS
+                ? line.amount === OFFERS.full.amount && line.quantity === 1 && line.parent?.type === "subscription_item_details"
+                : (line.pricing?.price_details?.price || line.price?.id) === weeklyPrice("full"));
             if (!item?.period?.start || invoice.status !== "paid" || invoice.currency !== "aud"
                 || invoice.amount_paid !== amountFor("full", member.sessions_per_week)
                 || invoice.parent?.subscription_details?.subscription !== member.stripe_subscription_id
@@ -494,5 +517,5 @@ export function createTweedCheckout(deps: {
             if (outcomes.some(v => v.status === "rejected")) console.warn("[tweed] checkout reconciliation incomplete");
         }
     }
-    return { enabled, weeklyEnabled, start, status, webhook, recover, memberBooking };
+    return { writeCalendarEvent, enabled, weeklyEnabled, start, status, webhook, recover, memberBooking };
 }

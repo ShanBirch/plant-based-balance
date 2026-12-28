@@ -540,3 +540,11 @@ html[data-bio-theme="light"] .booking-outside-panel > p,
 html[data-bio-theme="light"] .booking-outside-toggle small {
     color: #334155;
 }
+@media (min-width: 744px) and (max-width: 1366px) {
+    body .booking-card :is(button,select,input), body .tweed-form :is(button,select,input), body .booking-start-option { min-height: 48px; }
+    body .card .tweed-price-row p, body .tweed-form small, body .booking-start-option span { font-size: 1rem; line-height: 1.45; }
+    body .tweed-form .tweed-price-row { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+    body .tweed-form #tweed-price { font-size: 1.2rem; }
+    body .tweed-form .shared-booking-times { gap: 10px; }
+    html body.booking-page .page-shell { padding-bottom: max(34px,env(safe-area-inset-bottom,0px)); }
+}

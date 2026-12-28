@@ -100,23 +100,38 @@ async function activeMainSubscription(user) {
 
 async function createPtCheckout({ stripeKey, user, origin, booking, addonType, nativeApp }) {
     const isUpgrade = addonType === ZOOM_PT_1_UPGRADE;
-    const unitAmount = isUpgrade ? 12500 : 7500;
+    // Price only the selected new slot. Existing agreements and already-reserved slots keep their terms.
+    const current = booking.metadata.pt_terms === 'pt45_check20';
+    const minutes = current ? 45 : 30;
+    if (Date.parse(booking.ends_at) - Date.parse(booking.starts_at) !== minutes * 60000) {
+        throw new Error('The reserved time does not match this offer. Please contact Shannon before paying.');
+    }
+    const unitAmount = isUpgrade ? 12500 : current ? 9000 : 7500;
     const previous = isUpgrade ? await activeMainSubscription(user) : null;
+    if (current && isUpgrade && user.stripe_customer_id) {
+        // Existing billing must be changed through the reviewed, future-dated switch flow.
+        throw new Error('Open Manage membership to review a Zoom change after your current agreement. No payment was taken.');
+    }
     const params = new URLSearchParams();
     params.set('mode', 'subscription');
     if (user.stripe_customer_id) params.set('customer', user.stripe_customer_id);
     else params.set('customer_email', user.email);
     params.set('line_items[0][price_data][currency]', 'aud');
     params.set('line_items[0][price_data][product_data][name]', isUpgrade ? 'Balance Zoom PT 1' : 'Balance extra Zoom PT session');
-    params.set('line_items[0][price_data][product_data][description]', isUpgrade
+    params.set('line_items[0][price_data][product_data][description]', current
+        ? (isUpgrade ? 'One weekly 45-minute 1:1 Zoom PT session plus a separate 20-minute accountability check-in, app access, programming and food guidance.'
+            : 'One additional recurring 45-minute 1:1 Zoom PT session each week.')
+        : isUpgrade
         ? 'One recurring 30-minute 1:1 Zoom PT session each week, including Balance app access, programming, food guidance and weekly check-ins.'
         : 'One additional recurring 30-minute 1:1 Zoom PT session each week.');
     params.set('line_items[0][price_data][unit_amount]', String(unitAmount));
     params.set('line_items[0][price_data][recurring][interval]', 'week');
     params.set('line_items[0][quantity]', '1');
-    params.set('custom_text[submit][message]', isUpgrade
+    params.set('custom_text[submit][message]', isUpgrade && current
+        ? 'AU$125.00 weekly replaces your current coaching subscription after payment. Minimum 12 weekly payments (AU$1,500 total). No repeat onboarding fee. Then weekly until cancelled.'
+        : isUpgrade
         ? 'AU$125.00 is your total weekly Zoom PT 1 payment. It replaces your current coaching subscription after payment and begins with a six-week initial block.'
-        : 'AU$75.00 is billed weekly for one additional recurring Zoom PT session until cancelled.');
+        : `AU$${(unitAmount / 100).toFixed(2)} is billed weekly for one additional recurring ${minutes}-minute Zoom PT session until cancelled.`);
     params.set('success_url', nativeApp ? 'https://balanceneurosciencefitness.com/checkout-return.html?status=complete' : `${origin}/dashboard.html?accountability_addon=${encodeURIComponent(addonType)}&checkout=success`);
     params.set('cancel_url', nativeApp ? 'https://balanceneurosciencefitness.com/checkout-return.html' : `${origin}/dashboard.html?accountability_addon=${encodeURIComponent(addonType)}&checkout=cancelled`);
     const metadata = {
@@ -126,11 +141,15 @@ async function createPtCheckout({ stripeKey, user, origin, booking, addonType, n
         balance_user_id: user.id,
         checkout_email: user.email || '',
         booking_id: booking.id,
+        pt_terms: current ? 'pt45_check20' : 'legacy',
+        pt_minutes: minutes,
+        weekly_amount_minor: unitAmount,
         recurring_starts_at: booking.starts_at,
         recurring_ends_at: booking.ends_at,
         previous_subscription_id: previous?.stripe_subscription_id || '',
         replaces_current_coaching: isUpgrade ? 'true' : 'false',
-        commitment_weeks: isUpgrade ? '6' : '',
+        commitment_weeks: isUpgrade ? (current ? '12' : '6') : '',
+        ...(current && isUpgrade ? {paid_agreement:'zoom_pt_existing_change_12w', cancellation_notice_days:'0'} : {}),
     };
     Object.entries(metadata).forEach(([key, value]) => {
         params.set(`metadata[${key}]`, String(value || ''));
@@ -138,7 +157,7 @@ async function createPtCheckout({ stripeKey, user, origin, booking, addonType, n
     });
     const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${stripeKey}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: { 'Idempotency-Key': 'balance-pt-' + booking.id, Authorization: `Bearer ${stripeKey}`, 'Content-Type': 'application/x-www-form-urlencoded' },
         body: params,
     });
     const payload = await response.json().catch(() => ({}));
@@ -167,6 +186,9 @@ exports.handler = async (event) => {
         const stripeKey = process.env.STRIPE_SECRET_KEY;
         if (!stripeKey) throw new Error('Secure checkout is temporarily unavailable.');
         const ptAddon = addons.find(addon => addon === ZOOM_PT_1_UPGRADE || addon === EXTRA_ZOOM_PT);
+        if (ptAddon === ZOOM_PT_1_UPGRADE && !bookingId) {
+            return json(200, { ok: true, review_membership: true, message: 'Review your Zoom change in Manage membership.' });
+        }
         if (ptAddon && !bookingId) {
             return json(200, {
                 ok: true,
@@ -175,6 +197,7 @@ exports.handler = async (event) => {
         }
         if (ptAddon) {
             const booking = await loadBookedPtSlot({ user, bookingId, addonType: ptAddon });
+            if (ptAddon === ZOOM_PT_1_UPGRADE && booking.metadata?.pt_terms) return json(409, {error:"Review your Zoom change in Manage membership."});
             const checkoutUrl = await createPtCheckout({ stripeKey, user, origin: siteOrigin(event), nativeApp: /FitGotchi-Native/i.test(event.headers?.['user-agent'] || ''), booking, addonType: ptAddon });
             return json(200, { ok: true, checkout_url: checkoutUrl });
         }

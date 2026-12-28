@@ -5,6 +5,7 @@ type ReminderBooking = {
     starts_at?: unknown;
     phone?: unknown;
     call_type?: unknown;
+    metadata?: {source?:string};
     timezone?: unknown;
 };
 
@@ -101,7 +102,7 @@ export default async function bookingSmsReminders(): Promise<void> {
     const earliest = new Date(now + (REMINDER_LEAD_MINUTES - REMINDER_EARLY_MINUTES) * 60_000).toISOString();
     const latest = new Date(now + (REMINDER_LEAD_MINUTES + REMINDER_LATE_MINUTES) * 60_000).toISOString();
     const candidates = await supabaseRequest(
-        `balance_bookings?select=id,starts_at,phone,call_type,timezone&status=eq.confirmed&phone=not.is.null&sms_reminder_sent_at=is.null&sms_reminder_claimed_at=is.null&starts_at=gte.${encodeURIComponent(earliest)}&starts_at=lt.${encodeURIComponent(latest)}&order=starts_at.asc&limit=${MAX_REMINDERS_PER_RUN}`
+        `balance_bookings?select=id,starts_at,phone,call_type,timezone,metadata&status=eq.confirmed&phone=not.is.null&sms_reminder_sent_at=is.null&sms_reminder_claimed_at=is.null&starts_at=gte.${encodeURIComponent(earliest)}&starts_at=lt.${encodeURIComponent(latest)}&order=starts_at.asc&limit=${MAX_REMINDERS_PER_RUN}`
     ) as ReminderBooking[];
 
     for (const candidate of candidates) {
@@ -115,7 +116,7 @@ export default async function bookingSmsReminders(): Promise<void> {
         const zone = timeZone(booking.timezone);
         const sent = await sendBookingSms({
             to: String(booking.phone || ""),
-            body: `Balance reminder: Your ${callTypeLabel(booking.call_type)} with Shannon is in about 2 hours, ${dateTimeLabel(startsAt, zone)}. Check your calendar invite for the details.`,
+            body: `Balance reminder: Your ${booking.metadata?.source === "member_local_pt" ? "PT at Snap Fitness Tweed South" : callTypeLabel(booking.call_type)} with Shannon is in about 2 hours, ${dateTimeLabel(startsAt, zone)}. Check your calendar invite for the details.`,
         });
 
         if (sent) await completeReminder(id);

@@ -72,6 +72,11 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
     const cards = Object.fromEntries([...html.matchAll(/<article id="(zoom|online|face-to-face)"[\s\S]*?<\/article>/g)].map(match=>[match[1],match[0]]));
     assert.deepEqual(Object.keys(cards), ['face-to-face','online','zoom']);
     assert.deepEqual([...html.matchAll(/data-offer="(zoom|online|face-to-face)"/g)].map(match => match[1]), Object.keys(cards));
+    for (const [mode,panel] of Object.entries(cards)) {
+        assert.equal(panel.split('A$99 one-time onboarding').length-1,3);
+        assert.equal(panel.split(mode==='online'?'A$174 initially':'A$224 initially').length-1,3);
+        assert.equal(panel.split(mode==='online'?'A$999 minimum total':'A$1,599 minimum total').length-1,3);
+    }
     const pt = cards['face-to-face'];
     assert.match(pt, /Snap Fitness Tweed South[\s\S]*?Keen to get started\?[\s\S]*?Claim your first two sessions for <strong>\$75 AUD<\/strong>[\s\S]*?Two 45-minute sessions from 4 January 2027[\s\S]*?href="\/book-now#intro"/);
     assert.equal(pt.match(/\$75/g).length, 1);
@@ -103,14 +108,14 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
         for (const [, option] of options) {
             assert.match(option, /Personalised meal plan[\s\S]*Balance app access/);
             if (mode === 'online') {
-                assert.match(option, /A\$75<\/strong> per week[\s\S]*updated weekly[\s\S]*Weekly voice-note check-in[\s\S]*13 weekly payments[\s\S]*A\$975 minimum/);
+                assert.match(option, /A\$75<\/strong> per week[\s\S]*12 weekly payments[\s\S]*A\$999 minimum[\s\S]*updated weekly[\s\S]*Weekly voice-note check-in/);
             } else {
                 assert.match(option, /A\$125<\/strong> per week[\s\S]*45-minute live Zoom PT session each week[\s\S]*20-minute accountability check-in each week[\s\S]*Extra Zoom sessions <strong>A\$90 each/);
             }
         }
     }
     assert.match(cards.zoom, /href="\/book\?source=zoom_pt&amp;offer=zoom"/);
-    assert.match(cards.online, /Weekly voice-note check-in[\s\S]*?13 weekly payments[\s\S]*?href="\/online-coaching\.html"/);
+    assert.match(cards.online, /12 weekly payments[\s\S]*?Weekly voice-note check-in[\s\S]*?href="\/online-coaching\.html"/);
     assert.doesNotMatch(html, /free.challenge|four-week|home_pt|\$120/i);
     assert.doesNotMatch(html, /Included with online and Zoom coaching/);
 });

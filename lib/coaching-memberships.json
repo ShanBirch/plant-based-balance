@@ -21,9 +21,10 @@
     "plan": "standard_voice_coaching_weekly",
     "checkinFormat": "voice",
     "calls": 0,
-    "minimumWeeks": 13,
-    "termsVersion": "standard_voice_7500_13w_20261101_v1",
-    "renewal": "weekly"
+    "minimumWeeks": 12,
+    "termsVersion": "standard_voice_7500_12w_99_20261227_v2",
+    "renewal": "weekly",
+    "onboarding": 9900
   },
   {
     "key": "zoom",
@@ -34,8 +35,9 @@
     "plan": "standard_zoom_coaching_weekly",
     "checkinFormat": "voice",
     "calls": 1,
-    "minimumWeeks": 13,
-    "termsVersion": "standard_zoom_12500_13w_20261101_v1",
-    "renewal": "weekly"
+    "minimumWeeks": 12,
+    "termsVersion": "standard_zoom_12500_12w_99_20261227_v2",
+    "renewal": "weekly",
+    "onboarding": 9900
   }
 ]

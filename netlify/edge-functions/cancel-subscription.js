@@ -76,7 +76,7 @@ function subscriptionSummary(subscription, nowSeconds = Math.floor(Date.now() / 
         estimatedCancellationAt: scheduledAt || timing.effectiveAt,
         pauseUntil: pauseUntil > nowSeconds ? pauseUntil : null,
         pauseUsedAt,
-        pauseAvailable: !['balance_learn_weekly','standard_text_coaching_weekly','standard_voice_coaching_weekly','standard_zoom_coaching_weekly'].includes(subscription.metadata?.balance_plan) && !pauseUsedAt && !scheduledAt && !(pauseUntil > nowSeconds),
+        pauseAvailable: subscription.metadata?.balance_plan !== 'standard_local_coaching_weekly' && subscription.metadata?.paid_agreement !== 'zoom_pt_existing_change_12w' && !['balance_learn_weekly','standard_text_coaching_weekly','standard_voice_coaching_weekly','standard_zoom_coaching_weekly'].includes(subscription.metadata?.balance_plan) && !pauseUsedAt && !scheduledAt && !(pauseUntil > nowSeconds),
     };
 }
 
@@ -190,7 +190,10 @@ export default async (request) => {
             } else {
                 params.set("cancel_at", String(timing.effectiveAt));
             }
-            params.set("proration_behavior", "create_prorations");
+            // New weekly agreements end on the paid boundary without a partial-week charge.
+            params.set("proration_behavior", timing.commitmentWeeks === 12 &&
+                (subscription.metadata?.onboarding_minor === "9900" || subscription.metadata?.paid_agreement === "zoom_pt_existing_change_12w")
+                ? "none" : "create_prorations");
             params.set("metadata[cancellation_requested_at]", requestedAt);
             params.set("metadata[cancellation_request_source]", "balance_self_service");
             params.set("metadata[cancellation_effective_at]", new Date(timing.effectiveAt * 1000).toISOString());

@@ -24,6 +24,7 @@ const META_PREVIEW_PURCHASE_MESSAGE = "You're in 🙌 Your Balance Learn pass is
 const META_PREVIEW_PURCHASE_DELAY_MS = 60 * 1000;
 
 function subscriptionOfferDetails(plan) {
+    if(plan==='standard_local_coaching_weekly')return {productName:'Tweed South PT',subtype:'selfserve_coaching_sale',recurringInterval:'week',commitmentWeeks:12,checkinsPerWeek:'1',callsPerWeek:'1',needsYouReason:'selfserve_coaching_setup'};
     if(['standard_voice_coaching_weekly','standard_zoom_coaching_weekly'].includes(plan))return {productName:plan==='standard_zoom_coaching_weekly'?'Zoom coaching':'Voice support',subtype:'selfserve_coaching_sale',recurringInterval:'week',commitmentWeeks:13,checkinsPerWeek:'1',callsPerWeek:plan==='standard_zoom_coaching_weekly'?'1':'0',needsYouReason:'selfserve_coaching_setup'};
     if(plan==='standard_text_coaching_weekly')return {productName:'Programming & Nutrition, weekly text review',subtype:'standard_text_membership_sale',recurringInterval:'week',commitmentWeeks:13,checkinsPerWeek:'1',callsPerWeek:'0',needsYouReason:'standard_text_membership_setup'};
     if (plan === "organic_coaching_continuation_weekly") return { productName:"Optional organic coaching continuation", subtype:"organic_continuation_sale", recurringInterval:"week", commitmentWeeks:0, checkinsPerWeek:"1", callsPerWeek:"0", needsYouReason:"organic_continuation_sale" };
@@ -479,6 +480,16 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
     if(isManagedCoachingSubscription(subscription)&&ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status)) {
         const paidInvoice=invoice|| (subscription.latest_invoice ? await stripe.invoices.retrieve(normalizeStripeId(subscription.latest_invoice)) : null);
         if(paidInvoice?.status!=='paid')return null;
+        const m=subscription.metadata || {};
+        if (m.agreement_id && m.onboarding_minor === '9900' && !m.membership_change_source) {
+            const tier = ({standard_local_coaching_weekly:'local',standard_voice_coaching_weekly:'voice',standard_zoom_coaching_weekly:'zoom'})[m.balance_plan];
+            const docs = await supabaseRequest('balance_signed_coaching?select=document&id=eq.'+encodeURIComponent(m.agreement_id)+'&user_id=eq.'+encodeURIComponent(m.user_id));
+            const doc = docs?.[0]?.document;
+            if (!tier || doc?.tier!==tier || doc.style!==m.training_style || doc.termsVersion!==m.paid_agreement ||
+                (paidInvoice.billing_reason==='subscription_create' && (paidInvoice.currency!=='aud'||paidInvoice.amount_paid!==firstSubscriptionPrice(subscription).unit_amount+9900))) {
+                throw Object.assign(Error('Signed coaching invoice needs review'),{standardTextMembership:true});
+            }
+        }
     }
     subscription = await ensureLearnBillingSchedule(stripe, subscription);
 
@@ -518,6 +529,7 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
         last_event_id: stripeEvent.id,
         last_event_type: stripeEvent.type,
         raw_summary: {
+            agreement_id: metadata.agreement_id || null,
             customer_email: email || null,
             commitment_weeks: Number(metadata.commitment_weeks || 0) || null,
             commitment_label: cleanString(metadata.commitment_label, 100) || null,
@@ -604,6 +616,8 @@ async function recordAccountabilityAddonPurchase({ subscription, invoice, sessio
     const coachId = Array.isArray(coaches) ? coaches[0]?.coach_id : null;
     if (!coachId) return;
     const isExtraPt = metadata.addon_type === 'extra_zoom_pt';
+    const currentPt = metadata.pt_terms === 'pt45_check20';
+    const extraPrice = currentPt ? 90 : 75;
     await supabaseRequest('coach_alerts', {
         method: 'POST',
         prefer: 'return=minimal',
@@ -617,7 +631,7 @@ async function recordAccountabilityAddonPurchase({ subscription, invoice, sessio
                 ? `${client?.name || 'Client'} added an extra weekly Zoom PT session`
                 : `${client?.name || 'Client'} added an extra voice check-in`,
             description: isExtraPt
-                ? 'AU$75/week payment received. Their recurring 30-minute Zoom PT time is booked in.'
+                ? `AU$${extraPrice}/week payment received. Their recurring ${currentPt ? 45 : 30}-minute Zoom PT time is booked in.`
                 : 'AU$25/week payment received. Add the mid-week accountability voice check-in to their coaching rhythm.',
             status: 'pending',
             data: {
@@ -625,7 +639,7 @@ async function recordAccountabilityAddonPurchase({ subscription, invoice, sessio
                 operator_queue: 'needs_you',
                 needs_you_required: true,
                 addon_type: isExtraPt ? 'extra_zoom_pt' : 'voice_checkin',
-                weekly_price_aud: isExtraPt ? 75 : 25,
+                weekly_price_aud: isExtraPt ? extraPrice : 25,
                 stripe_subscription_id: subscription.id,
                 stripe_customer_id: normalizeStripeId(subscription.customer),
                 week_start: cleanString(metadata.week_start, 10) || null,
@@ -674,6 +688,7 @@ function buildSubscriptionSaleAlert({ adminId, syncResult, stripeEvent, subscrip
     const idempotencyKey = `subscription_sale:${subscription.id}`;
     const plan = payload.subscription_plan || "starter_weekly";
     const offer = subscriptionOfferDetails(plan);
+    if (subscription.metadata?.commitment_weeks === '12') offer.commitmentWeeks = 12;
     const createdAt = new Date().toISOString();
 
     return {
@@ -684,20 +699,24 @@ function buildSubscriptionSaleAlert({ adminId, syncResult, stripeEvent, subscrip
         alert_type: "subscription_sale",
         priority: "urgent",
         title: `New sale: ${clientName}`,
-        description: `${clientName} bought ${offer.productName} (${amountDisplay}/${offer.recurringInterval}${offer.commitmentWeeks ? `, ${offer.commitmentWeeks}-week initial term` : ""}).`,
+        description: subscription.metadata?.onboarding_minor === "9900"
+            ? `${clientName} bought ${offer.productName} (${formatMoney(firstSubscriptionPrice(subscription).unit_amount, currency)}/week, A$99 onboarding once, 12 weekly payments).`
+            : `${clientName} bought ${offer.productName} (${amountDisplay}/${offer.recurringInterval}${offer.commitmentWeeks ? `, ${offer.commitmentWeeks}-week initial term` : ""}).`,
         suggested_message: null,
         status: "pending",
         data: {
             subtype: offer.subtype,
             sale_made: true,
             product_name: offer.productName,
+            training_style: subscription.metadata?.training_style || null,
+            agreement_id: subscription.metadata?.agreement_id || null,
             amount_minor: amountMinor,
             amount_display: amountDisplay,
             currency,
             recurring_interval: offer.recurringInterval,
             commitment_weeks: offer.commitmentWeeks || null,
             checkins_per_week: offer.checkinsPerWeek,
-            ...(isSelfServeCoachingSubscription(subscription)?{checkin_format:subscription.metadata.checkin_format||'text',meal_plan:'included',programme_updates:'weekly',setup_review_required:true,setup_checklist:['Review account setup and suitability','Confirm a video-backed programme and meal plan',subscription.metadata.checkin_format==='voice'?'Weekly voice-note check-in'+(subscription.metadata.calls_per_week==='1'?'; one weekly 45-minute Zoom PT session':''):'Weekly text check-in']} : {}),
+            ...(isSelfServeCoachingSubscription(subscription)?{checkin_format:subscription.metadata.checkin_format||'text',meal_plan:'included',programme_updates:'weekly',setup_review_required:true,setup_checklist:['Review account setup and suitability','Confirm a video-backed programme and meal plan',plan==='standard_local_coaching_weekly'?'Arrange weekly 45-minute in-person PT and separate 20-minute check-in':subscription.metadata.calls_per_week==='1' && subscription.metadata.commitment_weeks==='12'?'Weekly 45-minute Zoom PT and separate 20-minute check-in':subscription.metadata.checkin_format==='voice'?'Weekly voice-note check-in'+(subscription.metadata.calls_per_week==='1'?'; one weekly 45-minute Zoom PT session':''):'Weekly text check-in']} : {}),
             calls_per_week: offer.callsPerWeek,
             email: email || null,
             user_id: clientId,

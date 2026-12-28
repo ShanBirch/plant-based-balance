@@ -50,7 +50,7 @@ test('busy periods and minimum notice remove overlapping calls',()=>{
  const slots=buildSlotsForDate(settings,'2026-09-14',[{start:'2026-09-13T22:30:00Z',end:'2026-09-13T23:30:00Z'}],new Date('2026-09-12T22:00:00Z'));
  assert.equal(slots.length,5);assert.equal(slots[0].start,'2026-09-14T00:00:00.000Z');
 });
-test('outside-hours submission is refused, and PT retains its 30-minute slot length',async()=>{
+test('outside-hours submission is refused, and PT and separate accountability use their own slot lengths',async()=>{
  const savedFetch=globalThis.fetch; const savedNetlify=globalThis.Netlify;
  globalThis.Netlify={env:{get:n=>n==='SUPABASE_URL'?'https://test.invalid':n==='SUPABASE_SERVICE_ROLE_KEY'?'test-key':''}};
  globalThis.fetch=async url=>Response.json(String(url).includes('balance_booking_settings')?[settings]:[]);
@@ -60,6 +60,14 @@ test('outside-hours submission is refused, and PT retains its 30-minute slot len
  const normal=await (await handler(new Request('https://balance.test/api/booking'))).json();
  const pt=await (await handler(new Request('https://balance.test/api/booking?source=weekly_checkin_pt'))).json();
  const first=await (await handler(new Request('https://balance.test/api/booking?source=first_pt_session'))).json();
- assert.equal(first.durationMinutes,30);assert.equal(normal.durationMinutes,60);assert.equal(pt.durationMinutes,30);
+ const checkin=await (await handler(new Request('https://balance.test/api/booking?source=pt_accountability'))).json();
+ assert.equal(checkin.durationMinutes,20);
+ for(const source of ['member_local_pt','member_zoom_pt']){
+  const get=await handler(new Request('https://balance.test/api/booking?source='+source));
+  assert.equal((await get.json()).durationMinutes,45);
+  const denied=await handler(new Request('https://balance.test/api/booking',{method:'POST',body:JSON.stringify({source,name:'Test',email:'test@example.com',phone:'0400000000',startsAt:'2027-01-08T00:00:00Z'})}));
+  assert.equal(denied.status,403);
+ }
+ assert.equal(first.durationMinutes,45);assert.equal(normal.durationMinutes,60);assert.equal(pt.durationMinutes,45);
  }finally{globalThis.fetch=savedFetch;globalThis.Netlify=savedNetlify;}
 });

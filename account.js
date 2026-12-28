@@ -28,7 +28,10 @@
  async function loadMembership(){
   const host=el('membership-options');host.textContent='Loading membership options…';
   try{const data=await api();host.replaceChildren();if(!data.subscriptions.length)add(host,'p',data.message||'No active Stripe membership was found. Contact Shannon if you need help linking your plan.');
-   if(!data.subscriptions.some(s=>s.options?.length)) {
+   if(!data.subscriptions.length){
+    const link=add(host,'a','Choose your training style and review new client pricing','account-button');
+    link.href='/coaching';
+   } else if(!data.subscriptions.some(s=>s.options?.length)) {
     add(host,'h3','Explore coaching commitments');
     for(const p of data.catalog || []) {const row=add(host,'div','','membership-option');add(row,'h3',p.name);add(row,'p',money(p.unitAmount)+' / week · '+p.commitmentWeeks+'-week minimum');add(row,'p',p.disclosure);}
     const help=add(host,'a','Ask Shannon to arrange my change','account-link');help.href='mailto:shannon@balanceneurosciencefitness.com?subject=Membership%20change';

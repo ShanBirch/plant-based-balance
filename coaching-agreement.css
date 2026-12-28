@@ -1,0 +1,24 @@
+main { width:min(100%,900px); margin:auto; padding: max(52px,calc(env(safe-area-inset-top,0px) + 12px)) max(18px,env(safe-area-inset-right,0px)) max(52px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px)); }
+[hidden] { display:none!important }
+nav,.actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px }
+nav { margin-bottom:24px }
+nav a,footer a { display:inline-flex; align-items:center; min-height:46px }
+.public-coaching h1 { font-size:clamp(1.9rem,5vw,3rem) }
+article,form,section,#access { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:clamp(16px,4vw,36px); margin-block:20px; overflow-wrap:anywhere }
+article h3 { margin:18px 0 4px }
+article p { margin:4px 0 12px }
+article .rate { color:var(--secondary); font-size:1.15rem; font-weight:700; border-bottom:1px solid var(--border); padding-block:10px }
+label,button,input { font:inherit; font-weight:600 }
+input:not([type=checkbox]),button { min-height:48px; padding:10px 14px; background:white; color:var(--text-main); border:1px solid var(--secondary); border-radius:12px }
+input:not([type=checkbox]) { width:100%; margin-top:6px }
+.accept { display:flex; align-items:flex-start; gap:12px; margin-block:20px }
+input[type=checkbox] { flex:0 0 24px; width:24px; height:24px; accent-color:#735313 }
+canvas { width:100%; height:auto; background:white; border:1px solid var(--border); border-radius:14px; display:block; margin-bottom:16px }
+#pad { touch-action:none; cursor:crosshair }
+button { cursor:pointer }
+button:disabled { opacity:.6 }
+#issue { color:#8a2c1a }
+#pay { text-align:center; scroll-margin-top:max(52px,env(safe-area-inset-top,0px)) }
+#qr svg { display:block; width:min(100%,430px); height:auto; margin:16px auto; background:white }
+footer { margin-top:20px }
+@media print { nav,footer,form,#pay,#print,#access,#status { display:none!important } main,article { padding:0; border:none } article { break-after:page } canvas { max-width:360px } }

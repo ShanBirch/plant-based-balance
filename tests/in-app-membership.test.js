@@ -1,14 +1,15 @@
+const {documentFor,local}=require('../netlify/functions/_lib/coaching-agreement');
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const plans=require('../lib/coaching-memberships.json');
 function harness(opts={}){const calls=[];let tier='text';class Stripe{constructor(){this.prices={retrieve:async id=>{const p=plans.find(p=>p.price===id);return {active:true,product:p.product,unit_amount:opts.badPrice?1:p.amount,currency:'aud',tax_behavior:'inclusive',recurring:{interval:'week',interval_count:1}};}};this.subscriptions={list:async()=>({data:opts.subscriptions||[]})};this.subscriptionSchedules={retrieve:async()=>({})};this.checkout={sessions:{retrieve:async()=>({id:'old',status:opts.oldComplete?'complete':'open'}),expire:async id=>calls.push({expired:id}),create:async params=>{calls.push({checkout:params});return {id:'new-checkout',url:'https://checkout.stripe.com/fake'};}}};}}
-const query=async(path,options)=>{calls.push({path,options});if(path.startsWith('users?'))return [{id:'own',is_test_account:!!opts.qa,subscription_status:'free',...(opts.subscriptions?{stripe_customer_id:'cus_own'}:{})}];if(path.startsWith('balance_free_starters'))return opts.free||opts.expiredFree&&!path.includes('ends_at=gt.')?[{ends_at:opts.expiredFree?'2026-10-01':'2026-12-01'}]:[];if(path.startsWith('coach_clients'))return opts.relationship?[{id:'rel'}]:[];if(path==='rpc/claim_coaching_checkout')return {claimed:!opts.busy,session_id:opts.old?'old':null};return [];};
-const c={exports:{},process:{env:{SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',STRIPE_SECRET_KEY:'fixture'}},fetch:async()=>({ok:opts.auth!==false,json:async()=>({id:'own',email:'qa@example.test'})}),require:name=>name.includes('client-context')?{supabaseQuery:query}:name.includes('stripe-checkout-client')?Stripe:name==='node:crypto'?{randomUUID:()=> 'lease-own'}:plans};vm.runInNewContext(fs.readFileSync('netlify/functions/coaching-membership.js','utf8'),c);return {calls,handler:c.exports.handler};}
-function event(p,extra={}){return {httpMethod:'POST',headers:{authorization:'Bearer fixture',origin:'https://balanceneurosciencefitness.com'},body:JSON.stringify({tier:p.key,termsVersion:p.termsVersion,paidAgreement:true,...extra})};}
-for(const p of plans)test(p.key+': exact price, inclusions, paid agreement and account binding reach checkout',async()=>{const h=harness({free:true,relationship:true});const r=await h.handler(event(p));assert.equal(r.statusCode,200);const c=h.calls.find(x=>x.checkout).checkout;assert.equal(c.line_items[0].price,p.price);assert.equal(c.client_reference_id,'own');assert.equal(c.subscription_data.metadata.checkin_format,p.checkinFormat);assert.equal(c.subscription_data.metadata.calls_per_week,String(p.calls));assert.equal(c.subscription_data.metadata.commitment_weeks,'13');assert.equal(c.subscription_data.metadata.renewal_policy,'weekly');assert.equal(c.subscription_data.metadata.outreach_enrolment,'none');assert.ok(h.calls.find(x=>x.path==='rpc/finish_coaching_checkout').options.body.p_session_id==='new-checkout');});
+const query=async(path,options)=>{calls.push({path,options});if(path==='balance_signed_coaching')return [{...options.body,signed_at:'2026-12-27T00:00:00Z'}];if(path.startsWith('users?'))return [{id:'own',is_test_account:!!opts.qa,subscription_status:'free',...(opts.subscriptions?{stripe_customer_id:'cus_own'}:{})}];if(path.startsWith('balance_free_starters'))return opts.free||opts.expiredFree&&!path.includes('ends_at=gt.')?[{ends_at:opts.expiredFree?'2026-10-01':'2026-12-01'}]:[];if(path.startsWith('coach_clients'))return opts.relationship?[{id:'rel'}]:[];if(path==='rpc/claim_coaching_checkout')return {claimed:!opts.busy,session_id:opts.old?'old':null};return [];};
+const c={exports:{},process:{env:{SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',STRIPE_SECRET_KEY:'fixture'}},fetch:async()=>({ok:opts.auth!==false,json:async()=>({id:'own',email:'qa@example.test',email_confirmed_at:'2026-12-25'})}),require:name=>name.includes('coaching-agreement')?require('../netlify/functions/_lib/coaching-agreement'):name.includes('client-context')?{supabaseQuery:query}:name.includes('stripe-checkout-client')?Stripe:name==='node:crypto'?{randomUUID:()=> 'lease-own'}:plans};vm.runInNewContext(fs.readFileSync('netlify/functions/coaching-membership.js','utf8'),c);return {calls,handler:c.exports.handler};}
+function event(p,extra={}){return {httpMethod:'POST',headers:{authorization:'Bearer fixture',origin:'https://balanceneurosciencefitness.com'},body:JSON.stringify({tier:p.key,termsVersion:p.termsVersion,paidAgreement:true,...(p.onboarding?{document:documentFor(p.key,'strength'),style:'strength',signer:'Test Client',signature:[[[1,1],[100,60],[148,85]]],requestId:'cd1602a0-cbfb-493c-a792-7a53e9f2764e',electronicConsent:true}:{}),...extra})};}
+for(const p of plans)test(p.key+': exact price, inclusions, paid agreement and account binding reach checkout',async()=>{const h=harness({free:true,relationship:true});const r=await h.handler(event(p));assert.equal(r.statusCode,200);const c=h.calls.find(x=>x.checkout).checkout;assert.equal(c.line_items[0].price,p.price);assert.equal(c.client_reference_id,'own');assert.equal(c.subscription_data.metadata.checkin_format,p.checkinFormat);assert.equal(c.subscription_data.metadata.calls_per_week,String(p.calls));assert.equal(c.subscription_data.metadata.commitment_weeks,String(p.minimumWeeks));assert.equal(c.line_items.length,p.key==='text'?1:2);if(p.key!=='text'){assert.equal(c.line_items[1].price_data.unit_amount,9900);assert.equal(c.line_items[1].price_data.recurring,undefined);assert.equal(c.metadata.minimum_total_minor,p.key==='voice'?'99900':'159900');}assert.equal(c.subscription_data.metadata.renewal_policy,'weekly');assert.equal(c.subscription_data.metadata.outreach_enrolment,'none');assert.ok(h.calls.find(x=>x.path==='rpc/finish_coaching_checkout').options.body.p_session_id==='new-checkout');});
 test('QA can see all three tiers but cannot create live checkout',async()=>{const h=harness({qa:true});const r=await h.handler({httpMethod:'GET',headers:{authorization:'Bearer fixture'}});const d=JSON.parse(r.body);assert.equal(d.catalog.length,3);assert.equal(d.canBuy,false);assert.equal((await h.handler(event(plans[1]))).statusCode,409);assert.equal(h.calls.some(x=>x.checkout),false);});
 for(const [name,opts,extra,status] of [['no consent',{}, {paidAgreement:false},400],['wrong version',{}, {termsVersion:'stale'},400],['wrong price',{badPrice:true},{},503],['concurrent checkout',{busy:true},{},409],['existing paid',{subscriptions:[{id:'existing',status:'active',metadata:{}}]},{},409],['existing written agreement',{relationship:true},{},409]])test(name+' cannot create a new subscription',async()=>{const h=harness(opts);assert.equal((await h.handler(event(plans[0],extra))).statusCode,status);assert.equal(h.calls.some(x=>x.checkout),false);});
 test('switching selections expires the previous unpaid session; completed purchases cannot be duplicated',async()=>{const h=harness({old:true});assert.equal((await h.handler(event(plans[2]))).statusCode,200);assert.equal(h.calls.findIndex(x=>x.expired==='old')<h.calls.findIndex(x=>x.checkout),true);const completed=harness({old:true,oldComplete:true});assert.equal((await completed.handler(event(plans[1]))).statusCode,409);assert.equal(completed.calls.some(x=>x.checkout),false);});
-test('Settings has one in-app Manage entry and preserves nested cancellation',()=>{const html=fs.readFileSync('dashboard.html','utf8');assert.match(html,/<strong>Manage membership<\/strong>/);assert.doesNotMatch(html,/id="settings-cancel-subscription"/);const ui=fs.readFileSync('js/dashboard/pbb-membership.js','utf8');assert.match(ui,/<details name="coaching-plans"/);assert.match(ui,/Payment and cancellation/);assert.doesNotMatch(ui,/\/book\?/);});
+test('Settings has one in-app Manage entry and preserves nested cancellation',()=>{const html=fs.readFileSync('dashboard.html','utf8');assert.match(html,/<strong>Manage membership<\/strong>/);assert.doesNotMatch(html,/id="settings-cancel-subscription"/);const ui=fs.readFileSync('js/dashboard/pbb-membership.js','utf8');assert.match(ui,/<details name="coaching-plans"/);assert.match(ui,/Payment and cancellation/);assert.match(ui,/ptCheckin/);});
 
 test('a shared Stripe customer cannot expose another member subscription or permit a duplicate checkout',async()=>{const h=harness({subscriptions:[{id:'other',status:'active',metadata:{user_id:'another-member'},items:{data:[{price:{unit_amount:12500}}]}}]});const r=JSON.parse((await h.handler({httpMethod:'GET',headers:{authorization:'Bearer fixture'}})).body);assert.deepEqual(r.subscriptions,[]);assert.equal(r.canBuy,false);assert.equal(r.hasBilling,true);assert.equal((await h.handler(event(plans[0]))).statusCode,409);});
 
@@ -23,5 +24,38 @@ test('a cancelled online coaching signup returns to the public Voice offer', asy
     assert.equal(checkout.success_url, 'https://balanceneurosciencefitness.com/online-coaching-welcome.html');
     assert.equal(checkout.subscription_data.metadata.signup_source, 'website_online_coaching');
     assert.equal(checkout.metadata.balance_plan, 'standard_voice_coaching_weekly');
-    assert.match(checkout.custom_text.submit.message, /AUD75\.00.*13 weekly payments \(AUD975\.00 including GST\)/);
+    assert.match(checkout.custom_text.submit.message, /A\$174 today.*12 weekly payments.*A\$999 total/);
+});
+
+test('signed local PT routes a private agreement to one subscription and one onboarding charge',async()=>{
+ const h=harness(),r=await h.handler(event(local));assert.equal(r.statusCode,200);
+ const saved=h.calls.find(x=>x.path==='balance_signed_coaching').options.body;
+ const c=h.calls.find(x=>x.checkout).checkout;
+ assert.equal(saved.user_id,'own');assert.equal(saved.email,'qa@example.test');
+ assert.equal(c.metadata.agreement_id,saved.id);assert.equal(c.metadata.cancellation_notice_days,'30');
+ assert.equal(c.metadata.training_style,'strength');assert.equal(c.line_items.length,2);
+ assert.equal(c.line_items[0].price_data.unit_amount,12500);assert.equal(c.line_items[1].price_data.unit_amount,9900);
+ assert.equal(c.line_items[1].price_data.recurring,undefined);
+});
+test('unsigned, blank, stale, or substituted agreements cannot create checkout',async()=>{
+ for(const change of [{signature:[]},{signature:[[[1,2],[1,2]]]},{electronicConsent:false},{style:'glutes'},{document:null},{termsVersion:'old'}]){
+  const h=harness();assert.equal((await h.handler(event(plans[1],change))).statusCode,400);assert(!h.calls.some(c=>c.checkout));
+ }
+});
+
+test('all nine public links preview exact terms and copies are bound to the authenticated owner',async()=>{
+ const h=harness(),html=fs.readFileSync('coaching.html','utf8');
+ const links=[...html.matchAll(/coaching-agreement.html\?tier=(\w+)&amp;style=(\w+)/g)];
+ assert.equal(new Set(links.map(x=>x[0])).size,9);
+ for(const [,tier,style] of links){
+  const res=await h.handler({httpMethod:'GET',queryStringParameters:{tier,style,preview:'1'}});
+  const doc=JSON.parse(res.body).document;
+  assert.equal(doc.style,style);assert.equal(doc.weekly,tier==='voice'?75:125);
+  assert.equal(doc.clauses.some(([heading])=>heading==='Missed PT sessions'),tier!=='voice');
+ }
+ const e={httpMethod:'GET',queryStringParameters:{copies:'1',user_id:'other'}};
+ assert.equal((await h.handler(e)).statusCode,401);
+ assert.equal((await h.handler({...e,headers:{authorization:'Bearer owner'}})).statusCode,200);
+ assert.match(h.calls.at(-1).path,/user_id=eq.own&/);
+ assert.equal(h.calls.some(c=>c.checkout),false);
 });

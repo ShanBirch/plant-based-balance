@@ -38,7 +38,7 @@ async function renderCheckout(membership, session = { user: { id: 'member' }, ac
 }
 
 test('public checkout explains account restrictions and preserves normal checkout eligibility', async () => {
-    const catalog = [{ key: 'voice', ready: true, termsVersion: 'standard_voice_7500_13w_20261101_v1' }];
+    const catalog = [{ key: 'voice', ready: true, termsVersion: 'standard_voice_7500_12w_99_20261227_v2' }];
     const testAccount = await renderCheckout({ catalog, isTest: true, canBuy: false });
     assert.match(testAccount['coaching-status'].textContent, /test account/);
     assert.equal(testAccount['coaching-switch'].hidden, false);

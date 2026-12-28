@@ -1,7 +1,7 @@
 (() => {
     const endpoint = '/.netlify/functions/coaching-membership';
     // Keep the agreement version paired with the terms displayed on this page.
-    const termsVersion = 'standard_voice_7500_13w_20261101_v1';
+    const termsVersion = 'standard_voice_7500_12w_99_20261227_v2';
     const status = document.getElementById('coaching-status');
     const account = document.getElementById('coaching-account');
     const manage = document.getElementById('coaching-manage');
@@ -77,26 +77,7 @@
     form.addEventListener('submit', async event => {
         event.preventDefault();
         if (button.disabled || !agreement.checked || form.hidden) return;
-        button.disabled = true;
-        agreement.disabled = true;
-        status.textContent = 'Opening secure checkout…';
-
-        try {
-            const result = await request({
-                tier: 'voice',
-                termsVersion,
-                paidAgreement: true,
-                source: 'website_online_coaching'
-            });
-            const checkout = new URL(result.url);
-            if (checkout.origin !== 'https://checkout.stripe.com') throw new Error('Could not open secure checkout. Please try again.');
-            window.trackBalanceEvent?.('checkout_started', { offer: termsVersion, amount_minor: 7500, currency: 'aud' });
-            location.assign(checkout.href);
-        } catch (error) {
-            status.textContent = error.message;
-            button.disabled = false;
-            agreement.disabled = false;
-        }
+        location.assign('/coaching-agreement.html?tier=voice');
     });
 
     window.addEventListener('pageshow', event => {

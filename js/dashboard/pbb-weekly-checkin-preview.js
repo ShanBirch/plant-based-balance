@@ -1352,8 +1352,8 @@
       '      <p class="pbb-wci-addon-title">Add a little more support next week</p>',
       '      <p class="pbb-wci-addon-copy">Choose one optional weekly support upgrade, or keep your current support.</p>',
       '      <label class="pbb-wci-addon-option"><input type="radio" name="accountability_addon" value="voice_checkin"><span><strong>Extra voice-message check-in · $25/week</strong><span>A second mid-week voice check-in to troubleshoot food, training, or routine. Continue to secure payment after sending your check-in.</span></span></label>',
-      '      <label class="pbb-wci-addon-option"><input type="radio" name="accountability_addon" value="zoom_pt_1_upgrade"><span><strong>Start Zoom PT 1 · $125/week total</strong><span>Choose your recurring 30-minute time, then pay. This replaces your current coaching payment and keeps your app, weekly check-in, programming and food guidance included.</span></span></label>',
-      '      <label class="pbb-wci-addon-option"><input type="radio" name="accountability_addon" value="extra_zoom_pt"><span><strong>Already on Zoom PT? Add another 30-minute session · $75/week</strong><span>Choose the extra recurring time, then pay. Select this only if you already have a weekly Zoom PT session.</span></span></label>',
+      '      <label class="pbb-wci-addon-option"><input type="radio" name="accountability_addon" value="zoom_pt_1_upgrade"><span><strong>Start Zoom PT 1 · $125/week total</strong><span>Review a change to weekly 45-minute PT. Your current terms apply until the agreed switch. Minimum 12 weekly payments (A$1,500), no repeat onboarding fee. Includes a separate 20-minute weekly check-in, app access, programming and food guidance.</span></span></label>',
+      '      <label class="pbb-wci-addon-option"><input type="radio" name="accountability_addon" value="extra_zoom_pt"><span><strong>Already on Zoom PT? Add another 45-minute session · $90/week</strong><span>Choose the extra recurring time, then pay. Select this only if you already have a weekly Zoom PT session.</span></span></label>',
       '      <label class="pbb-wci-addon-option"><input type="radio" name="accountability_addon" value=""><span><strong>Keep my current support</strong><span>No change to your plan or weekly payment.</span></span></label>',
       '      <p class="pbb-wci-addon-total" data-wci-addon-total>Choose an option only if it would genuinely help next week.</p>',
       '    </section>',
@@ -1493,6 +1493,11 @@
           });
           var addonResult = await addonResponse.json().catch(function(){ return {}; });
           if (!addonResponse.ok || !addonResult.ok) throw new Error(addonResult.error || 'Your support request was saved, but checkout could not be opened.');
+          if (addonResult.review_membership && window.BalanceMembership) {
+            closeWeeklyCheckinPreview();
+            window.BalanceMembership.open();
+            return;
+          }
           if (addonResult.booking_url) {
             window.location.assign(addonResult.booking_url);
             return;
@@ -1551,11 +1556,11 @@
     panel.classList.toggle('is-visible', visible);
     if (!visible) panel.querySelectorAll('input[name="accountability_addon"]').forEach(function(input){ input.checked = false; });
     var selected = visible ? Array.prototype.slice.call(panel.querySelectorAll('input:checked')).map(function(input){ return input.value; }) : [];
-    var extra = (selected.indexOf('voice_checkin') >= 0 ? 25 : 0) + (selected.indexOf('extra_zoom_pt') >= 0 ? 75 : 0);
+    var extra = (selected.indexOf('voice_checkin') >= 0 ? 25 : 0) + (selected.indexOf('extra_zoom_pt') >= 0 ? 90 : 0);
     var total = panel.querySelector('[data-wci-addon-total]');
     if (!total) return;
     if (selected.indexOf('zoom_pt_1_upgrade') >= 0) {
-      total.textContent = 'Zoom PT 1 is $125.00/week total, including your current coaching support. Shannon will confirm your recurring time before changing payment.';
+      total.textContent = 'Zoom PT 1 is $125.00/week total, including your current coaching support. Review your terms before confirming a change.';
     } else {
       total.textContent = extra ? 'Added support: $' + extra.toFixed(2) + '/week. Your current plan stays separate.' : 'Choose an option only if it would genuinely help next week.';
     }

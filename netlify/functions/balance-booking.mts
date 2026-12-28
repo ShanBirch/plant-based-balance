@@ -113,10 +113,10 @@ function normalizeBookingMode(value: unknown): BookingMode {
     return trimText(value, 30).toLowerCase() === "outside_hours" ? "outside_hours" : "standard";
 }
 
-export function normalizeBookingSource(value: unknown): "public_booking_page" | "zoom_pt" | "weekly_checkin_pt" | "first_pt_session" | "plant_based_challenge" | "home_pt" | "client_coaching" {
+export function normalizeBookingSource(value: unknown): "public_booking_page" | "zoom_pt" | "weekly_checkin_pt" | "member_local_pt" | "member_zoom_pt" | "first_pt_session" | "pt_accountability" | "plant_based_challenge" | "home_pt" | "client_coaching" {
     const source = trimText(value, 40).toLowerCase();
     if (source === "plant_based_challenge" || source === "home_pt") return source;
-    if (source === "zoom_pt" || source === "weekly_checkin_pt" || source === "first_pt_session" || source === "client_coaching") return source;
+    if (source === "zoom_pt" || source === "weekly_checkin_pt" || source === "member_local_pt" || source === "member_zoom_pt" || source === "first_pt_session" || source === "pt_accountability" || source === "client_coaching") return source;
     return "public_booking_page";
 }
 
@@ -129,6 +129,12 @@ export function normalizeBookingAttribution(value: unknown): Record<string, unkn
         return Object.fromEntries(keys.filter(key => typeof source[key] === "string" && source[key]).map(key => [key, trimText(source[key], 500)]));
     };
     return { ...clean(input), first_touch: clean(input.first_touch), last_touch: clean(input.last_touch) };
+}
+
+function applyPtDuration(settings: BookingSettings, source: unknown) {
+    const type = normalizeBookingSource(source);
+    if (type === "weekly_checkin_pt" || type === "member_local_pt" || type === "member_zoom_pt" || type === "first_pt_session") settings.duration_minutes = 45;
+    if (type === "pt_accountability") settings.duration_minutes = 20;
 }
 
 function normalizePtAddonType(value: unknown): "zoom_pt_1_upgrade" | "extra_zoom_pt" | null {
@@ -635,20 +641,23 @@ async function readTweedSouthAvailability(settings: BookingSettings, offer = "in
     ]);
     return {
         calendarConnected: google.connected,
-        slots: google.connected ? buildTweedSouthSlots([...database, ...google.busy], Math.max(1, settings.minimum_notice_hours), now, settings.weekly_hours, offer === "full" ? 60 : 45) : [],
+        slots: google.connected ? buildTweedSouthSlots([...database, ...google.busy], Math.max(1, settings.minimum_notice_hours), now, settings.weekly_hours, offer === "legacy_main" ? 60 : 45) : [],
     };
 }
 
 const tweedCheckout = createTweedCheckout({
     env: getEnv, origin: publicOrigin, store: supabaseRequest,
-    slots: async offer => readTweedSouthAvailability(await getSettings(), offer),
+    slots: async (offer, legacyMain) => readTweedSouthAvailability(await getSettings(), legacyMain ? "legacy_main" : offer),
     calendar: async () => ({ token: await getGoogleAccessToken(), id: (await getSettings()).calendar_id || "primary" }),
 });
 export const reconcileTweedCheckouts = tweedCheckout.recover;
 export async function handleTweedCheckout(req: Request) {
     try {
         if (new URL(req.url).searchParams.get("action") === "weekly") return await tweedCheckout.memberBooking(req);
-        if (req.method === "POST") return await tweedCheckout.start(req);
+        if (req.method === "POST") {
+            if ((await req.clone().json().catch(() => null))?.frequency === "weekly") return json(409, {error:"signed_agreement_required"});
+            return await tweedCheckout.start(req);
+        }
         if (req.method === "GET") return await tweedCheckout.status(new URL(req.url).searchParams.get("receipt") || "");
         return json(405, { ok: false, error: "method_not_allowed" });
     } catch {
@@ -798,7 +807,7 @@ async function createCalendarEvent(settings: BookingSettings, booking: Record<st
     const bookingSource = normalizeBookingSource(metadata.source);
     const ptAddonType = normalizePtAddonType(metadata.addon_type);
     const ptSessionsPerWeek = normalizePtSessionsPerWeek(metadata.pt_sessions_per_week);
-    const eventPrefix = bookingSource === "first_pt_session" ? "First PT training session" : bookingSource === "weekly_checkin_pt"
+    const eventPrefix = bookingSource === "member_zoom_pt" ? "45-minute Zoom PT" : bookingSource === "pt_accountability" ? "20-minute PT accountability check-in" : bookingSource === "first_pt_session" ? "First PT training session" : bookingSource === "weekly_checkin_pt"
         ? (ptAddonType === "extra_zoom_pt" ? "Extra weekly Zoom PT" : "Weekly Zoom PT")
         : bookingSource === "zoom_pt" && ptSessionsPerWeek
         ? `Zoom PT ${ptSessionsPerWeek} fit call`
@@ -818,7 +827,9 @@ async function createCalendarEvent(settings: BookingSettings, booking: Record<st
                 callType === "phone" ? `Call this number: ${trimText(booking.phone, 40)}` : "",
                 bookingSource === "zoom_pt" && ptSessionsPerWeek ? `Requested Zoom PT sessions each week: ${ptSessionsPerWeek}` : "",
                 bookingSource === "home_pt" ? `Requested package: ${metadata.home_pt_package === "balance" ? "Home PT + Balance (one home session, app and three independent workouts)" : "Home personal training session"}` : "",
-                bookingSource === "weekly_checkin_pt" ? `Recurring weekly time selected before payment` : "",
+                bookingSource === "weekly_checkin_pt" ? "Recurring weekly time selected before payment" : "",
+                metadata.pt_terms === "pt45_check20" && ptAddonType === "zoom_pt_1_upgrade"
+                    ? `After signing up, book your separate 20-minute weekly check-in: ${publicOrigin()}/book?source=pt_accountability` : "",
                 goal ? `What they want to cover: ${goal}` : "",
                 `Booking: ${bookingUrl()}`,
             ].filter(Boolean).join("\n\n"),
@@ -881,7 +892,7 @@ export async function sendCoachBookingNotification(booking: Record<string, unkno
     if (!apiKey || !from || !EMAIL_RE.test(recipient)) return false;
     const name = trimText(booking.name, 120);
     const when = dateTimeLabel(trimText(booking.starts_at, 80), BRISBANE_TIMEZONE);
-    const method = callTypeLabel(normalizeCallType(booking.call_type));
+    const method = (booking.metadata as any)?.source === "member_local_pt" ? "Snap Fitness Tweed South PT" : callTypeLabel(normalizeCallType(booking.call_type));
     const text = [
         `New Balance booking: ${name}`,
         `${when} (Brisbane time), ${method}`,
@@ -967,6 +978,24 @@ async function getOwnerSelectedSlot(settings: BookingSettings, startsAt: string)
         .find(slot => slot.start === start.toISOString()) || null;
 }
 
+async function signedPt(req: Request, email: string, local: boolean, start: Date) {
+    const Authorization = req.headers.get("authorization") || "";
+    if (!/^Bearer \S+$/i.test(Authorization)) return null;
+    const { url, key } = serviceConfig();
+    const response = await fetch(url + "/auth/v1/user", { headers: { apikey: key, Authorization } });
+    if (!response.ok) return null;
+    const user = await response.json();
+    if (!user.id || !user.email_confirmed_at || user.email?.toLowerCase() !== email) return null;
+    const tier = local ? "local" : "zoom";
+    const links = await supabaseRequest("stripe_subscription_links?select=raw_summary,current_period_end&user_id=eq." + user.id
+        + "&subscription_plan=eq.standard_" + tier + "_coaching_weekly&subscription_status=eq.active&limit=1") as any[];
+    const link = links[0], id = link?.raw_summary?.agreement_id;
+    if (!id || !(Date.parse(link.current_period_end) > Math.max(Date.now(), start.getTime()))) return null;
+    const docs = await supabaseRequest("balance_signed_coaching?select=id&user_id=eq." + user.id
+        + "&document->>tier=eq." + tier + "&id=eq." + encodeURIComponent(id)) as any[];
+    return docs[0]?.id || null;
+}
+
 async function createBooking(req: Request, ownerSelectedDate = false): Promise<Response> {
     let body: Record<string, unknown>;
     try { body = await req.json() as Record<string, unknown>; }
@@ -977,7 +1006,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
         return json(409, { ok: false, error: "booking_not_open" });
     }
     const settings = prospectBookingSettings(await getSettings(), body.source);
-    if (["weekly_checkin_pt", "first_pt_session"].includes(normalizeBookingSource(body.source))) settings.duration_minutes = 30;
+    applyPtDuration(settings, body.source);
     if (normalizeBookingSource(body.source) === "client_coaching") {
         settings.duration_minutes = 45;
         settings.booking_window_days = 10;
@@ -1014,7 +1043,13 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
     }
 
     const start = new Date(startsAt);
-    const selectedSlot = ownerSelectedDate
+    const localPt = bookingSource === "member_local_pt";
+    const memberPt = localPt || bookingSource === "member_zoom_pt";
+    const agreement = memberPt ? await signedPt(req, email, localPt, start) : null;
+    if (memberPt && !agreement) return json(403, {ok:false,error:"active_paid_week_required"});
+    const selectedSlot = localPt
+        ? (await readTweedSouthAvailability(settings,"full")).slots.find(slot => slot.start === start.toISOString())
+        : ownerSelectedDate
         ? await getOwnerSelectedSlot(settings, start.toISOString())
         : bookingMode === "outside_hours"
         ? await getOutsideHoursSlot(settings, start.toISOString())
@@ -1030,7 +1065,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
             method: "POST",
             body: JSON.stringify([{
                 starts_at: selectedSlot.start,
-                ends_at: selectedSlot.end,
+                ends_at: localPt ? new Date(Date.parse(selectedSlot.end) + 900000).toISOString() : selectedSlot.end,
                 name,
                 email,
                 phone: phone || null,
@@ -1039,6 +1074,8 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
                 timezone: visitorTimeZone,
                 metadata: {
                     source: bookingSource,
+                    ...(agreement ? {signed_pt: agreement, pt_terms:"pt45_check20"} : {}),
+                    ...(localPt ? {tweed_offer:"full"} : {}),
                     ...(bookingSource === "home_pt" ? { home_pt_package: body.homePtPackage === "balance" ? "balance" : "session" } : {}),
                     ...(["plant_based_challenge", "home_pt", "public_booking_page"].includes(bookingSource) ? { attribution: normalizeBookingAttribution(body.attribution) } : {}),
                     ...(verifiedDmRef ? { ig_thread_id: verifiedDmRef.threadId } : {}),
@@ -1046,6 +1083,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
                     call_type: callType,
                     pt_sessions_per_week: ptSessionsPerWeek,
                     addon_type: ptAddonType,
+                    ...(ptAddonType ? { pt_terms: "pt45_check20" } : {}),
                     user_agent: trimText(req.headers.get("user-agent"), 300) || null,
                 },
             }]),
@@ -1056,6 +1094,13 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
         throw error;
     }
 
+    if (localPt) {
+        let sent = true;
+        try { await tweedCheckout.writeCalendarEvent(inserted); }
+        catch { sent = false; }
+        if (!sent) await sendCoachBookingNotification(inserted).catch(() => false);
+        return json(201,{ok:true,calendarEventCreated:sent,booking:{id:inserted.id,startsAt:selectedSlot.start,endsAt:selectedSlot.end}});
+    }
     let calendarEventId = "";
     let meetingUrl = "";
     let emailSent = false;
@@ -1214,10 +1259,14 @@ export default async function handler(req: Request): Promise<Response> {
         }
         if (req.method === "GET") {
             if (url.searchParams.get("source") === TWEED_SOUTH_AVAILABILITY_SOURCE) {
-                return json(200, { ok: true, checkoutEnabled: url.searchParams.get("offer") === "weekly" ? await tweedCheckout.weeklyEnabled() : await tweedCheckout.enabled(tweedOffer(url.searchParams.get("offer"))), ...(await readTweedSouthAvailability(await getSettings(), tweedOffer(url.searchParams.get("offer")))) });
+                return json(200, { ok: true, checkoutEnabled: url.searchParams.get("offer") === "weekly" ? false : await tweedCheckout.enabled(tweedOffer(url.searchParams.get("offer"))), ...(await readTweedSouthAvailability(await getSettings(), url.searchParams.get("offer") === "legacy_main" ? "legacy_main" : tweedOffer(url.searchParams.get("offer")))) });
             }
             const settings = prospectBookingSettings(await getSettings(), url.searchParams.get("source"));
-            if (["weekly_checkin_pt", "first_pt_session"].includes(url.searchParams.get("source") || "")) settings.duration_minutes = 30;
+            applyPtDuration(settings, url.searchParams.get("source"));
+            if (normalizeBookingSource(url.searchParams.get("source")) === "member_local_pt") {
+                const {calendarConnected,slots} = await readTweedSouthAvailability(settings,"full");
+                return json(200,{...publicSettings(settings),ok:true,calendarConnected,dates:[{slots}]});
+            }
             if (normalizeBookingSource(url.searchParams.get("source")) === "client_coaching") {
                 settings.duration_minutes = 45;
                 settings.booking_window_days = 10;

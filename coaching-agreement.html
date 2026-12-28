@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>Coaching agreement · Balance</title>
+<link rel="stylesheet" href="/public-coaching.css?v=20261227-sign">
+<link rel="stylesheet" href="/coaching-agreement.css?v=1">
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="/lib/supabase.js?v=3"></script>
+<script defer src="/lib/vendor/qrcode.js"></script>
+<script defer src="/coaching-agreement.js?v=1"></script>
+</head>
+<body class="public-coaching">
+<main>
+<nav><a href="/coaching">‹ Coaching</a><strong>Balance</strong><a href="?copies=1">Signed copies</a></nav>
+<h1 id="title">Coaching agreement</h1>
+<p role="status" id="status">Loading your agreement…</p>
+<div id="documents"></div>
+<div id="access" hidden>
+<p>Sign in with the client’s own Balance account to sign or view private copies.</p>
+<a class="public-cta" href="/login.html?redirect=%2Fcoaching-agreement.html">Sign in</a>
+<a class="public-cta-secondary" href="/login.html?action=signup&amp;redirect=%2Fcoaching-agreement.html">Create account</a>
+</div>
+<form id="sign" hidden>
+<h2>Your signature</h2>
+<p id="identity"></p>
+<label>Full name<input id="signer" autocomplete="name" required minlength="2" maxlength="120"></label>
+<label class="accept"><input type="checkbox" id="accept" required><span id="consent"></span></label>
+<p>Sign below with your Apple Pencil, finger or mouse.</p>
+<canvas id="pad" width="800" height="240" aria-label="Handwritten signature"></canvas>
+<div class="actions"><button type="button" id="clear">Clear and retry</button><button class="public-cta" type="submit">Sign and continue</button></div>
+<p id="issue" role="alert"></p>
+</form>
+<section id="pay" hidden>
+<h2>Pay securely with Stripe</h2>
+<p>Scan with your phone or continue here. Both options open the same checkout. Keep this code private.</p>
+<div id="qr"></div><a id="same" class="public-cta" rel="noreferrer">Pay on this device</a>
+</section>
+<button id="print" hidden>Print or save signed copy</button>
+<footer><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <a href="/cancellation.html">Cancellation</a> · <a href="/login.html?switch_account=1&amp;redirect=%2Fcoaching-agreement.html">Switch account</a></footer>
+</main></body></html>

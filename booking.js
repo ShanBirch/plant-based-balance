@@ -42,7 +42,10 @@
     const outsidePanel = byId('booking-outside-panel');
     const urlParams = new URLSearchParams(window.location.search);
     const bookingSource = urlParams.get('source') || '';
-    const isClientCoaching = bookingSource === 'client_coaching';
+    const isPtCheckin = bookingSource === 'pt_accountability';
+    const localPt = bookingSource === 'member_local_pt';
+    const memberPt = localPt || bookingSource === 'member_zoom_pt';
+    const isClientCoaching = memberPt || bookingSource === 'client_coaching' || isPtCheckin;
     if (isClientCoaching) {
         document.body.classList.add('client-coaching-booking');
         document.title = 'Book Your Coaching Session | Balance';
@@ -63,6 +66,20 @@
         byId('booking-unavailable-copy').textContent = 'No bookable times are showing right now. Send Shannon your preferred days and times in Balance so we can arrange your session.';
         fallback.textContent = 'Message Shannon in Balance';
         fallback.href = '/dashboard.html?action=open_dm&sender_id=00a6605e-8edb-4917-85ba-24a23f179059';
+    }
+    if (memberPt) {
+        byId('booking-intro-title').textContent = localPt ? 'Snap Fitness Tweed South' : 'Zoom PT';
+        byId('booking-intro-copy').textContent = 'Book one 45-minute session within your paid period using your Balance account email. Give 24 hours’ notice for a replacement in the same Monday–Sunday week (Sydney time). Late cancellations and no-shows forfeit that session. Message Shannon for changes or exceptions.';
+    }
+    if (isPtCheckin) {
+        document.title = 'Weekly PT check-in | Balance';
+        byId('booking-intro-kicker').textContent = 'Face-to-face and Zoom PT';
+        byId('booking-intro-title').textContent = 'Book your weekly check-in.';
+        byId('booking-intro-copy').textContent = 'Choose a separate 20-minute time to review your week with Shannon. This check-in is included in your PT package and is separate from your 45-minute training session.';
+        byId('booking-card-title').textContent = 'Choose your check-in time.';
+        const label = form?.querySelector('.booking-submit span:first-child');
+        if (label) label.textContent = 'Book my check-in';
+        show(document.querySelector('.booking-outside-hours'), false);
     }
     const isPlantBasedChallenge = bookingSource === 'plant_based_challenge';
     function trackChallengeBooking(event, details = {}) {
@@ -136,7 +153,7 @@
         document.title = 'Book Your First PT Session | Balance';
         byId('booking-intro-kicker').textContent = '1:1 personal training';
         byId('booking-intro-title').textContent = 'Book your first PT session.';
-        byId('booking-intro-copy').textContent = 'Choose a 30-minute online training session with Shannon. Tell us about your goals, equipment and any injuries or limitations. Booking reserves your first session; membership and payment are arranged separately.';
+        byId('booking-intro-copy').textContent = 'Choose a 45-minute online training session with Shannon. Tell us about your goals, equipment and any injuries or limitations. Booking only reserves a time. New weekly coaching is A$125/week plus A$99 onboarding (A$224 initially, 12 weekly payments minimum, A$1,599 total).';
         byId('booking-card-title').textContent = 'Choose your first session.';
         const label = form?.querySelector('.booking-submit span:first-child');
         if (label) label.textContent = 'Book my first PT session';
@@ -148,16 +165,18 @@
             ? `${requestedPtSessions} live session${requestedPtSessions === '1' ? '' : 's'} each week`
             : '1:1 Zoom PT options';
         byId('booking-intro-title').innerHTML = 'Check your Zoom PT<br><span>availability.</span>';
-        byId('booking-intro-copy').textContent = 'Choose a free call to discuss your goals, any injuries and the Zoom training times that work for you.';
+        byId('booking-intro-copy').textContent = 'Choose a free call to discuss your goals and training times. New Zoom PT includes 45 minutes of training and a separate 20-minute weekly check-in. A$125/week plus A$99 onboarding. A$224 initially, 12 weekly payments minimum (A$1,599 total). Extra sessions are A$90 each.';
         byId('booking-card-title').textContent = 'Choose your fit call.';
     }
 
     if (isWeeklyCheckinPt) {
         const isUpgrade = ptAddon === 'zoom_pt_1_upgrade';
         document.title = 'Choose Your Weekly Zoom PT Time | Balance';
-        byId('booking-intro-kicker').textContent = isUpgrade ? 'Zoom PT 1 · $125/week total' : 'Extra Zoom PT · $75/week';
+        byId('booking-intro-kicker').textContent = isUpgrade ? 'Zoom PT 1 · $125/week total' : 'Extra Zoom PT · $90/week';
         byId('booking-intro-title').innerHTML = 'Choose your weekly<br><span>Zoom PT time.</span>';
-        byId('booking-intro-copy').textContent = 'Pick a recurring 30-minute time from Shannon’s live availability. Once the time is confirmed, you will continue straight to secure payment.';
+        byId('booking-intro-copy').textContent = isUpgrade
+            ? 'Choose your weekly 45-minute Zoom PT session. Your separate 20-minute accountability check-in is included. Changing your existing coaching plan starts a 12-payment minimum (A$1,500 at A$125/week). No repeat onboarding fee.'
+            : 'Choose an extra 45-minute Zoom PT session each week. This adds A$90 per week until cancelled. Your current plan stays separate.';
         byId('booking-card-title').textContent = 'Choose your recurring time.';
         const submitLabel = form?.querySelector('.booking-submit span:first-child');
         if (submitLabel) submitLabel.textContent = 'Choose this time and continue to payment';
@@ -407,7 +426,7 @@
 
     async function loadAvailability() {
         try {
-            const response = await fetch(isClientCoaching ? `${endpoint}?source=client_coaching` : (isWeeklyCheckinPt || isFirstPtSession) ? `${endpoint}?source=${isFirstPtSession ? 'first_pt_session' : 'weekly_checkin_pt'}` : endpoint, { headers: { Accept: 'application/json' } });
+            const response = await fetch(isClientCoaching ? `${endpoint}?source=${bookingSource}` : (isWeeklyCheckinPt || isFirstPtSession) ? `${endpoint}?source=${isFirstPtSession ? 'first_pt_session' : 'weekly_checkin_pt'}` : endpoint, { headers: { Accept: 'application/json' } });
             const data = await response.json();
             state.settings = data;
             state.dates = groupSlotsInLocalTime(Array.isArray(data.dates) ? data.dates : []);
@@ -416,7 +435,7 @@
             show(loading, false);
             duration.textContent = isPlantBasedChallenge
                 ? `${data.durationMinutes || 60}-minute phone or video call`
-                : data.durationMinutes ? `${data.durationMinutes} min ${(isFirstPtSession || isClientCoaching) ? 'session' : 'call'}` : 'Call times';
+                : data.durationMinutes ? `${data.durationMinutes} min ${(isFirstPtSession || isWeeklyCheckinPt || isClientCoaching) ? 'session' : 'call'}` : 'Call times';
             renderTimeZone();
             if (!data.ok || !data.bookingEnabled || !state.dates.length) {
                 trackChallengeBooking('booking_unavailable', { reason: data.calendarReconnectRequired ? 'calendar_reconnect_required' : 'no_available_times' });
@@ -464,7 +483,8 @@
         try {
             const response = await fetch(endpoint, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json',
+                    ...(memberPt ? {Authorization:'Bearer '+((await window.supabaseClient.auth.getSession()).data.session?.access_token || '')} : {}) },
                 body: JSON.stringify({
                     startsAt,
                     name: details.name,
@@ -476,7 +496,7 @@
                     visitorTimeZone: localTimeZone,
                     bookingMode,
                     metaRef: urlParams.get('meta_ref') || '',
-                    source: isClientCoaching ? 'client_coaching' : isPlantBasedChallenge ? 'plant_based_challenge' : isFirstPtSession ? 'first_pt_session' : isWeeklyCheckinPt ? 'weekly_checkin_pt' : isZoomPtEnquiry ? 'zoom_pt' : 'public_booking_page',
+                    source: isClientCoaching ? bookingSource : isPlantBasedChallenge ? 'plant_based_challenge' : isFirstPtSession ? 'first_pt_session' : isWeeklyCheckinPt ? 'weekly_checkin_pt' : isZoomPtEnquiry ? 'zoom_pt' : 'public_booking_page',
                     ...((isPlantBasedChallenge || !bookingSource) ? { attribution: window.getAttributionData?.() || {} } : {}),
                     ptSessionsPerWeek: isZoomPtEnquiry && requestedPtSessions ? Number(requestedPtSessions) : null,
                     addonType: isWeeklyCheckinPt ? ptAddon : null,
@@ -484,6 +504,10 @@
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok || !result.ok) {
+                if (memberPt && [401,403,409].includes(response.status)) {
+                    showError('Sign in with your membership email and choose an available time in your paid period. One included PT per Sydney week. Message Shannon for help or a replacement.',targetError);
+                    return;
+                }
                 if (result.error === 'slot_no_longer_available') {
                     trackChallengeBooking('booking_error', { reason: 'slot_no_longer_available' });
                     showError('That time is no longer free. Try another time and we will check it again.', targetError);
@@ -507,9 +531,15 @@
             const bookingCallType = result.booking?.callType || details.callType;
             const meetingUrl = result.booking?.meetingUrl || '';
             const smsNote = result.smsConfirmationSent ? ' A text confirmation is on its way too.' : '';
-            if (isFirstPtSession) {
+            if (isPtCheckin) {
+                byId('booking-success-title').textContent = 'Weekly check-in booked.';
+                byId('booking-success-copy').textContent = 'Your 20-minute accountability check-in is confirmed. Your training session stays separate.';
+            } else if (memberPt) {
+                byId('booking-success-title').textContent = '45-minute PT booked.';
+                byId('booking-success-copy').textContent = (localPt ? 'Meet Shannon at Snap Fitness Tweed South.' : 'Check your calendar invite for the video link.') + (result.calendarEventCreated ? '' : ' Calendar invite pending. Contact Shannon in Balance.');
+            } else if (isFirstPtSession) {
                 byId('booking-success-title').textContent = 'First PT session booked.';
-                byId('booking-success-copy').textContent = 'Your 30-minute training session is confirmed. Your Google Meet link is in your calendar invitation. Your membership has not been changed.';
+                byId('booking-success-copy').textContent = 'Your 45-minute training session is confirmed. Your Google Meet link is in your calendar invitation. Your membership has not been changed.';
             } else if (isPlantBasedChallenge) {
                 byId('booking-success-title').textContent = bookingCallType === 'phone' ? 'Your phone call is booked.' : 'Your video call is booked.';
                 byId('booking-success-copy').textContent = bookingCallType === 'phone'

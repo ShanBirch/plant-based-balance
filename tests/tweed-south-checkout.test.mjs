@@ -39,19 +39,23 @@ async function fixture(t, opts = {}) {
                 id: "sub_fixture", latest_invoice: "in_first", metadata: { purpose: "balance_tweed_weekly_v1", tweed_batch: session.client_reference_id }
             });
             if (target.pathname === "/v1/invoices/in_first") return Response.json({
-                id: "in_first", status: "paid", currency: "aud", amount_paid: 48500, customer: "cus_fixture"
+                id: "in_first", status: "paid", currency: "aud", amount_paid: 58400, customer: "cus_fixture"
             });
             if (target.pathname.startsWith("/v1/prices/")) return Response.json({ active: true, type: "one_time", currency: "aud", tax_behavior:"inclusive", unit_amount: opts.amount || (target.pathname.endsWith("Full") ? 12500 : target.pathname.endsWith("Follow") ? 9000 : 7500) });
             if (target.pathname === "/v1/checkout/sessions" && init.method === "POST") {
                 checked++;
-                assert.equal(init.body.get("line_items[0][price]"), opts.price || "price_Intro");
+                if (opts.price === "price_Full") assert.equal(init.body.get("line_items[0][price_data][unit_amount]"), "12500");
+                else assert.equal(init.body.get("line_items[0][price]"), opts.price || "price_Intro");
                 assert.equal(init.body.get("line_items[0][quantity]"), String(opts.quantity || 1));
                 if (opts.mixed || opts.weekly) assert.equal(init.body.get("line_items[1][price]"), "price_Follow");
                 else assert.equal(init.body.get("line_items[1][price]"), null);
                 assert.equal(init.body.get("mode"), opts.weekly ? "subscription" : "payment");
                 if (opts.weekly) {
                     assert.equal(init.body.get("line_items[1][quantity]"), "4");
-                    assert.equal(init.body.get("line_items[2][price]"), "price_WeeklyMain");
+                    assert.equal(init.body.get("line_items[2][price_data][recurring][interval]"), "week");
+                    assert.equal(init.body.get("line_items[4][price_data][unit_amount]"), "9900");
+                    assert.equal(init.body.get("line_items[4][price_data][recurring][interval]"), null);
+                    assert.equal(init.body.get("subscription_data[metadata][commitment_weeks]"), "12");
                     assert.equal(init.body.get("line_items[3][price]"), "price_WeeklyExtra");
                     assert.equal(init.body.get("line_items[3][quantity]"), "4");
                     assert.equal(Number(init.body.get("subscription_data[trial_end]")), Date.parse("2031-01-12T13:00:00.000Z") / 1000);
@@ -61,7 +65,7 @@ async function fixture(t, opts = {}) {
                 assert.equal(init.body.get("metadata[tweed_referral]"), null);
                 cancelUrl = new URL(init.body.get("cancel_url"));
                 const batch = init.body.get("metadata[tweed_batch]");
-                session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: opts.weekly ? "subscription" : "payment", payment_status: "unpaid", amount_total: opts.weekly ? 48500 : opts.mixed ? 12500 + ((opts.booked || 2) - 1)*9000 : opts.price === "price_Full" ? 12500 : opts.price === "price_Follow" ? 9000 * (opts.quantity || 1) : 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
+                session = { id: checkoutId, url: "https://checkout.stripe.com/c/pay/mock", client_reference_id: batch, status: "open", mode: opts.weekly ? "subscription" : "payment", payment_status: "unpaid", amount_total: opts.weekly ? 58400 : opts.mixed ? 12500 + ((opts.booked || 2) - 1)*9000 : opts.price === "price_Full" ? 12500 : opts.price === "price_Follow" ? 9000 * (opts.quantity || 1) : 7500, currency: "aud", metadata: { purpose: "balance_tweed_intro_v1", tweed_batch: batch } };
                 return Response.json(session);
             }
             if (target.pathname.endsWith(checkoutId)) return Response.json(session);
@@ -85,7 +89,7 @@ async function fixture(t, opts = {}) {
     const checkout = createTweedCheckout({
         env: name => env[name] || "", origin: () => host,
         calendar: async () => ({ token: "mock", id: "primary" }),
-        slots: async offer => ({ calendarConnected: !opts.calendarOff, slots: (opts.mixed || opts.weekly) && offer === "full" ? [{...slots[0], end: slots[0].start.replace("19:00","20:00")}] : offered }),
+        slots: async offer => ({ calendarConnected: !opts.calendarOff, slots: offered }),
         store: async (path, init = {}) => {
             const body = init.body ? JSON.parse(init.body) : null;
             if (path.startsWith("tweed_weekly_members?")) return [];
@@ -247,19 +251,21 @@ test("two follow-ups are a single A$180 one-off checkout, while weekly mode cann
     assert.equal([...f.events.values()].filter(e=>e.attendees).length, 2);
 });
 
-test("first full hour plus one 45-minute follow-up is one A$215 checkout", async t => {
+test("first 45-minute PT plus one 45-minute follow-up is one A$215 checkout", async t => {
     const f = await fixture(t, {price:"price_Full",mixed:true});
     const result = await f.checkout.start(request({...goodSelection,offer:"full", starts:[...starts].reverse()}));
     assert.equal(result.status, 201);
-    assert.deepEqual(f.table.map(row=>(Date.parse(row.ends_at)-Date.parse(row.starts_at))/60000), [75,60]);
+    assert.deepEqual(f.table.map(row=>(Date.parse(row.ends_at)-Date.parse(row.starts_at))/60000), [60,60]);
     Object.assign(f.session(), { status:"complete", payment_status:"paid" });
     await f.webhook("checkout.session.completed");
     assert.equal(f.notices.size,1);
-    assert.deepEqual([...f.events.values()].filter(e=>e.attendees).map(e=>(Date.parse(e.end.dateTime)-Date.parse(e.start.dateTime))/60000).sort(), [45,60]);
+    assert.equal([...f.events.values()].filter(e=>e.description.includes("source=pt_accountability")).length,1);
+    assert.equal([...f.events.values()].filter(e=>e.description.includes("follow-up PT")).length,1);
+    assert.deepEqual([...f.events.values()].filter(e=>e.attendees).map(e=>(Date.parse(e.end.dateTime)-Date.parse(e.start.dateTime))/60000).sort(), [45,45]);
     assert.equal((await (await f.checkout.status(f.session().client_reference_id)).json()).sessions.length,2);
 });
 
-test("five one-off sessions use five separate reservations and charge one hour plus four extras", async t => {
+test("five one-off sessions use five separate reservations and charge one main session plus four extras", async t => {
     const offered = [5, 7, 8, 9, 11].map(day => {
         const start = "2031-01-" + String(day).padStart(2, "0") + "T19:00:00.000Z";
         return { start, end: start.replace("19:00", "19:45") };
@@ -273,18 +279,18 @@ test("five one-off sessions use five separate reservations and charge one hour p
     assert.equal((await (await f.checkout.status(f.session().client_reference_id)).json()).sessions.length, 5);
 });
 
-test("five weekly sessions charge A$485 now, renew one week after the chosen date, and activate credits only after payment", async t => {
+test("five weekly sessions charge A$584 now including onboarding, renew one week after the chosen date, and activate credits only after payment", async t => {
     const f = await fixture(t, { price:"price_Full", weekly:true, booked:1 });
-    const input = { ...goodSelection, starts:[starts[0]], offer:"full", frequency:"weekly", weeklyCount:5 };
+    const input = { ...goodSelection, starts:[starts[0]], offer:"full", frequency:"weekly", termsVersion:"tweed_12w_99_v2", weeklyCount:5 };
     assert.equal((await f.checkout.start(request({ ...input, weeklyCount:6 }))).status, 400);
     assert.equal((await f.checkout.start(request(input))).status, 201);
-    assert.equal(f.session().amount_total, 48500);
+    assert.equal(f.session().amount_total, 58400);
     assert.equal(f.rpcCalls.length, 0);
     Object.assign(f.session(), { status:"complete", payment_status:"paid", subscription:"sub_fixture", customer:"cus_fixture" });
     await f.webhook("checkout.session.completed");
     const invite = [...f.events.values()].find(event => event.attendees);
     assert.match(invite.description, /45 minutes of personal training[\s\S]*separate 20-minute accountability check-in/);
-    assert.equal(Date.parse(invite.end.dateTime) - Date.parse(invite.start.dateTime), 60 * 60000);
+    assert.equal(Date.parse(invite.end.dateTime) - Date.parse(invite.start.dateTime), 45 * 60000);
     assert([...f.notices.values()].some(n => n.text.includes("separate 20-minute accountability check-in")));
     assert.equal(f.rpcCalls[0].p_sessions, 5);
     assert.equal(f.rpcCalls[0].p_invoice, "in_first");

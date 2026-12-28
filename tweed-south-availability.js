@@ -184,6 +184,7 @@
         byId("tweed-session-type-label").hidden = !memberKey;
         quantity.hidden = mode === "intro" || (repeat && !fewerDates);
         quantity.querySelector("legend").textContent = repeat ? "How many sessions to book now?" : "How many sessions?";
+        byId("weekly-sign").hidden = !repeat;
         byId("tweed-weekly-quantity-label").hidden = !repeat;
         fewer.hidden = !repeat || weeklyCount() === 1;
         fewer.textContent = fewerDates ? "Book all dates now" : "Book fewer dates now";
@@ -195,19 +196,19 @@
         byId("tweed-price").textContent = "A$" + total(repeat ? weeklyCount() : count()) + (repeat ? "/week" : "");
         byId("tweed-price-detail").textContent = mode === "intro" ? "Intro offer · 2 × 45 min"
             : mode === "followup" ? "Extra training · A$90 each (45 min)"
-            : repeat ? "Each week includes one 45-minute personal training session and a separate 20-minute accountability check-in. The calendar reserves 60 minutes for your gym visit. Extras A$90 each (45 min)."
-            : "One-off coaching A$125 (60 min + 15 min check-in). Extras A$90 each (45 min).";
+            : repeat ? `Each week includes one 45-minute personal training session and a separate 20-minute accountability check-in. Extras A$90 each (45 min). A$${total(weeklyCount()) + 99} initially including A$99 onboarding. Minimum 12 weekly payments (A$${(total(weeklyCount()) * 12 + 99).toLocaleString("en-AU")} total). Then weekly until cancelled with 30 days’ notice.`
+            : "One-off coaching A$125 (45 min PT + separate 20 min check-in). Extras A$90 each (45 min).";
 
         const available = availability?.[offer()];
-        paymentEnabled = !memberKey && Boolean(available?.checkoutEnabled)
+        paymentEnabled = !repeat && !memberKey && Boolean(available?.checkoutEnabled)
             && (repeat || mode !== "full" || count() === 1 || availability.followup?.checkoutEnabled === true);
         contact.hidden = !paymentEnabled;
         for (const input of contact.querySelectorAll("input")) input.disabled = !paymentEnabled;
         policy.hidden = !repeat;
         submit.textContent = memberKey ? "Book selected times"
-            : paymentEnabled ? "Pay A$" + total(repeat ? weeklyCount() : count()) : repeat ? "Request weekly coaching by email" : count() === 1 ? "Request this time by email" : "Request these times by email";
-        note.textContent = memberKey ? "The main weekly PT session lasts 45 minutes in a 60-minute calendar booking. Your 20-minute check-in is separate. Paid credits are used first. Future sessions are confirmed when their weekly payment clears."
-            : repeat ? paymentEnabled ? "Pay the first week now. The next payment is one week after your first visit." : "Shannon will confirm your booking and set up weekly billing with you."
+            : paymentEnabled ? "Pay A$" + (repeat ? total(weeklyCount()) + 99 : total()) : repeat ? "Request weekly coaching by email" : count() === 1 ? "Request this time by email" : "Request these times by email";
+        note.textContent = memberKey ? "Paid credits are used first. Future sessions are confirmed when their weekly payment clears."
+            : repeat ? paymentEnabled ? "The first payment covers onboarding and week one. Your next payment is seven days later." : "Request times only. Choose a style and sign your agreement before paying. Extras are separate."
             : paymentEnabled ? "Your calendar invitations arrive after payment." : "Shannon will confirm your booking by email.";
     }
 
@@ -239,7 +240,7 @@
         try {
             const key = offer();
             const keys = key === "full" ? ["full", "followup"] : [key];
-            const main = recurring() ? "weekly" : key;
+            const main = recurring() ? "weekly" : mode === "member" && membership?.mainMinutes === 60 ? "legacy_main" : key;
             const results = await Promise.all(keys.map(type => get(type === "full" ? main : type)));
             if (controller !== request) return;
             availability = Object.fromEntries(keys.map((type, i) => [type, results[i]]));
@@ -352,7 +353,7 @@
         if (!paymentEnabled) {
             const mail = new URL(alternative.href);
             const visit = starts.length === 1 ? "this time" : "these times";
-            const requested = recurring() ? weeklyCount() + " weekly PT session(s) at A$" + total(weeklyCount()) + "/week" : count() + " " + (mode === "intro" ? "intro" : mode === "followup" ? "extra" : "in-person") + " PT session(s) (A$" + total() + " total)";
+            const requested = recurring() ? weeklyCount() + " weekly PT session(s) at A$" + total(weeklyCount()) + "/week plus A$99 onboarding (12 weekly payments minimum)" : count() + " " + (mode === "intro" ? "intro" : mode === "followup" ? "extra" : "in-person") + " PT session(s) (A$" + total() + " total)";
             mail.searchParams.set("body", "Hi Shannon, could I book " + requested + " for " + visit + " (NSW)?\n\n" + starts.map(display).join("\n"));
             track("cta_click", { cta: "tweed_request_session_email" });
             window.location.assign(mail.href);
@@ -368,7 +369,7 @@
         try {
             const response = await fetch(checkoutUrl, {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: data.get("name"), email: data.get("email"), website: data.get("website"), starts, offer: offer(), frequency: recurring() ? "weekly" : "once", weeklyCount: recurring() ? weeklyCount() : undefined, ref: referral })
+                body: JSON.stringify({ name: data.get("name"), email: data.get("email"), website: data.get("website"), starts, offer: offer(), frequency: recurring() ? "weekly" : "once", weeklyCount: recurring() ? weeklyCount() : undefined, termsVersion: recurring() ? "tweed_12w_99_v2" : undefined, ref: referral })
             });
             const result = await response.json();
             if (response.status === 409 && result.error === "slot_taken") {
@@ -458,6 +459,8 @@
         const response = await fetch(memberUrl, { headers: memberHeaders, cache: "no-store" });
         if (!response.ok) throw Error();
         membership = await response.json();
+        sessionType.options[0].textContent = membership.mainMinutes === 45
+            ? "45 min PT + separate 20 min check-in" : "60 min PT + separate 15 min check-in";
         byId("tweed-credits").textContent = "Available credits: " + membership.mainCredits + " coaching, " + membership.extraCredits + " extra PT.";
         const upcoming = byId("tweed-upcoming");
         upcoming.replaceChildren(...membership.bookings.map(booking => {

@@ -85,7 +85,7 @@ test('accountability opens optional, correctly-priced extra support', () => {
   assert.match(frontend, /data-wci-accountability-addons/);
   assert.match(frontend, /Extra voice-message check-in · \$25\/week/);
   assert.match(frontend, /Start Zoom PT 1 · \$125\/week total/);
-  assert.match(frontend, /Already on Zoom PT\? Add another 30-minute session · \$75\/week/);
+  assert.match(frontend, /Already on Zoom PT\? Add another 45-minute session · \$90\/week/);
   assert.match(frontend, /create-accountability-addon-checkout/);
   assert.match(addonCheckout, /balance_accountability_addon/);
   assert.match(addonCheckout, /extra_voice_checkin_weekly/);

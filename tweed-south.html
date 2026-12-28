@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Book with Shannon | Balance</title><meta name="description" content="Book face-to-face personal training at Snap Fitness Tweed South, enquire about Zoom training or book a free intro call with Shannon Birch.">
 <link rel="canonical" href="https://balanceneurosciencefitness.com/book-now"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/booking.css?v=20261010-client-safe-area"><link rel="stylesheet" href="/site-navigation.css?v=20261201"><meta name="referrer" content="no-referrer"><script>
+<link rel="stylesheet" href="/booking.css?v=20261227-pt"><link rel="stylesheet" href="/site-navigation.css?v=20261201"><meta name="referrer" content="no-referrer"><script>
 if (location.hash.startsWith('#weekly=')) {
     window.tweedWeeklyKey = location.hash.slice(8);
     try { sessionStorage.setItem('balance-tweed-weekly', window.tweedWeeklyKey); } catch {}
@@ -126,7 +126,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
 <section class="booking-start" id="face-to-face" aria-labelledby="face-to-face-title" hidden>
   <h2 id="face-to-face-title" tabindex="-1">Face-to-face training</h2>
   <a class="booking-start-option" href="#sessions"><strong>One-off booking</strong><span>Pick up to five sessions</span></a>
-  <a class="booking-start-option" href="#recurring"><strong>Recurring sessions</strong><span>A$125/week includes one 45-minute personal training session and a separate 20-minute accountability check-in each week.</span></a>
+  <a class="booking-start-option" href="#recurring"><strong>Recurring sessions</strong><span>A$125/week includes one 45-minute personal training session and a separate 20-minute accountability check-in each week. A$224 initially including A$99 onboarding. Minimum 12 weekly payments (A$1,599 total).</span></a>
 </section>
 
 <section class="card choice" id="call" aria-labelledby="call-panel-title" hidden>
@@ -234,6 +234,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
   <p class="tweed-status" id="tweed-times-status" role="status"></p>
   <ul class="times" id="tweed-times" aria-label="Confirmed sessions in NSW time" hidden></ul>
   <form class="tweed-form" id="tweed-booking" hidden>
+      <a id="weekly-sign" hidden href="/coaching#face-to-face">Choose a training style and sign up for weekly PT</a>
       <label id="tweed-weekly-quantity-label" hidden>How many sessions per week?
         <select id="tweed-weekly-quantity">
           <option value="1">1 session · A$125/week</option><option value="2">2 sessions · A$215/week</option>
@@ -254,7 +255,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
     </fieldset>
     <div id="tweed-public-options">
       <div class="tweed-price-row">
-        <p id="tweed-price-detail">One-off coaching A$125 (60 min + 15 min check-in). Extras A$90 each (45 min).</p>
+        <p id="tweed-price-detail">One-off coaching A$125 (45 min PT + separate 20 min check-in). Extras A$90 each (45 min).</p>
         <strong id="tweed-price" aria-live="polite">A$125</strong>
       </div>
       <div class="tweed-options">
@@ -295,7 +296,7 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
       <small id="tweed-checkout-note"></small>
       <details id="tweed-weekly-policy" class="tweed-more" hidden>
         <summary>Weekly billing and session credits</summary>
-        <small>Your first weekly payment is due when your first visit is booked. Weekly billing then starts one week after that visit. You can book ahead and carry unused paid sessions forward. Weekly coaching requires one month’s notice to cancel by <a href="mailto:shannon@balanceneurosciencefitness.com">emailing Shannon</a>. This does not affect your rights under Australian Consumer Law.</small>
+        <small>Weekly billing starts at payment after signing. The minimum is 12 weekly payments plus A$99 onboarding once. Your training week runs from Monday 12 am to the next Monday 12 am, Sydney time. Give at least 24 hours’ notice before your PT session to receive a replacement credit. The replacement must take place in the same training week as the original session. Unused replacement credit expires at the end of that week. Less notice or a no-show forfeits that session. If Shannon cancels, you can choose a replacement or credit without this expiry. Reasonable exceptions, including illness, emergencies and lack of available replacement times, will be considered. Your Australian Consumer Law rights remain unaffected. An early cancellation takes effect no sooner than the end of the minimum. Weekly coaching requires 30 days’ notice to cancel by <a href="mailto:shannon@balanceneurosciencefitness.com">emailing Shannon</a>. This does not affect your rights under Australian Consumer Law.</small>
       </details>
       <button id="tweed-submit" class="pill" type="submit">Continue to payment</button>
     </div>
@@ -304,4 +305,4 @@ main.shell { padding-bottom:calc(clamp(2rem,5vw,3.25rem) + var(--tweed-safe-bott
     <a id="tweed-email-alternative" class="email-alternative" href="mailto:shannon@balanceneurosciencefitness.com?subject=Tweed%20South%20PT%20enquiry">Ask about sessions</a>
   </div>
 </div></section></section>
-</main><script src="/booking.js?v=20261217-shared-calendar" defer></script><script src="/tweed-south-availability.js?v=20261227-weekly-pt" defer></script></body></html>
+</main><script src="/booking.js?v=20261227-pt" defer></script><script src="/tweed-south-availability.js?v=20261227-signed" defer></script></body></html>
