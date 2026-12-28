@@ -58,6 +58,9 @@ test('one calendar supports up to five visits and separate weekly and booking qu
  const h=read('tweed-south.html'), js=read('tweed-south-availability.js');
  assert.equal((h.match(/id="tweed-calendar"/g)||[]).length,1);
  assert.match(h,/id="tweed-weekly-quantity"/);
+ assert.match(read('coaching.html'),/html:not\(\.packages-ready\) \.pt-sign/);
+ const cards=read('public-coaching.js');
+ assert(cards.indexOf("classList.add('packages-ready')")>cards.indexOf("url.searchParams.set('times'"));
  assert.match(h,/id="tweed-quantity"/);
  assert.match(h,/id="tweed-progress"/);
  assert.match(h,/class="booking-date-list shared-booking-dates" id="booking-date-list"/);

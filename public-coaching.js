@@ -94,6 +94,7 @@
     window.addEventListener('popstate', selectFromUrl);
     window.addEventListener('hashchange', selectFromUrl);
     selectFromUrl();
+    document.documentElement.classList.add('packages-ready');
 })();
 
 // Keep the poster still for reduced motion and leave playback controls available.
