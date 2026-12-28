@@ -20,7 +20,7 @@ async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}
     params.success_url=base+'&practice=complete';
     params.cancel_url=base+'&practice=1';
     params.metadata=params.subscription_data.metadata={purpose:'balance_practice_only'};
-    params.custom_text.submit.message='TEST ONLY. No real payment. '+params.custom_text.submit.message+(doc.appointments?' No reservation.':'');
+    params.custom_text={submit:{message:'TEST ONLY. No real payment or booking.'}};
     if(params.line_items[0].price){
         params.line_items[0]={quantity:1,price_data:{currency:'aud',tax_behavior:'inclusive',unit_amount:doc.weekly*100,
             recurring:{interval:'week'},product_data:{name:doc.title+' · '+doc.delivery}}};

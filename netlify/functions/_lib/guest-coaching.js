@@ -1,5 +1,5 @@
 const {holdTimes}=require('./coaching-times');
-const {appointmentSummary,documentFor,learnItems,ptPackage,validInk,local}=require('./coaching-agreement');
+const {documentFor,learnItems,ptPackage,validInk,local}=require('./coaching-agreement');
 const plans=require('../../../lib/coaching-memberships.json');
 const ORIGIN='https://balanceneurosciencefitness.com';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -96,7 +96,6 @@ function guestPayload(doc,email,requestId,expires){
         mode:'subscription',allowed_payment_method_types:['card'],customer_email:email,expires_at:expires,
         line_items:[ptPackage(doc,metadata,main),{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}},...learnItems(doc,metadata)],
         metadata,subscription_data:{metadata},client_reference_id:requestId,
-        custom_text:{submit:{message:doc.title+' · '+doc.delivery+'. '+doc.clauses[1][1]+appointmentSummary(doc)}},
         success_url:ORIGIN+'/coaching-start#{CHECKOUT_SESSION_ID}',
         cancel_url:ORIGIN+'/coaching-agreement?cancelled=1'
     };

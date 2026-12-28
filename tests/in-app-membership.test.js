@@ -5,7 +5,8 @@ function harness(opts={}){const calls=[];let tier='text';class Stripe{constructo
 const query=async(path,options)=>{calls.push({path,options});if(path==='balance_signed_coaching')return [{...options.body,signed_at:'2026-12-27T00:00:00Z'}];if(path.startsWith('users?'))return [{id:'own',is_test_account:!!opts.qa,subscription_status:'free',...(opts.subscriptions?{stripe_customer_id:'cus_own'}:{})}];if(path.startsWith('balance_free_starters'))return opts.free||opts.expiredFree&&!path.includes('ends_at=gt.')?[{ends_at:opts.expiredFree?'2026-10-01':'2026-12-01'}]:[];if(path.startsWith('coach_clients'))return opts.relationship?[{id:'rel'}]:[];if(path==='rpc/claim_coaching_checkout')return {claimed:!opts.busy,session_id:opts.old?'old':null};return [];};
 const c={exports:{},process:{env:{SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',STRIPE_SECRET_KEY:'fixture'}},fetch:async()=>({ok:opts.auth!==false,json:async()=>({id:'own',email:'qa@example.test',email_confirmed_at:'2026-12-25'})}),require:name=>name.includes('coaching-times')?require('../netlify/functions/_lib/coaching-times'):name.includes('guest-coaching')?require('../netlify/functions/_lib/guest-coaching'):name.includes('coaching-practice')?require('../netlify/functions/_lib/coaching-practice'):name.includes('coaching-agreement')?require('../netlify/functions/_lib/coaching-agreement'):name.includes('client-context')?{supabaseQuery:query}:name.includes('stripe-checkout-client')?Stripe:name==='node:crypto'?{randomUUID:()=> 'lease-own'}:plans};vm.runInNewContext(fs.readFileSync('netlify/functions/coaching-membership.js','utf8'),c);return {calls,handler:c.exports.handler};}
 function event(p,extra={}){return {httpMethod:'POST',headers:{authorization:'Bearer fixture',origin:'https://balanceneurosciencefitness.com'},body:JSON.stringify({tier:p.key,termsVersion:p.termsVersion,paidAgreement:true,...(p.onboarding?{document:documentFor(p.key,'strength'),style:'strength',signer:'Test Client',signature:[[[1,1],[100,60],[148,85]]],requestId:'cd1602a0-cbfb-493c-a792-7a53e9f2764e',electronicConsent:true}:{}),...extra})};}
-for(const p of plans)test(p.key+': exact price, inclusions, paid agreement and account binding reach checkout',async()=>{const h=harness({free:true,relationship:true});const r=await h.handler(event(p));assert.equal(r.statusCode,200);const c=h.calls.find(x=>x.checkout).checkout;assert.equal(c.line_items[0].price,p.price);assert.equal(c.client_reference_id,'own');assert.equal(c.subscription_data.metadata.checkin_format,p.checkinFormat);assert.equal(c.subscription_data.metadata.calls_per_week,String(p.calls));assert.equal(c.subscription_data.metadata.commitment_weeks,String(p.minimumWeeks));assert.equal(c.line_items.length,p.key==='text'?1:2);if(p.key!=='text'){assert.equal(c.line_items[1].price_data.unit_amount,9900);assert.equal(c.line_items[1].price_data.recurring,undefined);assert.equal(c.metadata.minimum_total_minor,p.key==='voice'?'99900':'159900');}assert.equal(c.subscription_data.metadata.renewal_policy,'weekly');assert.equal(c.subscription_data.metadata.outreach_enrolment,'none');assert.ok(h.calls.find(x=>x.path==='rpc/finish_coaching_checkout').options.body.p_session_id==='new-checkout');});
+for(const p of plans)test(p.key+': exact price, inclusions, paid agreement and account binding reach checkout',async()=>{const h=harness({free:true,relationship:true});const r=await h.handler(event(p));assert.equal(r.statusCode,200);const c=h.calls.find(x=>x.checkout).checkout;assert.equal(c.line_items[0].price,p.price);assert.equal(c.client_reference_id,'own');assert.equal(c.subscription_data.metadata.checkin_format,p.checkinFormat);assert.equal(c.subscription_data.metadata.calls_per_week,String(p.calls));assert.equal(c.subscription_data.metadata.commitment_weeks,String(p.minimumWeeks));if(p.onboarding)assert.equal(c.custom_text,undefined);else assert.match(c.custom_text.submit.message,/649\.87/);
+  assert.equal(c.line_items.length,p.key==='text'?1:2);if(p.key!=='text'){assert.equal(c.line_items[1].price_data.unit_amount,9900);assert.equal(c.line_items[1].price_data.recurring,undefined);assert.equal(c.metadata.minimum_total_minor,p.key==='voice'?'99900':'159900');}assert.equal(c.subscription_data.metadata.renewal_policy,'weekly');assert.equal(c.subscription_data.metadata.outreach_enrolment,'none');assert.ok(h.calls.find(x=>x.path==='rpc/finish_coaching_checkout').options.body.p_session_id==='new-checkout');});
 test('QA can see all three tiers but cannot create live checkout',async()=>{const h=harness({qa:true});const r=await h.handler({httpMethod:'GET',headers:{authorization:'Bearer fixture'}});const d=JSON.parse(r.body);assert.equal(d.catalog.length,3);assert.equal(d.canBuy,false);assert.equal((await h.handler(event(plans[1]))).statusCode,409);assert.equal(h.calls.some(x=>x.checkout),false);});
 for(const [name,opts,extra,status] of [['no consent',{}, {paidAgreement:false},400],['wrong version',{}, {termsVersion:'stale'},400],['wrong price',{badPrice:true},{},503],['concurrent checkout',{busy:true},{},409],['existing paid',{subscriptions:[{id:'existing',status:'active',metadata:{}}]},{},409],['existing written agreement',{relationship:true},{},409]])test(name+' cannot create a new subscription',async()=>{const h=harness(opts);assert.equal((await h.handler(event(plans[0],extra))).statusCode,status);assert.equal(h.calls.some(x=>x.checkout),false);});
 test('switching selections expires the previous unpaid session; completed purchases cannot be duplicated',async()=>{const h=harness({old:true});assert.equal((await h.handler(event(plans[2]))).statusCode,200);assert.equal(h.calls.findIndex(x=>x.expired==='old')<h.calls.findIndex(x=>x.checkout),true);const completed=harness({old:true,oldComplete:true});assert.equal((await completed.handler(event(plans[1]))).statusCode,409);assert.equal(completed.calls.some(x=>x.checkout),false);});
@@ -24,7 +25,8 @@ test('a cancelled online coaching signup returns to the public Voice offer', asy
     assert.equal(checkout.success_url, 'https://balanceneurosciencefitness.com/coaching-start#{CHECKOUT_SESSION_ID}');
     assert.equal(checkout.subscription_data.metadata.signup_source, 'website_online_coaching');
     assert.equal(checkout.metadata.balance_plan, 'standard_voice_coaching_weekly');
-    assert.match(checkout.custom_text.submit.message, /A\$174 today.*12 weekly payments.*A\$999 total/);
+    assert.equal(checkout.custom_text,undefined);
+    assert.match(h.calls.find(x=>x.path==='balance_signed_coaching').options.body.document.clauses[1][1], /A\$174 today.*12 weekly payments.*A\$999 total/);
 });
 
 test('signed local PT routes a private agreement to one subscription and one onboarding charge',async()=>{
@@ -33,7 +35,8 @@ test('signed local PT routes a private agreement to one subscription and one onb
  const c=h.calls.find(x=>x.checkout).checkout;
  assert.equal(saved.user_id,'own');assert.equal(saved.email,'qa@example.test');
  assert.equal(c.metadata.agreement_id,saved.id);assert.equal(c.metadata.cancellation_notice_days,'30');
- assert.equal(c.metadata.training_style,'strength');assert.equal(c.line_items.length,2);
+ assert.equal(c.metadata.training_style,'strength');assert.equal(c.custom_text,undefined);
+  assert.equal(c.line_items.length,2);
  assert.equal(c.line_items[0].price_data.unit_amount,12500);assert.equal(c.line_items[1].price_data.unit_amount,9900);
  assert.equal(c.line_items[1].price_data.recurring,undefined);
 });
@@ -138,6 +141,7 @@ for(const plan of [local,plans.find(p=>p.key==='zoom')])test(plan.key+' weekly e
   const result=await h.handler(event(plan,{extras,document}));
   assert.equal(result.statusCode,200);
   const c=h.calls.find(c=>c.checkout).checkout;
+  assert.equal(c.custom_text,undefined);
   assert.equal(c.line_items.length,2);
   assert.equal(c.line_items[0].price_data.unit_amount,12500+extras*9000);
   assert.equal(c.line_items[1].price_data.unit_amount,9900);
@@ -161,6 +165,7 @@ test('Learn pricing agrees across signed member and test-mode checkout',async()=
   const c=h.calls.find(x=>x.checkout).checkout;
   assert.equal(c.metadata.initial_amount_minor,String(doc.first*100));
   assert.equal(c.metadata.minimum_total_minor,String(doc.minimum*100));
+  assert.equal(c.custom_text,undefined);
   assert.equal(c.line_items.length,3);
   assert.equal(c.line_items[2].price_data.unit_amount,doc.learnCost*100);
   const send=async(url,{body})=>{

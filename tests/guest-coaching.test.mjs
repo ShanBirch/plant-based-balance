@@ -23,6 +23,7 @@ function fixture(tier='local',style='glutes',extras=0,learn='none'){
  const stripe={prices:{retrieve:async()=>({...price,unit_amount:plan.amount})},customers:{listByEmail:async()=>({data:[]})},checkout:{sessions:{create:async(params,options)=>{
   assert.equal(options.idempotencyKey,'guest-coaching:'+requestId);
   assert.equal(params.customer_email,email);
+  assert.equal(params.custom_text,undefined);
   assert.deepEqual(params.allowed_payment_method_types,['card']);
   assert(!('payment_method_types' in params));
   assert.equal(params.line_items[1].price_data.unit_amount,9900);

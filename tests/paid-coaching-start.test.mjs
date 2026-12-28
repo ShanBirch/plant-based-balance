@@ -109,7 +109,7 @@ test('practice checkout keeps exact PT and Learn times without creating calendar
     assert.equal(params.get('times'),doc.preferred.join(','));assert.equal(params.get('call'),doc.callTime);
     assert.equal(params.get('learn'),'call');assert.equal(params.get('extras'),'1');
    }
-   assert.match(body.get('custom_text[submit][message]'),/65 min.*45 min.*Learn 60 min/);
+   assert.equal(body.get('custom_text[submit][message]'),'TEST ONLY. No real payment or booking.');
    return Response.json({livemode:false,mode:'subscription',currency:'aud',amount_total:40400,id:'cs_test_demo',url:'https://checkout.stripe.com/c/pay/cs_test_demo'});
   };
   assert(await practice.hostedPreview({env:{STRIPE_TEST_SECRET_KEY:'sk_test_'+'a'.repeat(20)},doc,requestId:crypto.randomUUID(),send}));
