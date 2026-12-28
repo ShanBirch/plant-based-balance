@@ -195,7 +195,7 @@
             "script-src 'unsafe-inline' " + location.origin + "; style-src 'unsafe-inline' https:; img-src data: blob: https:; media-src blob: https:; font-src data: https:";
         return html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + policy + '">' +
             '<script src="/js/dashboard/coach-client-view.js?v=3" data-search="' + search + '" data-theme="' + theme + '"></script>')
-            .replace(loader,'<script src="/lib/supabase.js?v=20261221-coach-identity"></script><script src="/lib/auth-guard.js?v=client3"></script>')
+            .replace(loader,'<script src="/lib/supabase.js?v=20261221-coach-identity"></script><script src="/lib/auth-guard.js?v=20261228-preview-theme"></script>')
             .replace(/<script src="js\/dashboard\/coach-workouts.js[^"]*"><\/script>/,'')
             .replace('</body>','<link rel="stylesheet" href="/css/dashboard/coach-client-view.css?v=3"></body>');
     }

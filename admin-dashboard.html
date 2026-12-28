@@ -18,7 +18,7 @@
                     const appTheme = localStorage.getItem('userThemePreference');
                     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
                     if (saved === 'light' || saved === 'dark') return saved;
-                    if (appTheme === 'light') return 'light';
+                    if (appTheme === 'light' || appTheme === 'dark') return appTheme;
                     return prefersDark || !appTheme || appTheme === 'default' || appTheme === 'midnight' ? 'dark' : 'light';
                 } catch (_) {
                     return 'dark';
@@ -2267,6 +2267,10 @@
     <script src="/js/admin-engagement-history.js"></script>
     <link rel="stylesheet" href="/css/dashboard/coach-workouts.css?v=3">
     <style>
+        #users :is(.user-detail-stat .val,.user-detail-card h3,.user-kv-val) {
+            color:var(--admin-text)!important; -webkit-text-fill-color:var(--admin-text)!important;
+        }
+        #users :is(.user-detail-stat .lbl,.user-kv-key) { color:var(--admin-text)!important; opacity:.76 }
         #directory-exit { display:none }
         body.settings-directory { --directory-top: max(42px,env(safe-area-inset-top,0px)); --directory-bottom:max(24px,env(safe-area-inset-bottom,0px)); }
         body.settings-directory :is(.hamburger,.sidebar,.sidebar-overlay,[data-user-action="open-dms"],[data-user-action="reset-password"]) { display:none!important }
@@ -3932,7 +3936,7 @@
                 logger.onload = () => resolve(true);
                 logger.onerror = () => resolve(false);
             });
-            logger.src = '/js/dashboard/coach-workouts.js?v=3';
+            logger.src = '/js/dashboard/coach-workouts.js?v=4';
             document.head.append(logger);
             try {
                 [allUsers] = await Promise.all([dbHelpers.admin.getAllUsers(),loggerReady]);

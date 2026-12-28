@@ -64,7 +64,7 @@ if (window._pbbIsIOSSafari) {
                     window._pendingOAuthFragment = null;
                 }
                 // Step 3: lib/auth-guard.js (10KB) — lightweight, 100ms pause is enough
-_chainLoad('lib/auth-guard.js?v=20261221-coach-identity', 'scripts_auth_guard_loaded', 0, function() {
+_chainLoad('lib/auth-guard.js?v=20261228-preview-theme', 'scripts_auth_guard_loaded', 0, function() {
                     // Signal that auth is ready — script-3 can now start loading
                     window._pbbAuthIsReady = true;
                     window.dispatchEvent(new Event('pbbAuthReady'));
@@ -83,7 +83,7 @@ _chainLoad('lib/auth-guard.js?v=20261221-coach-identity', 'scripts_auth_guard_lo
     document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
     document.write('<script>if(window._crumb)window._crumb("scripts_supabase_loaded");<\/script>');
     document.write('<script src="lib/supabase.js?v=20261221-coach-identity"><\/script>');
-    document.write('<script src="lib/auth-guard.js?v=20261221-coach-identity"><\/script>');
+    document.write('<script src="lib/auth-guard.js?v=20261228-preview-theme"><\/script>');
     document.write('<script>if(window._crumb)window._crumb("scripts_auth_guard_loaded");<\/script>');
     // Start authentication before waiting for payment and sharing libraries.
     document.write('<script src="https://js.stripe.com/v3/"><\/script>');
