@@ -2,6 +2,8 @@
 (async()=>{
  const $=id=>document.getElementById(id);
  const params=new URLSearchParams(location.search);
+ const withExtras=doc=>({...doc.extras?{extras:doc.extras}:{},...doc.learn?{learn:doc.learn}:{}});
+ const ptSummary=doc=>doc.breakdown|| (doc.extras?(1+doc.extras)+' × 45 min/week · A$'+(doc.weekly+99)+' initially, then A$'+doc.weekly+'/week.':'');
  const endpoint='/.netlify/functions/coaching-membership';
  const message=text=>{$('status').textContent=text};
  const add=(parent,tag,text,css='')=>{
@@ -19,9 +21,9 @@
     const card=add($('documents'),'article','');
     add(card,'p',doc.delivery,'pt-label');
     add(card,'h2',doc.title);
-    add(card,'p','A$'+doc.weekly+'/week · A$'+(doc.weekly+99)+' initially · 12 payments minimum','rate');
+    add(card,'p',doc.breakdown||'A$'+doc.weekly+'/week · A$'+(doc.weekly+99)+' initially · 12 payments minimum','rate');
     for(const [heading,text] of doc.clauses){add(card,'h3',heading);add(card,'p',text)}
-    add(card,'small',doc.version+' · '+doc.termsVersion);
+
     if(signed){
         add(card,'h3','Signed by '+signed.signer);
         add(card,'p',signed.email+' · '+new Date(signed.signed_at).toISOString());
@@ -39,6 +41,7 @@
     return data;
  }
  function handoff(url){
+    $('pt-options').hidden=true;$('learn-options').hidden=true;
     const qr=qrcode(0,'M');qr.addData(url);qr.make();
     $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
     $('same').href=url;$('pay').hidden=false;
@@ -61,24 +64,24 @@
     const card=add($('documents'),'article','');
     add(card,'p','Balance simulation · No charge','pt-label');
     add(card,'h2',doc.title);
-    add(card,'p',doc.delivery);
+    add(card,'p',doc.delivery+' '+ptSummary(doc));
     const money=n=>'A$'+n.toLocaleString('en-AU');
-    for(const [label,value] of [['First week',doc.weekly],['One-time onboarding',99],['Due today',doc.weekly+99]]){
+    for(const [label,value] of [['First week',doc.weekly],['One-time onboarding',99],...(doc.learn?[[doc.learn==='upfront'?'Learn upfront':'Learn week 1',doc.learnCost]]:[]),['Due today',doc.first||doc.weekly+99]]){
         const row=add(card,'div','','preview-row');
         add(row,'span',label);add(row,'strong',money(value));
     }
-    add(card,'p','Then '+money(doc.weekly)+'/week · 12 weekly payments minimum · '+money(doc.weekly*12+99)+' minimum total including onboarding. All prices in AUD including GST.');
+    add(card,'p',doc.breakdown||'Then '+money(doc.weekly)+'/week · 12 weekly payments minimum · '+money(doc.weekly*12+99)+' minimum total including onboarding. All prices in AUD including GST.');
     add(card,'p',doc.clauses.find(([key])=>key==='Renewal and cancellation')[1]);
     add(card,'p','This practice screen does not collect payment details. No money will be taken.');
-    const complete=add(card,'button','Simulate payment · '+money(doc.weekly+99),'public-cta');
+    const complete=add(card,'button','Simulate payment · '+money(doc.first||doc.weekly+99),'public-cta');
     const retry=add(card,'a','Start again','pt-sign');
-    retry.href='?'+new URLSearchParams({practice:'1',tier:doc.tier,style:doc.style});
+    retry.href='?'+new URLSearchParams({practice:'1',tier:doc.tier,style:doc.style,...withExtras(doc)});
     complete.onclick=()=>{
         $('title').textContent='Preview complete';
         card.replaceChildren();
         add(card,'p','Simulation only · A$0 charged','pt-label');
         add(card,'h2',doc.title);
-        add(card,'p',doc.delivery+' · '+money(doc.weekly+99)+' initial payment simulated. No payment was made and no membership or booking was created.');
+        add(card,'p',doc.delivery+' · '+money(doc.first||doc.weekly+99)+' initial payment simulated. No payment was made and no membership or booking was created.');
         card.append(retry);
         const again=add(card,'button','Retry checkout');again.onclick=()=>location.reload();
         scrollTo(0,0);
@@ -89,7 +92,7 @@
         sum+Math.hypot(x-stroke[i][0],y-stroke[i][1]),0),0);
     if(length<40){$('issue').textContent='Please draw a practice signature.';return}
     const url=new URL('/coaching-agreement','https://balanceneurosciencefitness.com');
-    url.search=new URLSearchParams({practice:'checkout',tier:doc.tier,style:doc.style});
+    url.search=new URLSearchParams({practice:'checkout',tier:doc.tier,style:doc.style,...withExtras(doc)});
     const submit=$('sign').querySelector('[type=submit]');
     if(submit.disabled)return;
     submit.disabled=true;
@@ -99,7 +102,7 @@
         try{
             const session=(await window.supabaseClient.auth.getSession()).data.session;
             if(session&&!session.user.is_anonymous){
-                const result=await request('?practice=1',session,{tier:doc.tier,style:doc.style,requestId});
+                const result=await request('?practice=1',session,{tier:doc.tier,style:doc.style,...withExtras(doc),requestId});
                 reason=result.reason;
                 if(result.practice===true&&result.verifiedTest===true&&result.url){
                     const target=new URL(result.url);
@@ -116,6 +119,7 @@
     $('documents').replaceChildren();
     $('clear').click();$('sign').reset();$('sign').hidden=true;
     $('title').textContent='Practice signature complete';
+    if(doc.extras||doc.learn)message('No-charge preview · '+ptSummary(doc));
     handoff(hosted||url.href);
     const retry=add($('pay'),'a','Try signing again','pt-sign');
     retry.href=location.href;
@@ -134,13 +138,14 @@
         location.replace(location.pathname+sessionStorage.getItem(key));return;
     }
     const practice=params.has('practice');
+    const extras=params.get('extras')||'0';
     if(location.search&&!practice)sessionStorage.setItem(key,location.search);
     const copies=params.has('copies'),tier=params.get('tier'),style=params.get('style');
     if(practice)practiceHeader(tier);
     if(!copies && !style && ['zoom','local','voice'].includes(tier)){
         if(!practice)message('Choose a training style to review your agreement.');
         for(const [id,name] of Object.entries({glutes:'Women’s Glutes & Core',strength:'Men’s Strength & Muscle',stability:'Balance & Stability'})){
-            const a=add($('documents'),'a',name,'pt-sign');a.href=(practice?'?practice=1&tier=':'?tier=')+tier+'&style='+id;
+            const a=add($('documents'),'a',name,'pt-sign');a.href=(practice?'?practice=1&tier=':'?tier=')+tier+'&style='+id+'&extras='+extras;
         }
         return;
     }
@@ -149,16 +154,16 @@
         const mode=({voice:'online',local:'face-to-face',zoom:'zoom'})[tier]||'face-to-face';
         const a=add($('documents'),'a','Choose a style','public-cta');a.href='/coaching#'+mode;return;
     }
-    let doc,configured=false;
+    let doc,choices,configured=false;
     if(copies)$('title').textContent='My signed agreements';
     else{
-        const data=await request('?preview=1&'+new URLSearchParams({tier,style})+(practice?'&practice=1':''));
-        doc=data.document;configured=data.testCheckoutConfigured===true;
+        const data=await request('?preview=1&'+new URLSearchParams({tier,style,extras,learn:params.get('learn')||'none',choices:'1'})+(practice?'&practice=1':''));
+        doc=data.document;choices=data.choices;configured=data.testCheckoutConfigured===true;
         if(practice&&params.get('practice')==='complete'){
             $('title').textContent='Test checkout return';
-            message('Practice only. No real payment, membership or booking was created.');
+            message('Practice only. '+ptSummary(doc)+' No real payment, membership or booking was created.');
             const a=add($('documents'),'a','Start again','pt-sign');
-            a.href='?'+new URLSearchParams({practice:'1',tier,style});
+            a.href='?'+new URLSearchParams({practice:'1',tier,style,...withExtras(doc)});
             return;
         }
         if(practice&&params.get('practice')==='checkout'){previewCheckout(doc);return}
@@ -185,7 +190,7 @@
     }
     const mode=signedIn?await request('?accountMode=1',session):{isTest:false};
     if(mode.isTest===true){
-        location.replace('?'+new URLSearchParams({practice:'1',tier,style}));return;
+        location.replace('?'+new URLSearchParams({practice:'1',tier,style,...withExtras(doc)}));return;
     }
     if(mode.isTest!==false)throw Error('Unable to confirm account type. Please refresh.');
     guest=!signedIn||params.get('guest')==='1';
@@ -199,7 +204,7 @@
     }else{
         message('Review the terms, then sign below. No payment is taken on this page.');
         $('identity').textContent='Signing as '+session.user.email;
-        $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1'});
+        $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1',...withExtras(doc)});
         $('other-client').hidden=false;
     }
     }
@@ -220,6 +225,45 @@
     pad.onpointermove=e=>{if(e.pointerId===pointer)point(e)};
     pad.onlostpointercapture=()=>{pointer=null};
     $('clear').onclick=()=>{ink.length=0;draw(pad,ink);$('issue').textContent='';requestId=crypto.randomUUID()};
+    if(choices){
+        const select=$('pt-extra');
+        const update=()=>{
+            select.value=String(doc.extras||0);
+            $('pt-summary').textContent='A$'+(doc.weekly+99)+' today · A$'+doc.weekly+'/week · A$'+(doc.weekly*12+99).toLocaleString('en-AU')+' minimum including A$99 onboarding once';
+        };
+        const toggle=$('add-learn'),options=$('learn-plans'),radios=[...options.querySelectorAll('input')];
+        $('pt-options').hidden=tier==='voice';$('learn-options').hidden=false;
+        toggle.checked=!!doc.learn;options.hidden=!doc.learn;
+        for(const r of radios)r.checked=r.value===doc.learn;
+        const totals=()=>{
+            update();$('pt-summary').hidden=!!doc.learn;
+            $('learn-summary').textContent=doc.breakdown||'';
+        };
+        totals();
+        const change=()=>{
+            if(!toggle.checked)for(const r of radios)r.checked=false;
+            options.hidden=!toggle.checked;
+            const learn=toggle.checked?radios.find(r=>r.checked)?.value:'none';
+            $('sign').hidden=!learn;
+            $('accept').checked=false;$('clear').click();
+            $('pt-summary').hidden=!learn;
+            $('documents').replaceChildren();
+            if(!learn){$('learn-summary').textContent='Choose a Learn option to see your total and sign.';return}
+            doc=choices[learn][Number(select.value)];
+            render(doc);totals();
+            $('consent').textContent=practice?$('consent').textContent:doc.clauses.at(-1)[1];
+            $('other-client').href='?'+new URLSearchParams({tier,style,guest:'1',...withExtras(doc)});
+            params.set('extras',select.value);
+            if(doc.learn)params.set('learn',doc.learn);else params.delete('learn');
+            history.replaceState(null,'','?'+params);
+            if(!practice)sessionStorage.setItem(key,location.search);
+            $('issue').textContent='Package changed. Review your new total and sign again.';
+        };
+        for(const el of [select,toggle,...radios])el.onchange=change;
+    }
+    function lockOptions(locked){
+        for(const el of document.querySelectorAll('#pt-extra,#learn-options input'))el.disabled=locked;
+    }
     function clearGuest(){
         ink.length=0;draw(pad,ink);$('sign').reset();
         $('email').value='';$('signer').value='';
@@ -242,30 +286,30 @@
     $('sign').onsubmit=async e=>{
         e.preventDefault();
         if(!ink.length||pointer!==null){$('issue').textContent='Please finish signing first.';return}
-        if(practice){await practiceSign(doc,ink,configured,requestId);return}
+        if(practice){lockOptions(true);try{await practiceSign(doc,ink,configured,requestId)}finally{lockOptions(false)}return}
         const button=e.target.querySelector('[type=submit]');
         if(button.disabled)return;
-        button.disabled=true;$('issue').textContent='Saving your signed copy…';
+        button.disabled=true;lockOptions(true);$('issue').textContent='Saving your signed copy…';
         try{
             if(guest){
-                const data=await request('?guest=1',null,{tier,style,document:doc,signer:$('signer').value,email:$('email').value,
+                const data=await request('?guest=1',null,{tier,style,...withExtras(doc),document:doc,signer:$('signer').value,email:$('email').value,
                     signature:ink,requestId,electronicConsent:$('accept').checked,paidAgreement:true,termsVersion:doc.termsVersion});
                 if(data.guest!==true||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error('Cannot verify checkout.');
                 clearGuest();$('sign').hidden=true;$('documents').replaceChildren();
                 $('title').textContent=doc.title;
-                message(doc.delivery+' · A$'+(doc.weekly+99)+' today, then A$'+doc.weekly+'/week.');
+                message(doc.delivery+' · '+(doc.learn?'Balance Learn · '+(doc.learn==='call'?'weekly 60-minute call':doc.learn==='weekly'?'weekly check-in support':'upfront')+' · ':'')+(doc.extras&&doc.learn?(1+doc.extras)+' PT sessions/week · ':'')+(doc.breakdown||(doc.extras?(doc.extras+1)+' × 45 min/week · ':'')+'A$'+(doc.weekly+99)+' today, then A$'+doc.weekly+'/week.'));
                 $('pay').querySelector('p').textContent='Scan with your phone or pay here. After payment, check your email for private setup. On a shared device, clear this screen after scanning. It clears after five minutes of inactivity.';
                 $('finish').hidden=false;handoff(data.url);return;
             }
             const fresh=(await auth.getSession()).data.session;
             if(fresh?.user.id!==session.user.id)throw Error('Please sign in again.');
-            const data=await request('',fresh,{tier,style,document:doc,signer:$('signer').value,signature:ink,requestId,
+            const data=await request('',fresh,{tier,style,...withExtras(doc),document:doc,signer:$('signer').value,signature:ink,requestId,
                 electronicConsent:$('accept').checked,paidAgreement:true,termsVersion:doc.termsVersion,source:'website_coaching'});
             if(!data.signed?.signed_at||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error('Cannot verify checkout.');
             $('documents').replaceChildren();render(data.signed.document,data.signed);
             $('sign').hidden=true;message('Signed copy saved. Payment is still required.');
             handoff(data.url);
-        }catch(err){$('issue').textContent=err.message;button.disabled=false}
+        }catch(err){$('issue').textContent=err.message;button.disabled=false;lockOptions(false)}
     };
  }catch(err){message(err.message||'Could not open the agreement. Please refresh.')}
 })();

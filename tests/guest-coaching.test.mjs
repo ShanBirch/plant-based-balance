@@ -6,11 +6,11 @@ import {guestOwner} from '../netlify/edge-functions/lib/guest-coaching.js';
 import {verifySelfServeCoachingSubscription} from '../netlify/edge-functions/lib/selfserve-coaching-billing.js';
 import plans from '../lib/coaching-memberships.json' with {type:'json'};
 const reply=(code,data)=>({code,data});
-function fixture(tier='local',style='glutes'){
- const document=agreement.documentFor(tier,style),email='fixture@example.invalid',requestId=crypto.randomUUID();
- const body={tier,style,document,signer:'Fixture',email,requestId,paidAgreement:true,electronicConsent:true,termsVersion:document.termsVersion,signature:[[[0,0],[50,40]]]};
+function fixture(tier='local',style='glutes',extras=0,learn='none'){
+ const document=agreement.documentFor(tier,style,extras,learn),email='fixture@example.invalid',requestId=crypto.randomUUID();
+ const body={tier,style,extras,learn,document,signer:'Fixture',email,requestId,paidAgreement:true,electronicConsent:true,termsVersion:document.termsVersion,signature:[[[0,0],[50,40]]]};
  const plan=plans.find(p=>p.key===(tier==='local'?'zoom':tier));
- const price={active:true,product:plan.product,id:tier==='local'?'inline':plan.price,currency:'aud',unit_amount:plan.amount,tax_behavior:'inclusive',recurring:{interval:'week',interval_count:1}};
+ const price={active:true,product:plan.product,id:tier==='local'?'inline':plan.price,currency:'aud',unit_amount:document.weekly*100,tax_behavior:'inclusive',recurring:{interval:'week',interval_count:1}};
  const row={id:requestId,email,document,claim_token:crypto.randomUUID()};
  const query=async(path,opt)=>{
   if(path==='rpc/reserve_guest_coaching')return {id:requestId,expires:2000000000};
@@ -19,25 +19,30 @@ function fixture(tier='local',style='glutes'){
   if(opt?.method==='PATCH')Object.assign(row,opt.body);
   return [row];
  };
- const session={status:'open',livemode:true,id:'cs_live_fixture',amount_total:plan.amount+9900,currency:'aud',url:'https://checkout.stripe.com/fixture'};
- const stripe={prices:{retrieve:async()=>price},customers:{listByEmail:async()=>({data:[]})},checkout:{sessions:{create:async(params,options)=>{
+ const session={status:'open',livemode:true,id:'cs_live_fixture',amount_total:(document.first||document.weekly+99)*100,currency:'aud',url:'https://checkout.stripe.com/fixture'};
+ const stripe={prices:{retrieve:async()=>({...price,unit_amount:plan.amount})},customers:{listByEmail:async()=>({data:[]})},checkout:{sessions:{create:async(params,options)=>{
   assert.equal(options.idempotencyKey,'guest-coaching:'+requestId);
   assert.equal(params.customer_email,email);
   assert.equal(params.line_items[1].price_data.unit_amount,9900);
-  assert.equal(params.line_items[0].price||params.line_items[0].price_data.unit_amount,tier==='local'?12500:plan.price);
+  assert.equal(params.line_items[0].price||params.line_items[0].price_data.unit_amount,extras?document.weekly*100:tier==='local'?12500:plan.price);
   assert(!JSON.stringify(params.metadata).includes(email));
   return Object.assign(session,params);
  }}}};
  const run=()=>guest.guestCheckout({event:{body:JSON.stringify(body)},query,reply,stripe});
  return {body,row,price,session,stripe,run,query};
 }
-for(const tier of ['local','voice','zoom'])for(const style of ['glutes','strength','stability']){
- test('guest agreement to Stripe and verified setup '+tier+' '+style,async()=>{
-  const {run,row,price,session,stripe,query}=fixture(tier,style);
+for(const tier of ['local','voice','zoom'])for(const extras of (tier==='voice'?[0]:[0,1,2,3,4]))for(const style of ['glutes','strength','stability']){
+ test('guest agreement to Stripe and verified setup '+tier+' '+style+' '+extras,async()=>{
+  const {run,row,price,session,stripe,query}=fixture(tier,style,extras);
   assert.deepEqual(await run(),{code:200,data:{guest:true,url:session.url}});
-  assert.equal(session.amount_total,tier==='voice'?17400:22400);
+  assert.equal(session.amount_total,tier==='voice'?17400:22400+extras*9000);
   const subscription={id:'sub_fixture',status:'active',customer:'cus_fixture',livemode:true,metadata:session.metadata,items:{data:[{price,quantity:1,current_period_end:Date.now()/1000+10000}]}};
   verifySelfServeCoachingSubscription({...subscription,metadata:{...subscription.metadata,user_id:'pending'}});
+  if(extras){
+    assert.equal(session.metadata.minimum_total_minor,String(159900+extras*108000));
+    assert.equal(session.metadata.calls_per_week,String(extras+1));
+    assert.throws(()=>verifySelfServeCoachingSubscription({...subscription,metadata:{...subscription.metadata,user_id:'pending',extra_pt_weekly:'0'}}));
+  }
   Object.assign(session,{customer:subscription.customer,subscription:subscription.id,invoice:'fixture',customer_details:{email:row.email},payment_status:'paid',status:'complete'});
   const invoice={id:'fixture',customer:session.customer,subscription:subscription.id,amount_paid:1,currency:'aud',status:'paid',livemode:true,billing_reason:'subscription_create'};
   let messages=0;
@@ -65,4 +70,57 @@ test('no altered terms, duplicate subscriptions, missing ink or missing consent'
  assert.equal((await run()).code,409);
  body.signature=[];assert.equal((await run()).code,400);
  const other=fixture();other.body.document.weekly=1;assert.equal((await other.run()).code,400);
+});
+import {finishLearnSchedule} from '../netlify/edge-functions/lib/coaching-learn.js';
+for(const tier of ['voice','local','zoom'])for(const learn of ['weekly','upfront','call'])for(const extras of tier==='voice'?[0]:[0,1,4]){
+ test('Learn '+learn+' '+tier+' '+extras+' only ten weeks',async()=>{
+  const {run,row,session,price,stripe,query}=fixture(tier,'strength',extras,learn);
+  assert.equal((await run()).code,200);
+  const doc=row.document,weekly=(tier==='voice'?75:125)+90*extras;
+  const fee=learn==='call'?90:learn==='weekly'?30:249;
+  assert.equal(doc.first,weekly+99+fee);
+  assert.equal(doc.during,weekly+(learn==='upfront'?0:fee));
+  assert.equal(doc.minimum,12*weekly+99+fee*(learn==='upfront'?1:10));
+  assert.equal(session.line_items.length,3);
+  assert.equal(session.line_items[2].price_data.unit_amount,fee*100);
+  assert(!session.line_items[2].price_data.recurring);
+  const start=Math.floor(Date.now()/1000)-30,W=604800;
+  const s={id:'sub',customer:'customer',livemode:true,status:'active',start_date:start,metadata:session.metadata,items:{data:[{price,quantity:1}]}};
+  verifySelfServeCoachingSubscription({...s,metadata:{...s.metadata,user_id:'test'}});
+  Object.assign(session,{status:'complete',payment_status:'paid',invoice:'initial',subscription:s.id,customer:s.customer,customer_details:{email:row.email}});
+  const invoice={id:'initial',livemode:true,status:'paid',billing_reason:'subscription_create',amount_paid:doc.first*100,customer:s.customer,subscription:s.id,currency:'aud',lines:{data:[{pricing:{price_details:{price:'once',product:'learn'}},quantity:1,amount:fee*100,currency:'aud'}]}};
+  let schedule,created=0;
+  stripe.subscriptions={retrieve:async()=>s};
+  stripe.coachingSchedules={
+   create:async()=>{created++;s.schedule='sched';return {id:'sched',current_phase:{start_date:start},phases:[{}]}},
+   update:async(id,body)=>{
+    for(const p of body.phases.slice(1)){
+     assert.equal(p.add_invoice_items[0].price_data.unit_amount,fee*100);
+     assert(!p.add_invoice_items[0].price_data.recurring);
+     p.add_invoice_items=[{price:'once',quantity:1}];
+    }
+    return schedule={...body,id,subscription:s.id};
+   },
+   retrieve:async()=>schedule
+  };
+  const sync=()=>guestOwner({subscription:s,session,invoice,query,stripe,env:{get:()=> 'stub'},send:async()=>({ok:true})});
+  await sync();row.notified_at=null;await sync();
+  assert.equal(created,learn==='upfront'?0:1);
+  if(schedule){
+   assert.equal(schedule.end_behavior,'release');assert.equal(schedule.phases.length,10);
+   const charges=schedule.phases.filter(p=>p.add_invoice_items).map(p=>(p.start_date-start)/W+1);
+   assert.deepEqual(charges,[2,3,4,5,6,7,8,9,10]);
+   assert(schedule.phases.every(p=>p.items.length===1&&p.items[0].price===price.id));
+   assert.equal(schedule.phases.at(-1).end_date,start+12*W);
+   for(const week of [1,5,10,11]){
+    schedule.current_phase={start_date:start+Math.min(week-1,9)*W};
+    const cancel=finishLearnSchedule(schedule,s,start+12*W);
+    assert.equal(cancel.get('end_behavior'),'cancel');
+    assert.equal([...cancel.keys()].filter(k=>k.endsWith('[price]')&&k.includes('add_invoice_items')).length,Math.max(0,10-week));
+   }
+  }
+ });
+}
+test('Learn cannot stack or accept arbitrary prices',()=>{
+ for(const option of [['weekly','call'],'free','249',null,true])assert.equal(agreement.documentFor('zoom','strength',0,option),null);
 });

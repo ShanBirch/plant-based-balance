@@ -185,6 +185,7 @@
         quantity.hidden = mode === "intro" || (repeat && !fewerDates);
         quantity.querySelector("legend").textContent = repeat ? "How many sessions to book now?" : "How many sessions?";
         byId("weekly-sign").hidden = !repeat;
+        if(repeat) byId("weekly-sign").href="/coaching?local_extras="+(weeklyCount()-1)+"#face-to-face";
         byId("tweed-weekly-quantity-label").hidden = !repeat;
         fewer.hidden = !repeat || weeklyCount() === 1;
         fewer.textContent = fewerDates ? "Book all dates now" : "Book fewer dates now";
@@ -208,7 +209,7 @@
         submit.textContent = memberKey ? "Book selected times"
             : paymentEnabled ? "Pay A$" + (repeat ? total(weeklyCount()) + 99 : total()) : repeat ? "Request weekly coaching by email" : count() === 1 ? "Request this time by email" : "Request these times by email";
         note.textContent = memberKey ? "Paid credits are used first. Future sessions are confirmed when their weekly payment clears."
-            : repeat ? paymentEnabled ? "The first payment covers onboarding and week one. Your next payment is seven days later." : "Request times only. Choose a style and sign your agreement before paying. Extras are separate."
+            : repeat ? paymentEnabled ? "The first payment covers onboarding and week one. Your next payment is seven days later." : "Request times only. Choose a style and sign your agreement before paying. Your weekly session count carries through. Book times separately after payment."
             : paymentEnabled ? "Your calendar invitations arrive after payment." : "Shannon will confirm your booking by email.";
     }
 

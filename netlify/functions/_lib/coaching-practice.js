@@ -11,7 +11,7 @@ async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}
     const headers={Authorization:'Bearer '+key};
     const account=await send('https://api.stripe.com/v1/account',{headers,redirect:'error'});
     if(!account.ok||(await account.json()).id!=='acct_1GmycUCGCyRUsOfK')return null;
-    const query=new URLSearchParams({tier:doc.tier,style:doc.style});
+    const query=new URLSearchParams({tier:doc.tier,style:doc.style,...(doc.learn?{learn:doc.learn}:{}),...(doc.extras?{extras:doc.extras}:{})});
     const base=origin+'/coaching-agreement?'+query;
     const body=new URLSearchParams({
         mode:'subscription',success_url:base+'&practice=complete',cancel_url:base+'&practice=1',
@@ -20,7 +20,7 @@ async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}
         'custom_text[submit][message]':'TEST ONLY. No real payment. '+doc.clauses[1][1],
         'line_items[0][price_data][recurring][interval]':'week'
     });
-    for(const [index,name,amount] of [[0,doc.title+' · '+doc.delivery,doc.weekly],[1,'One-time onboarding',99]]){
+    for(const [index,name,amount] of [[0,doc.title+' · '+doc.delivery+(doc.extras?' · '+(1+doc.extras)+' × 45 min/week':''),doc.weekly],[1,'One-time onboarding',99],...(doc.learn?[[2,'Balance Learn · '+(doc.learn==='upfront'?'upfront':'week 1 of 10'),doc.learnCost]]:[])]){
         const item='line_items['+index+']';
         body.set(item+'[quantity]','1');
         body.set(item+'[price_data][currency]','aud');
@@ -32,7 +32,7 @@ async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}
         headers:{...headers,'Idempotency-Key':'balance-practice-'+requestId}});
     if(!response.ok)return unavailable('test request');
     const s=await response.json();
-    if(s.livemode!==false||s.mode!=='subscription'||s.currency!=='aud'||s.amount_total!==(doc.weekly+99)*100||
+    if(s.livemode!==false||s.mode!=='subscription'||s.currency!=='aud'||s.amount_total!==(doc.first||doc.weekly+99)*100||
        !/^cs_test_[a-zA-Z0-9]+$/.test(s.id)||typeof s.url!=='string')return unavailable('test session details');
     const url=new URL(s.url);
     if(url.origin!=='https://checkout.stripe.com'||url.username||url.password)return unavailable('hosted domain');

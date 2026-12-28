@@ -1,7 +1,7 @@
 const {documentFor,local}=require('../netlify/functions/_lib/coaching-agreement');
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const plans=require('../lib/coaching-memberships.json');
-function harness(opts={}){const calls=[];let tier='text';class Stripe{constructor(){this.prices={retrieve:async id=>{const p=plans.find(p=>p.price===id);return {active:true,product:p.product,unit_amount:opts.badPrice?1:p.amount,currency:'aud',tax_behavior:'inclusive',recurring:{interval:'week',interval_count:1}};}};this.subscriptions={list:async()=>({data:opts.subscriptions||[]})};this.subscriptionSchedules={retrieve:async()=>({})};this.checkout={sessions:{retrieve:async()=>({id:'old',status:opts.oldComplete?'complete':'open'}),expire:async id=>calls.push({expired:id}),create:async params=>{calls.push({checkout:params});return {id:'new-checkout',url:'https://checkout.stripe.com/fake'};}}};}}
+function harness(opts={}){const calls=[];let tier='text';class Stripe{constructor(){this.prices={retrieve:async id=>{const p=plans.find(p=>p.price===id);return {active:true,product:p.product,unit_amount:opts.badPrice?1:p.amount,currency:'aud',tax_behavior:'inclusive',recurring:{interval:'week',interval_count:1}};}};this.subscriptions={list:async()=>({data:opts.subscriptions||[]})};this.subscriptionSchedules={retrieve:async()=>({})};this.checkout={sessions:{retrieve:async()=>({id:'old',status:opts.oldComplete?'complete':'open'}),expire:async id=>calls.push({expired:id}),create:async params=>{calls.push({checkout:params});return {id:'new-checkout',livemode:true,currency:'aud',amount_total:Number(params.metadata.initial_amount_minor),url:'https://checkout.stripe.com/fake'};}}};}}
 const query=async(path,options)=>{calls.push({path,options});if(path==='balance_signed_coaching')return [{...options.body,signed_at:'2026-12-27T00:00:00Z'}];if(path.startsWith('users?'))return [{id:'own',is_test_account:!!opts.qa,subscription_status:'free',...(opts.subscriptions?{stripe_customer_id:'cus_own'}:{})}];if(path.startsWith('balance_free_starters'))return opts.free||opts.expiredFree&&!path.includes('ends_at=gt.')?[{ends_at:opts.expiredFree?'2026-10-01':'2026-12-01'}]:[];if(path.startsWith('coach_clients'))return opts.relationship?[{id:'rel'}]:[];if(path==='rpc/claim_coaching_checkout')return {claimed:!opts.busy,session_id:opts.old?'old':null};return [];};
 const c={exports:{},process:{env:{SUPABASE_URL:'https://test.invalid',SUPABASE_SERVICE_ROLE_KEY:'fixture',STRIPE_SECRET_KEY:'fixture'}},fetch:async()=>({ok:opts.auth!==false,json:async()=>({id:'own',email:'qa@example.test',email_confirmed_at:'2026-12-25'})}),require:name=>name.includes('guest-coaching')?require('../netlify/functions/_lib/guest-coaching'):name.includes('coaching-practice')?require('../netlify/functions/_lib/coaching-practice'):name.includes('coaching-agreement')?require('../netlify/functions/_lib/coaching-agreement'):name.includes('client-context')?{supabaseQuery:query}:name.includes('stripe-checkout-client')?Stripe:name==='node:crypto'?{randomUUID:()=> 'lease-own'}:plans};vm.runInNewContext(fs.readFileSync('netlify/functions/coaching-membership.js','utf8'),c);return {calls,handler:c.exports.handler};}
 function event(p,extra={}){return {httpMethod:'POST',headers:{authorization:'Bearer fixture',origin:'https://balanceneurosciencefitness.com'},body:JSON.stringify({tier:p.key,termsVersion:p.termsVersion,paidAgreement:true,...(p.onboarding?{document:documentFor(p.key,'strength'),style:'strength',signer:'Test Client',signature:[[[1,1],[100,60],[148,85]]],requestId:'cd1602a0-cbfb-493c-a792-7a53e9f2764e',electronicConsent:true}:{}),...extra})};}
@@ -131,4 +131,44 @@ test('opaque Stripe routes require independent open test-session confirmation',a
  const localDoc=documentFor('local','glutes');
  assert.equal(await run({}),session.url);
  for(const change of [{id:'cs_test_other'},{livemode:true},{metadata:{}},{url:'https://checkout.stripe.com/c/pay/other'},{url:'https://example.com/c/pay/opaque'},{amount_total:1},{status:'complete'}])assert.equal(await run(change),null);
+});
+for(const plan of [local,plans.find(p=>p.key==='zoom')])test(plan.key+' weekly extras use one recurring price and one onboarding fee',async()=>{
+ for(const extras of [1,2,3,4]){
+  const h=harness(),document=documentFor(plan.key,'strength',extras);
+  const result=await h.handler(event(plan,{extras,document}));
+  assert.equal(result.statusCode,200);
+  const c=h.calls.find(c=>c.checkout).checkout;
+  assert.equal(c.line_items.length,2);
+  assert.equal(c.line_items[0].price_data.unit_amount,12500+extras*9000);
+  assert.equal(c.line_items[1].price_data.unit_amount,9900);
+  assert.equal(c.metadata.calls_per_week,String(1+extras));
+  assert.equal(c.metadata.minimum_total_minor,String(159900+extras*108000));
+  assert.equal(c.metadata.initial_amount_minor,String(22400+extras*9000));
+  assert.equal(JSON.parse(result.body).signed.document.extras,extras);
+ }
+ for(const extras of [-1,1,5,2.5,'2',null]){
+  const h=harness();assert.equal((await h.handler(event(plan,{extras}))).statusCode,400);
+  assert(!h.calls.some(c=>c.checkout));
+ }
+ assert.equal(documentFor('voice','strength',1),null);
+});
+test('Learn pricing agrees across signed member and test-mode checkout',async()=>{
+ const {hostedPreview}=require('../netlify/functions/_lib/coaching-practice');
+ for(const p of [local,plans[1],plans[2]])for(const learn of ['weekly','upfront','call']){
+  const extras=p.key==='voice'?0:3,doc=documentFor(p.key,'strength',extras,learn),h=harness();
+  const result=await h.handler(event(p,{extras,learn,document:doc}));
+  assert.equal(result.statusCode,200);
+  const c=h.calls.find(x=>x.checkout).checkout;
+  assert.equal(c.metadata.initial_amount_minor,String(doc.first*100));
+  assert.equal(c.metadata.minimum_total_minor,String(doc.minimum*100));
+  assert.equal(c.line_items.length,3);
+  assert.equal(c.line_items[2].price_data.unit_amount,doc.learnCost*100);
+  const send=async(url,{body})=>{
+   if(url.endsWith('/account'))return Response.json({id:'acct_1GmycUCGCyRUsOfK'});
+   assert.equal(body.get('line_items[2][price_data][unit_amount]'),String(doc.learnCost*100));
+   assert.equal(body.get('line_items[0][price_data][unit_amount]'),String(doc.weekly*100));
+   return Response.json({livemode:false,mode:'subscription',currency:'aud',amount_total:doc.first*100,id:'cs_test_qa',url:'https://checkout.stripe.com/c/pay/cs_test_qa'});
+  };
+  assert(await hostedPreview({env:{STRIPE_TEST_SECRET_KEY:'sk_test_'+'x'.repeat(20)},doc,requestId:crypto.randomUUID(),send}));
+ }
 });

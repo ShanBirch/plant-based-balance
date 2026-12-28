@@ -1,3 +1,4 @@
+import {finishLearnSchedule} from './lib/coaching-learn.js';
 import { createClient } from "@supabase/supabase-js";
 
 const ACTIVE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid"]);
@@ -116,6 +117,11 @@ export default async (request) => {
 
         const subscriptions = (await listSubscriptions(stripeKey, user.stripe_customer_id)).filter(s=>!s.metadata?.user_id||s.metadata.user_id===authData.user.id);
         if (request.method === "GET") {
+            for(const s of subscriptions){
+                if(!s.metadata?.coaching_learn||!s.schedule)continue;
+                const schedule=await stripeRequest(stripeKey,'GET','/v1/subscription_schedules/'+encodeURIComponent(s.schedule.id||s.schedule));
+                if(schedule.metadata?.learn_agreement===s.metadata.agreement_id&&schedule.end_behavior==='cancel')s.cancel_at=schedule.phases.at(-1).end_date;
+            }
             return json({ subscriptions: subscriptions.map(item => subscriptionSummary(item)) });
         }
 
@@ -141,6 +147,16 @@ export default async (request) => {
             if (subscription.schedule) {
                 const id = typeof subscription.schedule === 'string' ? subscription.schedule : subscription.schedule.id;
                 const schedule = await stripeRequest(stripeKey, 'GET', '/v1/subscription_schedules/' + encodeURIComponent(id));
+                if(schedule.metadata?.learn_agreement && action==='cancel'){
+                    const timing=cancellationTiming(subscription,nowSeconds);
+                    const effective=schedule.end_behavior==='cancel'?schedule.phases.at(-1).end_date:timing.effectiveAt;
+                    if(schedule.end_behavior!=='cancel'){
+                        const result=await stripeRequest(stripeKey,'POST','/v1/subscription_schedules/'+encodeURIComponent(id),finishLearnSchedule(schedule,subscription,effective));
+                        if(result.end_behavior!=='cancel')throw Error('Cancellation needs review');
+                    }
+                    updated.push(subscriptionSummary({...subscription,cancel_at:effective},nowSeconds));
+                    continue;
+                }
                 if (schedule.metadata?.balance_membership_change === 'website_v1') {
                     await stripeRequest(stripeKey, 'POST', '/v1/subscription_schedules/' + encodeURIComponent(id) + '/release', new URLSearchParams({preserve_cancel_date:'true'}));
                     subscription.schedule = null;

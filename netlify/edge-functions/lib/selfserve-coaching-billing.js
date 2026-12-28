@@ -9,7 +9,12 @@ export function verifySelfServeCoachingSubscription(s){
  const legacy = p && legacyVersions.has(m.paid_agreement) && m.paid_agreement.startsWith('standard_'+p.key+'_') && m.commitment_weeks==='13';
  const current = p && m.paid_agreement===p.termsVersion && m.commitment_weeks==='12'
      && (m.membership_change_source==='website' || (m.onboarding_minor==='9900' && !!m.agreement_id));
- if(!p||!m.user_id||(!legacy&&!current)||m.cancellation_notice_days!==(p===localPlan?'30':'0')||m.checkin_format!==p.checkinFormat||m.calls_per_week!==String(p.calls)||m.renewal_policy!==p.renewal||items.length!==1||items[0].quantity!==1||(p===localPlan?!m.agreement_id:price.id!==p.price)||price.unit_amount!==p.amount||price.currency!=='aud'||price.recurring?.interval!=='week'||price.recurring.interval_count!==1)throw Object.assign(Error('Coaching membership price, owner or agreement mismatch'),{standardTextMembership:true});
+ const learn=m.coaching_learn,firstLearn=learn==='upfront'?24900:learn==='call'?9000:learn==='weekly'?3000:0;
+ if(learn!==undefined&&(!firstLearn||!current||m.learn_weeks!=='10'||m.membership_change_source))throw Object.assign(Error('Invalid Learn selection'),{standardTextMembership:true});
+ const extra=m.extra_pt_weekly===undefined?0:Number(m.extra_pt_weekly);
+ if(m.extra_pt_weekly!==undefined&&(!current||m.membership_change_source||!['zoom','local'].includes(p.key)||!(/^[1-4]$/).test(m.extra_pt_weekly)||
+    m.initial_amount_minor!==String(22400+extra*9000+firstLearn)||m.minimum_total_minor!==String(159900+extra*108000+firstLearn*(learn==='upfront'?1:10))))throw Object.assign(Error('Invalid extra sessions'),{standardTextMembership:true});
+ if(!p||!m.user_id||(!legacy&&!current)||m.cancellation_notice_days!==(p===localPlan?'30':'0')||m.checkin_format!==p.checkinFormat||m.calls_per_week!==String(p.calls+extra)||m.renewal_policy!==p.renewal||items.length!==1||items[0].quantity!==1||(p===localPlan||extra?!m.agreement_id:price.id!==p.price)||price.unit_amount!==p.amount+extra*9000||price.currency!=='aud'||price.recurring?.interval!=='week'||price.recurring.interval_count!==1)throw Object.assign(Error('Coaching membership price, owner or agreement mismatch'),{standardTextMembership:true});
 }
 export async function ensureSelfServeCoachingRelationship(s,query){
  verifySelfServeCoachingSubscription(s);if(isStandardTextSubscription(s))return ensureTextCoachingRelationship(s,query);if(!isSelfServeCoachingSubscription(s)||s.status!=='active')return;

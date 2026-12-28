@@ -1,4 +1,4 @@
-const {documentFor,validInk,local}=require('./coaching-agreement');
+const {documentFor,learnItems,ptPackage,validInk,local}=require('./coaching-agreement');
 const plans=require('../../../lib/coaching-memberships.json');
 const ORIGIN='https://balanceneurosciencefitness.com';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -11,7 +11,7 @@ async function guestCheckout({event,query,stripe,reply}){
     const {tier,style,signature,requestId}=body;
     const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
     const signer=typeof body.signer==='string'?body.signer.trim():'';
-    const p=planFor(tier),doc=documentFor(tier,style);
+    const p=planFor(tier),doc=documentFor(tier,style,body.extras,body.learn);
     if(!p||!doc||!UUID.test(requestId)||body.paidAgreement!==true||body.electronicConsent!==true||
        body.termsVersion!==p.termsVersion||JSON.stringify(body.document)!==JSON.stringify(doc)||
        !validInk(signature)||signer.length<2||signer.length>120||/[\x00-\x1f]/.test(signer)||
@@ -48,14 +48,14 @@ async function guestCheckout({event,query,stripe,reply}){
         recurring:{interval:'week'},product_data:{name:'Balance · Snap Fitness Tweed South PT',description:'45-minute PT and separate 20-minute weekly check-in'}}};
     const session=lock.session?await stripe.checkout.sessions.retrieve(lock.session):await stripe.checkout.sessions.create({
         mode:'subscription',payment_method_types:['card'],customer_email:email,expires_at:lock.expires,
-        line_items:[main,{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}}],
+        line_items:[ptPackage(doc,metadata,main),{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}},...learnItems(doc,metadata)],
         metadata,subscription_data:{metadata},client_reference_id:requestId,
         custom_text:{submit:{message:doc.title+' · '+doc.delivery+'. '+doc.clauses[1][1]}},
         success_url:ORIGIN+'/coaching-agreement?paid=1',
         cancel_url:ORIGIN+'/coaching-agreement?cancelled=1'
     },{idempotencyKey:'guest-coaching:'+requestId});
     if(session.status!=='open'||session.livemode!==true||!/^cs_live_[a-zA-Z0-9]+$/.test(session.id)||
-       session.metadata?.agreement_id!==requestId||session.currency!=='aud'||session.amount_total!==p.amount+9900||
+       session.metadata?.agreement_id!==requestId||session.currency!=='aud'||session.amount_total!==Number(metadata.initial_amount_minor)||
        !session.url?.startsWith('https://checkout.stripe.com/'))return deny(reply);
     if(!lock.session){
         const rows=await query(table+'?id=eq.'+requestId+'&closed=eq.false&select=id',{method:'PATCH',body:{session_id:session.id}});
@@ -74,8 +74,9 @@ async function claimGuest({event,query,stripe,reply,user}){
     const end=Number(s.current_period_end||item?.current_period_end)*1000;
     if(!p||s.livemode!==true||s.status!=='active'||s.pause_collection||s.customer!==row.customer_id||s.id!==row.subscription_id||
        s.metadata?.agreement_id!==row.id||s.metadata.guest_coaching!=='v1'||s.metadata.balance_plan!==p.plan||
-       s.metadata.training_style!==row.document.style||s.metadata.paid_agreement!==row.document.termsVersion||
-       s.items.data.length!==1||item.quantity!==1||price.unit_amount!==p.amount||price.currency!=='aud'||(p.price&&price.id!==p.price)||
+       s.metadata.coaching_learn!==row.document.learn||s.metadata.training_style!==row.document.style||s.metadata.paid_agreement!==row.document.termsVersion||
+       s.items.data.length!==1||item.quantity!==1||price.unit_amount!==row.document.weekly*100||price.currency!=='aud'||
+       (row.document.extras?(s.metadata.extra_pt_weekly!==String(row.document.extras)||s.metadata.calls_per_week!==String(row.document.extras+1)):(s.metadata.extra_pt_weekly||p.price&&price.id!==p.price))||
        price.recurring?.interval!=='week'||price.recurring.interval_count!==1||!(end>Date.now()))return failed();
     const claimed=await query('rpc/claim_paid_guest_coaching',{method:'POST',body:{p_user:user.id,p_token:token,
         p_subscription:s.id,p_price:price.id,p_end:new Date(end).toISOString()}});

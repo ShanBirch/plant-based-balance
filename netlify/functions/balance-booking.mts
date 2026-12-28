@@ -991,9 +991,13 @@ async function signedPt(req: Request, email: string, local: boolean, start: Date
         + "&subscription_plan=eq.standard_" + tier + "_coaching_weekly&subscription_status=eq.active&limit=1") as any[];
     const link = links[0], id = link?.raw_summary?.agreement_id;
     if (!id || !(Date.parse(link.current_period_end) > Math.max(Date.now(), start.getTime()))) return null;
-    const docs = await supabaseRequest("balance_signed_coaching?select=id&user_id=eq." + user.id
+    const docs = await supabaseRequest("balance_signed_coaching?select=id,document&user_id=eq." + user.id
         + "&document->>tier=eq." + tier + "&id=eq." + encodeURIComponent(id)) as any[];
-    return docs[0]?.id || null;
+    const doc=docs[0]?.document;
+    if (!doc || docs[0].id !== id) return null;
+    const extras=doc.extras ?? 0;
+    if (!Number.isInteger(extras) || extras < 0 || extras > 4 || doc.weekly !== 125 + extras * 90) return null;
+    return {id,count:1+extras};
 }
 
 async function createBooking(req: Request, ownerSelectedDate = false): Promise<Response> {
@@ -1059,7 +1063,10 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
     if (!selectedSlot) return json(409, { ok: false, error: "slot_no_longer_available" });
 
     const verifiedDmRef = previewRefs.verifyMetaAppPreviewRef(trimText(body.metaRef, 700));
-    let inserted: Record<string, unknown>;
+    // The existing Sydney-week unique index atomically reserves each paid session.
+    // Keep the first key unchanged so existing bookings and forfeits still count.
+    let inserted: Record<string, unknown> = {};
+    for(let seat=1;seat<=(agreement?.count ?? 1);seat++) {
     try {
         const rows = await supabaseRequest("balance_bookings", {
             method: "POST",
@@ -1074,7 +1081,7 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
                 timezone: visitorTimeZone,
                 metadata: {
                     source: bookingSource,
-                    ...(agreement ? {signed_pt: agreement, pt_terms:"pt45_check20"} : {}),
+                    ...(agreement ? {signed_pt: seat===1 ? agreement.id : agreement.id+':'+seat, signed_agreement_id: agreement.id, pt_terms:"pt45_check20"} : {}),
                     ...(localPt ? {tweed_offer:"full"} : {}),
                     ...(bookingSource === "home_pt" ? { home_pt_package: body.homePtPackage === "balance" ? "balance" : "session" } : {}),
                     ...(["plant_based_challenge", "home_pt", "public_booking_page"].includes(bookingSource) ? { attribution: normalizeBookingAttribution(body.attribution) } : {}),
@@ -1089,11 +1096,17 @@ async function createBooking(req: Request, ownerSelectedDate = false): Promise<R
             }]),
         }) as Record<string, unknown>[];
         inserted = rows[0] || {};
+        break;
     } catch (error) {
+        if(agreement && (error as any).status===409 && String(error).includes('balance_signed_pt_week')){
+            if(seat<agreement.count)continue;
+            return json(409,{ok:false,error:'pt_week_full'});
+        }
         if ((error as { status?: number }).status === 409) return json(409, { ok: false, error: "slot_no_longer_available" });
         throw error;
     }
 
+    }
     if (localPt) {
         let sent = true;
         try { await tweedCheckout.writeCalendarEvent(inserted); }

@@ -5,17 +5,39 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <title>Coaching agreement · Balance</title>
 <link rel="stylesheet" href="/public-coaching.css?v=20261227-sign">
-<link rel="stylesheet" href="/coaching-agreement.css?v=5">
+<link rel="stylesheet" href="/coaching-agreement.css?v=6">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="/lib/supabase.js?v=3"></script>
 <script defer src="/lib/vendor/qrcode.js"></script>
-<script defer src="/coaching-agreement.js?v=5"></script>
+<script defer src="/coaching-agreement.js?v=6"></script>
 </head>
 <body class="public-coaching">
 <main>
 <nav><a href="/coaching">‹ Coaching</a><strong>Balance</strong><a href="?copies=1">Signed copies</a></nav>
 <h1 id="title">Coaching agreement</h1>
 <p role="status" id="status">Loading your agreement…</p>
+<section id="pt-options" hidden>
+<label for="pt-extra">Extra 45-minute PT sessions per week</label>
+<select id="pt-extra" autocomplete="off">
+<option value="0">None · 1 session included</option>
+<option value="1">+1 · 2 sessions/week</option>
+<option value="2">+2 · 3 sessions/week</option>
+<option value="3">+3 · 4 sessions/week</option>
+<option value="4">+4 · 5 sessions/week</option>
+</select>
+<p>A$90 per extra session each week. These extras renew with your plan and share its 12-payment minimum. Your separate 20-minute check-in stays weekly.</p>
+<strong id="pt-summary" aria-live="polite"></strong>
+</section>
+<section id="learn-options" hidden>
+<label><input type="checkbox" id="add-learn" autocomplete="off"> Add Balance Learn</label>
+<p>Ten weeks of app lessons on motivation, your brain and building habits.</p>
+<fieldset hidden id="learn-plans"><legend>Choose one option</legend>
+<label><input type="radio" name="learn" value="weekly"> A$30/week for 10 weeks · weekly check-in support</label>
+<label><input type="radio" name="learn" value="upfront"> A$249 upfront once · weekly check-in support</label>
+<label><input type="radio" name="learn" value="call"> A$90/week for 10 weeks · includes a dedicated weekly 60-minute coaching call</label>
+<p>Learn ends automatically after week 10. Your coaching continues.</p></fieldset>
+<strong id="learn-summary" aria-live="polite"></strong>
+</section>
 <div id="documents"></div>
 <div id="access" hidden>
 <p>Sign in with the client’s own Balance account to view private copies.</p>

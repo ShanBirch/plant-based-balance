@@ -3,6 +3,7 @@ import { handoffPurchasedCustomer } from "./lib/customer-dm-handoff.js";
 import Stripe from "stripe";
 import { sendWebsiteCoachingHandoff } from "./lib/website-coaching-handoff.js";
 import { isOrganicContinuation, verifyOrganicContinuation, organicBillingSubscriptions } from "./lib/organic-continuation-billing.js";
+import {scheduleCoachingLearn} from './lib/coaching-learn.js';
 import {guestOwner} from './lib/guest-coaching.js';
 import {isSelfServeCoachingSubscription,verifySelfServeCoachingSubscription,ensureSelfServeCoachingRelationship} from "./lib/selfserve-coaching-billing.js";
 const isManagedCoachingSubscription=s=>isOrganicContinuation(s)||isSelfServeCoachingSubscription(s);
@@ -100,7 +101,7 @@ function appendStripeFormValue(params, prefix, value) {
     params.set(prefix, String(value));
 }
 
-async function stripeRestRequest(secretKey, method, path, body) {
+async function stripeRestRequest(secretKey, method, path, body, idempotencyKey) {
     const options = {
         method,
         headers: {
@@ -108,6 +109,7 @@ async function stripeRestRequest(secretKey, method, path, body) {
             "Stripe-Version": STRIPE_API_VERSION,
         },
     };
+    if(idempotencyKey)options.headers['Idempotency-Key']=idempotencyKey;
     if (body !== undefined) {
         const params = new URLSearchParams();
         Object.entries(body).forEach(([key, value]) => appendStripeFormValue(params, key, value));
@@ -125,6 +127,11 @@ async function stripeRestRequest(secretKey, method, path, body) {
 
 function createStripeRestClient(secretKey) {
     return {
+        coachingSchedules:{
+            retrieve:id=>stripeRestRequest(secretKey,'GET','subscription_schedules/'+encodeURIComponent(id)),
+            create:(body,key)=>stripeRestRequest(secretKey,'POST','subscription_schedules',body,key),
+            update:(id,body,key)=>stripeRestRequest(secretKey,'POST','subscription_schedules/'+encodeURIComponent(id),body,key)
+        },
         guestSession: id => stripeRestRequest(secretKey,'GET','checkout/sessions/'+encodeURIComponent(id)),
         customers: {
             retrieve: customerId => stripeRestRequest(secretKey, "GET", `customers/${encodeURIComponent(customerId)}`),
@@ -498,10 +505,11 @@ async function syncStripeSubscriptionToBalance(stripe, stripeEvent, { subscripti
             const tier = ({standard_local_coaching_weekly:'local',standard_voice_coaching_weekly:'voice',standard_zoom_coaching_weekly:'zoom'})[m.balance_plan];
             const docs = await supabaseRequest('balance_signed_coaching?select=document&id=eq.'+encodeURIComponent(m.agreement_id)+'&user_id=eq.'+encodeURIComponent(m.user_id));
             const doc = docs?.[0]?.document;
-            if (!tier || doc?.tier!==tier || doc.style!==m.training_style || doc.termsVersion!==m.paid_agreement ||
-                (paidInvoice.billing_reason==='subscription_create' && (paidInvoice.currency!=='aud'||paidInvoice.amount_paid!==firstSubscriptionPrice(subscription).unit_amount+9900))) {
+            if (!tier || doc?.tier!==tier||doc.learn!==m.coaching_learn||Number(m.extra_pt_weekly||0)!==(doc.extras||0)||doc.style!==m.training_style || doc.termsVersion!==m.paid_agreement ||
+                (paidInvoice.billing_reason==='subscription_create' && (paidInvoice.currency!=='aud'||paidInvoice.amount_paid!==(doc.first?doc.first*100:firstSubscriptionPrice(subscription).unit_amount+9900)))) {
                 throw Object.assign(Error('Signed coaching invoice needs review'),{standardTextMembership:true});
             }
+            await scheduleCoachingLearn(stripe,subscription,paidInvoice,doc);
         }
     }
     subscription = await ensureLearnBillingSchedule(stripe, subscription);
@@ -702,6 +710,7 @@ function buildSubscriptionSaleAlert({ adminId, syncResult, stripeEvent, subscrip
     const idempotencyKey = `subscription_sale:${subscription.id}`;
     const plan = payload.subscription_plan || "starter_weekly";
     const offer = subscriptionOfferDetails(plan);
+    if(subscription.metadata?.coaching_learn)offer.productName+=' + ten-week Balance Learn '+({call:'with a dedicated weekly 60-minute call (A$90/week)',weekly:'with weekly check-in support (A$30/week)',upfront:'with weekly check-in support (A$249 once)'})[subscription.metadata.coaching_learn];
     if (subscription.metadata?.commitment_weeks === '12') offer.commitmentWeeks = 12;
     const createdAt = new Date().toISOString();
 

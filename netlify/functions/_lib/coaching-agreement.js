@@ -9,23 +9,39 @@ const local = {...plans.find(p=>p.key==='zoom'), key:'local', name:delivery.loca
     plan:'standard_local_coaching_weekly', termsVersion:'standard_local_12500_12w_99_20261227_v2',
     price:null, product:null};
 const missed = 'Your training week runs from Monday 12 am to the next Monday 12 am, Sydney time. Give at least 24 hours’ notice before your PT session to receive a replacement credit. The replacement must take place in the same training week as the original session. Unused replacement credit expires at the end of that week. Less notice or a no-show forfeits that session. If Shannon cancels, you can choose a replacement or credit without this expiry. Reasonable exceptions, including illness, emergencies and lack of available replacement times, will be considered. Your Australian Consumer Law rights remain unaffected.';
-function documentFor(tier,style) {
+function documentFor(tier,style,extras=0,learn='none') {
+    if(!['none','weekly','upfront','call'].includes(learn))return null;
+    if(!Number.isInteger(extras)||extras<0||extras>4||(extras&&tier==='voice'))return null;
     if(!Object.hasOwn(styles,style)||!Object.hasOwn(delivery,tier))return null;
     const plan=tier==='local'?local:plans.find(p=>p.key===tier);
-    const weekly=plan.amount/100;
+    const weekly=plan.amount/100+90*extras;
     const pt=tier!=='voice';
     const support=tier==='voice'?'Weekly training updates, a personalised meal plan and a weekly voice-note check-in with Shannon.':
         'One 45-minute '+(tier==='zoom'?'live Zoom':'in-person')+' PT session and one separate 20-minute accountability check-in each week. Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'. Extra 45-minute PT sessions are optional at A$90 each and require separate agreement.'+(tier==='zoom'?' An extra weekly Zoom slot renews at A$90 per week until cancelled.':'');
+    const included=extras?(1+extras)+' × 45-minute '+(tier==='zoom'?'live Zoom':'in-person')+' PT sessions every week (one included plus '+extras+' extra at A$90 each per week). One separate 20-minute accountability check-in each week. Training program, calorie-tracking support'+(tier==='zoom'?' and personalised meal plan':'')+'.':support;
     const clauses=[
-        ['Your coaching',support+' Balance app access is included. Balance Learn is optional and billed separately only if agreed.'],
-        ['Payment','All prices are AUD including GST. A$'+(weekly+99)+' today covers week one and A$99 onboarding once. Then A$'+weekly+' every seven days. Minimum 12 weekly payments, A$'+(pt?'1,599':'999')+' total including onboarding. Signing alone does not take payment. Your agreement starts when payment succeeds.'],
+        ['Your coaching',included+' Balance app access is included. Balance Learn is optional and billed separately only if agreed.'],
+        ['Payment',(extras?'A$125 base + A$'+90*extras+' for '+extras+' extra PT session'+(extras===1?'':'s')+' each week. Extras renew with the package and share its 12-payment minimum and cancellation terms. ':'')+'All prices are AUD including GST. A$'+(weekly+99)+' today covers week one and A$99 onboarding once. Then A$'+weekly+' every seven days. Minimum 12 weekly payments, A$'+(weekly*12+99).toLocaleString('en-AU')+' total including onboarding. Signing alone does not take payment. Your agreement starts when payment succeeds.'],
         ['Renewal and cancellation','After the minimum, billing continues weekly until cancelled. '+(tier==='local'?'Give 30 days’ notice by email.':'Cancel before the next payment with no additional notice.')+' Early cancellation takes effect no sooner than the end of the minimum. Contact shannon@balanceneurosciencefitness.com or use Balance membership settings.'],
         ...(pt?[['Missed PT sessions',missed]]:[]),
         ['Health and safety','Exercise carries risk. Tell Shannon about injuries, medical conditions and changes that affect training. Stop if you feel pain or unwell. Seek medical advice where appropriate. Coaching and general nutrition guidance do not replace medical care. Results vary.'],
         ['Your rights and privacy','Nothing here limits your consumer guarantees or remedies under Australian Consumer Law. Balance stores this agreement, your account identity and signature privately to administer coaching and resolve questions. You can retrieve a signed copy from your Balance account.'],
         ['Electronic signature','I have reviewed this agreement, agree to its terms and recurring payments, and consent to signing electronically. I intend my handwritten signature to confirm my acceptance.']
     ];
-    return {version:'coaching-20261227-v1',tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
+    let addOn={};
+    if(learn!=='none'){
+        const rate=learn==='call'?90:learn==='weekly'?30:0;
+        const once=learn==='upfront'?249:0;
+        const first=weekly+99+rate+once,during=weekly+rate,minimum=weekly*12+99+rate*10+once;
+        const support=learn==='call'?'a dedicated 60-minute coaching call each week':'weekly check-in support. Talk the lessons through with Shannon during your weekly check-in';
+        const cost=once?'A$249 once':('A$'+rate+'/week for 10 weeks');
+        const breakdown='A$'+first+' today including A$99 onboarding once, A$'+during+'/week in weeks 2–10, then A$'+weekly+'/week from week 11. Minimum 12 weekly payments, A$'+minimum.toLocaleString('en-AU')+' total.';
+        clauses[0][1]=included+' Balance app access is included.';
+        clauses[1][1]='All prices in AUD including GST. '+(extras?'A$125 base plus '+extras+' × A$90 recurring extra PT sessions each week under the same minimum and cancellation terms. ':'')+'Balance Learn '+cost+'. '+breakdown+' Signing alone does not take payment. Your agreement starts when payment succeeds.';
+        clauses.splice(2,0,['Balance Learn','Ten weeks of app lessons with '+support+'. '+cost+'. Learn ends automatically after week 10. Coaching continues until cancelled under the terms below.']);
+        addOn={learn,first,during,minimum,breakdown,learnCost:rate+once};
+    }
+    return {version:learn!=='none'?'coaching-20261228-learn-v3':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
 }
 function validInk(ink) {
     if(!Array.isArray(ink)||!ink.length||ink.length>100||JSON.stringify(ink).length>90000)return false;
@@ -39,4 +55,21 @@ function validInk(ink) {
     }
     return distance>=40;
 }
-module.exports={documentFor,validInk,local};
+// One recurring Stripe item keeps cancellation and billing in sync for the whole package.
+function ptPackage(doc,metadata,base){
+    if(!doc?.extras)return base;
+    const count=1+doc.extras,amount=doc.weekly*100;
+    Object.assign(metadata,{extra_pt_weekly:String(doc.extras),calls_per_week:String(count),
+        initial_amount_minor:String(amount+9900),minimum_total_minor:String(amount*12+9900)});
+    return {quantity:1,price_data:{currency:'aud',unit_amount:amount,tax_behavior:'inclusive',recurring:{interval:'week'},
+        product_data:{name:'Balance · '+doc.delivery+' · '+count+' sessions/week',
+        description:'A$125 base + '+doc.extras+' × A$90 extra weekly PT. Each session is 45 minutes. One separate 20-minute weekly check-in.'}}};
+}
+function learnItems(doc,metadata){
+    if(!doc?.learn)return [];
+    Object.assign(metadata,{coaching_learn:doc.learn,learn_weeks:'10',initial_amount_minor:String(doc.first*100),minimum_total_minor:String(doc.minimum*100)});
+    return [{quantity:1,price_data:{currency:'aud',unit_amount:doc.learnCost*100,tax_behavior:'inclusive',product_data:{
+        name:'Balance Learn · '+(doc.learn==='upfront'?'10 weeks upfront':(doc.learn==='call'?'60-minute weekly call · ':'')+'week 1 of 10'),
+        description:doc.breakdown}}}];
+}
+module.exports={learnItems,ptPackage,documentFor,validInk,local};

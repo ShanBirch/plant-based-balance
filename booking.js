@@ -69,7 +69,7 @@
     }
     if (memberPt) {
         byId('booking-intro-title').textContent = localPt ? 'Snap Fitness Tweed South' : 'Zoom PT';
-        byId('booking-intro-copy').textContent = 'Book one 45-minute session within your paid period using your Balance account email. Give 24 hours’ notice for a replacement in the same Monday–Sunday week (Sydney time). Late cancellations and no-shows forfeit that session. Message Shannon for changes or exceptions.';
+        byId('booking-intro-copy').textContent = 'Book each 45-minute session separately within your paid period using your Balance account email. Give 24 hours’ notice for a replacement in the same Monday–Sunday week (Sydney time). Late cancellations and no-shows forfeit that session. Message Shannon for changes or exceptions.';
     }
     if (isPtCheckin) {
         document.title = 'Weekly PT check-in | Balance';
@@ -505,7 +505,7 @@
             const result = await response.json().catch(() => ({}));
             if (!response.ok || !result.ok) {
                 if (memberPt && [401,403,409].includes(response.status)) {
-                    showError('Sign in with your membership email and choose an available time in your paid period. One included PT per Sydney week. Message Shannon for help or a replacement.',targetError);
+                    showError(result.error==='pt_week_full'?'All PT sessions in your package for this Sydney week have been used or booked. Contact Shannon about replacements.':'Sign in with your membership email and choose an available time within your paid period.',targetError);
                     return;
                 }
                 if (result.error === 'slot_no_longer_available') {
