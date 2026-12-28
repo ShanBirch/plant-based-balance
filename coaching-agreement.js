@@ -94,18 +94,25 @@
     if(submit.disabled)return;
     submit.disabled=true;
     $('issue').textContent='Preparing your no-charge preview…';
-    let hosted;
+    let hosted,reason;
     if(configured){
         try{
             const session=(await window.supabaseClient.auth.getSession()).data.session;
             if(session&&!session.user.is_anonymous){
                 const result=await request('?practice=1',session,{tier:doc.tier,style:doc.style,requestId});
-                if(result.practice===true&&/^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_test_[a-zA-Z0-9]+(?:#|$)/.test(result.url))hosted=result.url;
+                reason=result.reason;
+                if(result.practice===true&&result.url){
+                    const target=new URL(result.url);
+                    if(target.origin==='https://checkout.stripe.com'&&!target.username&&!target.password&&
+                        /^\/(?:c\/)?pay\/cs_test_[a-zA-Z0-9]+$/.test(target.pathname))hosted=target.href;
+                    else reason='test link';
+                }
             }
         }catch{ /* Always fall back to the non-billing simulation. */ }
     }
     $('pay').querySelector('h2').textContent=hosted?'Stripe test mode · No charge':'Preview payment · No charge';
     $('pay').querySelector('p').textContent=hosted?'Use Stripe test cards only. No real payment or Balance membership will be created.':'Scan with your phone or continue here to try a simulated checkout. Your practice signature has been cleared.';
+    if(!hosted&&reason)$('pay').querySelector('p').textContent+=' Stripe test checkout unavailable ('+reason+').';
     $('documents').replaceChildren();
     $('clear').click();$('sign').reset();$('sign').hidden=true;
     $('title').textContent='Practice signature complete';

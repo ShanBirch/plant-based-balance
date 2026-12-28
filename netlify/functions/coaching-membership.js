@@ -35,8 +35,10 @@ exports.handler=async event=>{
    if(params.practice!=='1'||event.httpMethod!=='POST'||profile.is_test_account!==true||
       (event.headers?.origin||event.headers?.Origin)!=='https://balanceneurosciencefitness.com')return reply(403,{error:'Preview unavailable.'});
    const {tier,style,requestId}=JSON.parse(event.body||'{}');
-   const url=await hostedPreview({env:process.env,doc:documentFor(tier,style),requestId}).catch(()=>null);
-   return reply(200,{url,practice:true});
+   let reason;
+   const unavailable=label=>{reason=label;return null};
+   const url=await hostedPreview({env:process.env,doc:documentFor(tier,style),requestId,unavailable}).catch(()=>unavailable('connection'));
+   return reply(200,{url,practice:true,reason});
   }
   if(profile.is_test_account&&event.httpMethod==='POST')return reply(409,{error:'Test accounts can preview memberships but cannot make live purchases.'});
   const stripe=new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:'2026-10-28.endive'});

@@ -5,7 +5,7 @@ function testKey(env){
     return [env.STRIPE_TEST_SECRET_KEY,env.STRIPE_SECRET_KEY_TEST,env.STRIPE_SANDBOX_SECRET_KEY]
         .find(value=>/^sk_test_[a-zA-Z0-9]{16,}$/.test(value||''));
 }
-async function hostedPreview({env,doc,requestId,send=fetch}){
+async function hostedPreview({env,doc,requestId,send=fetch,unavailable=()=>null}){
     const key=testKey(env);
     if(!key||!doc||!/^([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.test(requestId))return null;
     const headers={Authorization:'Bearer '+key};
@@ -30,12 +30,13 @@ async function hostedPreview({env,doc,requestId,send=fetch}){
     }
     const response=await send('https://api.stripe.com/v1/checkout/sessions',{method:'POST',redirect:'error',body,
         headers:{...headers,'Idempotency-Key':'balance-practice-'+requestId}});
-    if(!response.ok)return null;
+    if(!response.ok)return unavailable('test request');
     const s=await response.json();
     if(s.livemode!==false||s.mode!=='subscription'||s.currency!=='aud'||s.amount_total!==(doc.weekly+99)*100||
-       !/^cs_test_[a-zA-Z0-9]+$/.test(s.id)||typeof s.url!=='string')return null;
+       !/^cs_test_[a-zA-Z0-9]+$/.test(s.id)||typeof s.url!=='string')return unavailable('test session details');
     const url=new URL(s.url);
-    if(url.origin!=='https://checkout.stripe.com'||url.pathname!=='/c/pay/'+s.id)return null;
+    if(url.origin!=='https://checkout.stripe.com'||url.username||url.password)return unavailable('hosted domain');
+    if(!['/c/pay/'+s.id,'/pay/'+s.id].includes(url.pathname))return unavailable('session path');
     return url.href;
 }
 module.exports={testKey,hostedPreview};

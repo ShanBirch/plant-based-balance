@@ -98,6 +98,10 @@ test('preview checkout requires test mode, the Balance account, verified totals 
   assert.equal(body.get('line_items[1][price_data][unit_amount]'),'9900');
   assert(!body.has('line_items[1][price_data][recurring][interval]'));
   assert(!body.has('customer'));assert(!body.has('metadata[user_id]'));
+  for(const path of ['/pay/','/c/pay/']){
+   change={url:'https://checkout.stripe.com'+path+'cs_test_ABC?client=web#example'};
+   assert.equal(await invoke(),change.url);
+  }
   for(change of [{livemode:true},{id:'cs_live_ABC'},{url:'https://example.org/c/pay/cs_test_ABC'},{amount_total:99},{currency:'usd'},{url:'https://checkout.stripe.com/c/pay/cs_test_other'}]){
    assert.equal(await invoke(),null);
   }
