@@ -1,0 +1,51 @@
+#level-up-setup {
+    --paper:#fffaf1; --ink:#162b24; --accent:#155941; --line:#ccc4ad;
+    position:fixed; inset:0; margin:auto; border:0; padding:0;
+    width:min(100vw,620px); max-width:100vw; height:100vh; height:100dvh; max-height:100dvh;
+    color:var(--ink); background:var(--paper); overflow:hidden;
+    font:16px/1.45 system-ui,sans-serif; color-scheme:light;
+}
+#level-up-setup[open] {display:flex; flex-direction:column}
+#level-up-setup[open] :is(h2,h3,p,b,legend,label,summary,textarea,input,fieldset,details) {
+    color:var(--ink)!important; -webkit-text-fill-color:var(--ink)!important;
+}
+#level-up-setup[open] .lu-content button {color:white!important;-webkit-text-fill-color:white!important}
+#level-up-setup::backdrop {background:#031b16aa}
+#level-up-setup * {box-sizing:border-box; min-width:0; overflow-wrap:anywhere; color:inherit; -webkit-text-fill-color:currentColor}
+#level-up-setup header, #level-up-setup .lu-content {
+    padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));
+}
+#level-up-setup header {
+    display:flex; flex:none; justify-content:space-between; align-items:center; gap:8px;
+    padding-top:calc(max(48px,env(safe-area-inset-top,0px)) + 6px);
+    padding-bottom:8px; border-bottom:1px solid var(--line);
+}
+#level-up-setup h2 {margin:0; font:700 21px/1.2 Georgia,serif}
+#level-up-setup .lu-content {
+    overflow-y:auto; flex:1; overscroll-behavior:contain; padding-top:12px;
+    padding-bottom:calc(max(38px,env(safe-area-inset-bottom,0px)) + 20px);
+    scroll-padding:12px 0 68px;
+}
+#level-up-setup :is(p,h3) {margin:0 0 16px}
+#level-up-setup :is(label,legend,summary) {display:block; font-weight:650; line-height:1.4}
+#level-up-setup :is(fieldset,details) {border:1px solid var(--line); padding:12px; border-radius:16px; margin:12px 0 20px}
+#level-up-setup fieldset div {display:flex; align-items:center; justify-content:space-between; min-height:48px}
+#level-up-setup fieldset label {flex:1; padding-block:10px; font-size:14px}
+#level-up-setup :is(textarea,input[type=time]) {background:transparent; color:inherit; border:1px solid var(--line); border-radius:10px; font:400 16px/1.4 system-ui,sans-serif; padding:8px}
+#level-up-setup textarea {display:block; margin:6px 0 18px; resize:vertical; width:100%}
+#level-up-setup input[type=time] {width:45%; min-height:44px}
+#level-up-setup input[type=checkbox] {width:19px;height:19px; accent-color:var(--accent); margin:0 6px 0 0;vertical-align:middle}
+#level-up-setup button {display:block; width:100%; border:none; padding:12px; margin-block:8px; font-size:15px; font-weight:700; color:white; background:var(--accent); border-radius:12px; min-height:44px; cursor:pointer}
+#level-up-setup header button {width:auto; margin:0; flex:none; color:var(--ink); border:1px solid var(--line); background:transparent}
+#level-up-setup summary {display:list-item; cursor:pointer}
+#level-up-setup summary strong {display:block; font-size:14px; color:var(--accent)}
+#level-up-setup details[open] summary {margin-bottom:12px}
+#level-up-setup details p {white-space:pre-wrap}
+#level-up-setup [hidden], #home-challenge-announcement :is(#lu-edit,#lu-queue)[hidden] {display:none!important}
+#home-challenge-announcement :is(#lu-edit,#lu-queue) {position:relative;z-index:2;margin-top:8px;width:100%}
+html[data-pbb-theme="dark"] #level-up-setup {--ink:#fff7e4;--paper:#14241f;--accent:#277759;--line:#6a7e70;color-scheme:dark}
+html[data-pbb-theme="dark"] #level-up-setup summary strong {color:#ffda8a}
+@media (prefers-color-scheme:dark) {
+    html:not([data-pbb-theme="light"]) #level-up-setup {--ink:#fff7e4;--paper:#14241f;--accent:#277759;--line:#6a7e70;color-scheme:dark}
+    html:not([data-pbb-theme="light"]) #level-up-setup summary strong {color:#ffda8a}
+}

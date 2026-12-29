@@ -228,5 +228,24 @@ export function service(env = Deno.env, http = fetch) {
     }
     requireMatch(!failed);
   }
-  return {request,webhook,handle,reconcile,sweep,recover};
+  async function notifyCoach(dispatch) {
+    const messages = {
+      signup:'New signup', setup:'Coaching details confirmed',
+      payment_review:'Payment review requested', refund:'Entry revoked'
+    };
+    const rows = await db('rpc/level_up_notice_delivery',{});
+    await Promise.all(rows.map(async ({alert,stage,coach}) => {
+      if (!alert || !coach || !messages[stage]) return;
+      // The private queue remains authoritative if push delivery is uncertain.
+      const result = await dispatch({httpMethod:'POST',internalLevelUp:true,body:JSON.stringify({
+        type:'level_up_coaching',recipientId:coach,senderId:coach,senderName:'Level Up Challenge',
+        messageText:messages[stage]+'. Open the coaching queue on Home.',
+        alertId:alert,collapseKey:'level-up-'+alert
+      })});
+      if (result.statusCode===200 && JSON.parse(result.body).sent>0) {
+        await db('rpc/level_up_notice_delivery',{delivered:alert});
+      }
+    }));
+  }
+  return {request,webhook,handle,reconcile,sweep,recover,notifyCoach};
 }

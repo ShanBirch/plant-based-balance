@@ -519,7 +519,9 @@ if(window._crumb)window._crumb('deploy_v3_native=' + !!window._pbbNativeViewerAv
 <!-- CRITICAL: Admin view-as localStorage isolation — runs BEFORE any other localStorage reads -->
 
 <!-- Paid-Facebook preview attribution must be available before auth-guard decides guest vs member mode. -->
-<script src="lib/onboarding-progress.js?v=14-coach-entry"></script>
+<link rel="stylesheet" href="css/level-up-coaching.css?v=1">
+<script src="lib/level-up-coaching.js?v=1"></script>
+<script src="lib/onboarding-progress.js?v=15-coach-entry"></script>
 <script defer src="js/dashboard/pbb-course-access.js?v=20261228-v2"></script>
 <script defer src="js/dashboard/pbb-inbox-welcome.js?v=20261101-v1"></script>
 <script src="lib/free-starter.js?v=15-self-setup&entry=2"></script>
@@ -1556,6 +1558,8 @@ window.addEventListener('load', function() {
                 <button type="button" id="level-up-join" disabled>Checking entry…</button>
                 <button type="button" id="level-up-guide" onclick="openXpGuidePage(event)">How to Earn XP</button>
             </div>
+            <button type="button" id="lu-edit" hidden>Review coaching details</button>
+            <button type="button" id="lu-queue" hidden>Coaching queue</button>
             <button type="button" id="level-up-withdraw" hidden>Leave challenge</button>
         </section>
 
@@ -13301,7 +13305,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=4&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=5&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13343,7 +13347,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=4&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=5&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13362,7 +13366,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=4"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=5"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -19579,13 +19583,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v11';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v12';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v11"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v12"><\/script>');
 }
 </script>
 

@@ -10415,6 +10415,11 @@ async function checkAndTriggerOnboarding() {
 
     // A verified read-only admin preview must never start a member questionnaire.
     if (window.isAdminViewing) { enterCoachPreparedDashboard(); return; }
+    if (!window.guestMode && window.currentUser?.id && window.LevelUpCoaching) {
+        const uid = window.currentUser.id;
+        try { await window.LevelUpCoaching.load(uid); } catch (_) { /* Keep normal account routing offline. */ }
+        if (uid !== window.currentUser?.id) return;
+    }
     if ((window.BalanceOnboardingProgress?.isCoachGuidedMember() || window._pbbUsingCachedSessionUser) && window.supabaseClient?.auth?.getUser) {
         // An admin may prepare the account after this device cached its session.
         // Refresh only this authenticated identity; do not manufacture profile completion.
@@ -10733,7 +10738,7 @@ function enterCoachPreparedDashboard() {
     if (modal) { modal.style.display='none'; modal.classList.remove('active'); delete modal.dataset.launchState; }
     window._onboardingWizardPending=false;
     window.__balanceOnboardingResumePending=false;
-    window.BalanceOnboardingProgress.clear();
+    if (!window.LevelUpCoaching?.managed()) window.BalanceOnboardingProgress.clear();
     setOnboardingScrollLock(false);
     setOnboardingNavigationGate(false);
     return true;

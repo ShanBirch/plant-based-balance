@@ -3,6 +3,28 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const src=fs.readFileSync('netlify/edge-functions/lib/level-up-entry.js');
 const modulePromise=import('data:text/javascript;base64,'+src.toString('base64'));
+test('private signup and setup receipts only acknowledge confirmed pushes',async()=>{
+  const {service}=await modulePromise;
+  const receipts=[], attempts=[];
+  const worker=service({get:()=>''},async(url,req)=>{
+    assert.ok(url.endsWith('/rpc/level_up_notice_delivery'));
+    const {delivered}=JSON.parse(req.body);
+    if(delivered)receipts.push(delivered);
+    return Response.json(delivered?{}:['signup','setup'].map(stage=>({
+      stage,coach:'private',alert:stage,answers:'sensitive',member:'other'
+    })));
+  });
+  await worker.notifyCoach(async event=>{
+    assert.equal(event.internalLevelUp,true);
+    const p=JSON.parse(event.body);
+    assert.equal(p.recipientId,'private');
+    assert.doesNotMatch(event.body,/sensitive|other/);
+    attempts.push(p.alertId);
+    return {statusCode:200,body:JSON.stringify({sent:Number(p.alertId==='signup')})};
+  });
+  assert.deepEqual(attempts,['signup','setup']);
+  assert.deepEqual(receipts,['signup']);
+});
 const member={id:'member',email:'member@example.com',email_confirmed_at:'now'};
 const charge={id:'ch',paid:true,status:'succeeded',payment_intent:'pi',amount:6000,livemode:true,amount_refunded:0};
 const metadata={product_type:'january_level_up_2027',member:'member',attempt:'attempt'};

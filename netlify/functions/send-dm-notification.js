@@ -234,6 +234,7 @@ function isValidBusinessScorecardPush(payload = {}) {
 }
 
 function isAllowedAdminPhonePush({ type, alert, payload }) {
+    if (type === 'level_up_coaching') return payload.recipientId === payload.senderId;
     // Shannon can also use the member check-in flow on his own account.
     if (type === 'client_checkin_ready') {
         return !alert && payload.senderId === payload.recipientId;
@@ -493,6 +494,11 @@ exports.handler = async (event) => {
         // side can render an inline-reply action. We forward these through the FCM
         // data payload unchanged.
         const type = payload.type || 'dm_message';
+        // Only the in-process recovery worker sets this event field. It is
+        // never populated by the HTTP adapter from a header or request body.
+        if (type === 'level_up_coaching' && event.internalLevelUp !== true) {
+            return {statusCode:403, body:'{}'};
+        }
         const messageText = type === 'coach_draft_ready'
             ? normalizeCoachDraftText(payload.messageText || '')
             : (payload.messageText || '');

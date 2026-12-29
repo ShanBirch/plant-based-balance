@@ -4421,6 +4421,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
     const card = document.getElementById('home-challenge-announcement');
     const uid = window.currentUser?.id;
     if (!card || januarySaving) return;
+    window.LevelUpCoaching?.resetControls();
     if (!uid || !window.supabaseClient || window.isAdminViewing || window.guestMode ||
         Date.now() >= Date.parse('2027-02-15T00:00:00+10:00')) {
         clearTimeout(januaryTick);
@@ -4503,6 +4504,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
         leave.onclick = () => {
             if (confirm(data.started ? 'Leave Level Up Challenge? Rejoining resets your score.' : 'Leave Level Up Challenge? You’ll be removed from the leaderboard.')) refreshJanuaryLevelUp('leave');
         };
+        await window.LevelUpCoaching?.attach(uid, data.joined, action === 'join');
     } catch (error) {
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
         count.textContent = 'Participant count unavailable';
