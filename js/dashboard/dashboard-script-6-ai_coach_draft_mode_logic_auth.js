@@ -4422,7 +4422,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
     const uid = window.currentUser?.id;
     if (!card || januarySaving) return;
     if (!uid || !window.supabaseClient || window.isAdminViewing || window.guestMode ||
-        Date.now() >= januaryClose) {
+        Date.now() >= Date.parse('2027-02-15T00:00:00+10:00')) {
         clearTimeout(januaryTick);
         closeJanuaryOverview();
         card.hidden = true;
@@ -4462,6 +4462,17 @@ async function refreshJanuaryLevelUp(action = 'read') {
         const {data, error} = await client.rpc('january_level_up', {p_join: action === 'join'});
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
         if (error || !data) throw error || Error('Entry unavailable');
+        if (data.results && data.id === JANUARY_LEVEL_UP_ID) {
+            card.hidden = false;
+            card.dataset.joined = 'true';
+            count.textContent = 'Challenge complete';
+            status.textContent = '';
+            button.textContent = 'View results';
+            button.disabled = false;
+            button.onclick = () => openChallengeLeaderboard(data.id);
+            document.getElementById('january-prize-teaser').textContent = 'Final rankings';
+            return;
+        }
         if (!data.open || Date.now() >= januaryClose) {
             clearTimeout(januaryTick);
             closeJanuaryOverview();
@@ -5473,7 +5484,11 @@ function renderChallengePrizesPage() {
 
     if (titleEl) titleEl.textContent = 'Prizes';
 
-    if (isCashCohort) {
+    if (challenge?.id === JANUARY_LEVEL_UP_ID) {
+        if (topLabelEl) topLabelEl.textContent = 'Four PT sessions';
+        if (summaryEl) summaryEl.textContent = document.getElementById('january-prize').lastChild.textContent.trim();
+        if (listEl) listEl.replaceChildren();
+    } else if (isCashCohort) {
         if (topLabelEl) topLabelEl.textContent = 'Level Up Challenge · 18 January 2027';
         if (summaryEl) summaryEl.textContent = '';
         if (listEl) listEl.replaceChildren();
@@ -6528,6 +6543,11 @@ async function openChallengeLeaderboard(challengeId) {
     if (!modal) return;
 
     modal.dataset.january = String(challengeId === JANUARY_LEVEL_UP_ID);
+    const prize = document.getElementById('january-prize');
+    if (prize) {
+        prize.hidden = challengeId !== JANUARY_LEVEL_UP_ID;
+        prize.open = false;
+    }
     modal.scrollTop = 0;
     modal.style.display = 'block';
     pushNavigationState('challenge-leaderboard-modal', closeChallengeLeaderboard);
@@ -6579,7 +6599,8 @@ async function openChallengeLeaderboard(challengeId) {
             const leaveBtnContainer = document.getElementById('challenge-leave-btn-container');
             const exitBtnContainer = document.getElementById('challenge-exit-btn-container');
 
-            const isCompleted = challenge.status === 'completed' || (daysRemaining === 0 && endDate < now);
+            const ended = challenge.id === JANUARY_LEVEL_UP_ID ? Date.now() >= januaryClose : daysRemaining === 0 && endDate < now;
+            const isCompleted = challenge.status === 'completed' || ended;
             const isLockedSystemCohort = (typeof isCohortCashPrizeChallenge === 'function')
                 ? isCohortCashPrizeChallenge(challenge)
                 : !!challenge.is_system_cohort;
@@ -6605,7 +6626,7 @@ async function openChallengeLeaderboard(challengeId) {
 
             if (challenge.status === 'completed') {
                 // Already finalized — no action needed
-            } else if (daysRemaining === 0 && endDate < now) {
+            } else if (ended) {
                 if (daysRemainingEl) {
                     daysRemainingEl.textContent = '⏰ Challenge ended — finalizing results...';
                     daysRemainingEl.style.color = '#f59e0b';
@@ -6691,7 +6712,7 @@ async function openChallengeLeaderboard(challengeId) {
         // the SQL functions aren't deployed or errored. Users rows are
         // fetched via get_friends_with_status (SECURITY DEFINER) so RLS on
         // public.users doesn't strip names/photos for non-self participants.
-        if (!leaderboard || leaderboard.length === 0) {
+        if (challengeId !== JANUARY_LEVEL_UP_ID && (!leaderboard || leaderboard.length === 0)) {
             console.warn('⚔️ [openChallengeLeaderboard] RPCs returned no rows — using direct-query fallback.');
             try {
                 const { data: directRows } = await window.supabaseClient
@@ -6884,6 +6905,21 @@ function updateCompletionBanner(leaderboard) {
     const completeBanner = document.getElementById('challenge-complete-banner');
     if (!completeBanner) return;
 
+    if (currentChallengeId === JANUARY_LEVEL_UP_ID) {
+        const winner = leaderboard.find(p => p.milestone_progress?.winner === true);
+        const review = leaderboard.some(p => p.milestone_progress?.review_required);
+        completeBanner.style.display = 'block';
+        document.getElementById('challenge-claim-reward-btn').style.display = 'none';
+        document.getElementById('challenge-complete-icon').textContent = winner ? '🏆' : '⏳';
+        document.getElementById('challenge-complete-headline').textContent = winner
+            ? (winner.user_id === window.currentUser?.id ? 'You won!' : winner.user_name + ' won!')
+            : review ? 'First place under review' : 'Verifying results';
+        document.getElementById('challenge-complete-subtitle').textContent = winner
+            ? 'Four free one-on-one sessions with Shannon · Zoom or Snap Fitness Tweed South'
+            : 'No prize has been awarded yet.';
+        return;
+    }
+
     // Determine if current user won by checking if they're rank 1
     const rank1 = leaderboard.find(p => p.rank === 1);
     const isWinner = rank1 && rank1.user_id === window.currentUser?.id;
@@ -6965,6 +7001,12 @@ function updatePodium(leaderboard) {
         { rank: 3, prefix: '3rd' }
     ];
 
+    // A fixed three-slot podium cannot represent shared positions.
+    const podium = document.getElementById('challenge-podium');
+    const shared = currentChallengeId === JANUARY_LEVEL_UP_ID &&
+        leaderboard.some((p, i) => i && p.rank <= 3 && p.rank === leaderboard[i - 1].rank);
+    if (podium) podium.style.display = shared ? 'none' : 'flex';
+    if (shared) return;
     // Get challenge type from first leaderboard entry (all share same type)
     const challengeType = leaderboard[0]?.challenge_type || 'xp';
 
@@ -7041,6 +7083,8 @@ function updateFullRankings(leaderboard) {
                         <div style="font-weight: 600; font-size: 0.88rem; color: ${isCurrentUser ? 'white' : 'rgba(255,255,255,0.85)'}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${safeName}</div>
                         ${isCurrentUser ? '<span style="font-size: 0.7rem; background: rgba(99,102,241,0.5); padding: 1px 5px; border-radius: 4px; font-weight: 700; color: white; flex-shrink: 0;">YOU</span>' : ''}
                     </div>
+                    ${currentChallengeId === JANUARY_LEVEL_UP_ID && Number.isInteger(participant.milestone_progress?.active_days)
+                        ? '<small style="color:#f5d98a">' + participant.milestone_progress.active_days + (participant.milestone_progress.active_days === 1 ? ' active day' : ' active days') + '</small>' : ''}
                     <div style="margin-top: 5px; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden;">
                         <div style="height: 100%; width: ${pct}%; background: ${barColor}; border-radius: 2px; transition: width 0.6s ease;"></div>
                     </div>
@@ -7055,6 +7099,10 @@ function updateFullRankings(leaderboard) {
 function updateChallengeEffortPrizeWatch(leaderboard) {
     const watchEl = document.getElementById('challenge-effort-prize-watch');
     if (!watchEl) return;
+    if (currentChallengeId === JANUARY_LEVEL_UP_ID) {
+        watchEl.style.display = 'none';
+        return;
+    }
 
     const rows = Array.isArray(leaderboard) ? leaderboard.slice() : [];
     const candidates = rows
