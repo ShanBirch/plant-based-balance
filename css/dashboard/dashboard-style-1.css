@@ -12080,6 +12080,8 @@ html[data-pbb-theme="light"] :is(#home-challenge-announcement,#january-overview)
     color:var(--accent); -webkit-text-fill-color:var(--accent); text-transform:uppercase;
     font-size:10px; font-weight:800; letter-spacing:.14em;
 }
+#home-challenge-announcement strong {max-width:61%;text-wrap:balance;overflow-wrap:anywhere}
+#january-title {min-width:0;text-wrap:balance}
 #home-challenge-announcement strong,#january-overview .level-hero strong {
     display:block; font:600 28px/1.12 Georgia,serif; letter-spacing:-.025em; margin:4px 0;
     color:var(--ink); -webkit-text-fill-color:var(--ink);

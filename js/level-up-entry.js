@@ -5,9 +5,9 @@
   const auth = window.supabaseClient?.auth;
   let seq=0, account;
   const messages = {
-    joined:'You’re already in. Open Level Up on Home.',
+    joined:'You’re already in. Open Level Up Challenge on Home.',
     paid:'Payment confirmed. Your place is reserved. Tap Join in Balance to start.',
-    client:'Your current coaching covers Level Up. Tap Join in Balance to secure your place.',
+    client:'Your current coaching covers Level Up Challenge. Tap Join in Balance to secure your place.',
     direct:'Shannon has confirmed your coaching. Tap Join in Balance to secure your place.',
     legacy:'Your previous entry is recognised. Tap Join in Balance to rejoin.',
     standard:'No current payment matched this account. Check the email above before you pay.',

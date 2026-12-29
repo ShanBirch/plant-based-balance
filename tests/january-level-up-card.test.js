@@ -85,7 +85,7 @@ test('timer changes at Brisbane midnight and clears on close', () => {
 
 test('the joined action switches from overview to leaderboard and preserves the guide', () => {
     const html = fs.readFileSync('dashboard.html', 'utf8');
-    assert.match(html, /id="january-title">Level Up<\/h2>/);
+    assert.match(html, /id="january-title">Level Up Challenge<\/h2>/);
     assert.match(html, /id="level-up-countdown" role="timer"/);
     assert.match(html, /id="january-overview"[\s\S]*?openXpGuidePage\(event, JANUARY_LEVEL_UP_ID\)/);
     assert.match(card, /ranking \? \(\) => openChallengeLeaderboard\(data.id\)\s*: data.joined \? openJanuaryOverview/);

@@ -7,7 +7,7 @@ test('public Level Up is discoverable and checks coaching eligibility before dow
   assert.match(read('balance.html'), /href="\/level-up"/);
   assert.match(read('netlify.toml'), /from = "\/level-up"\s+to = "\/level-up.html"\s+status = 200/);
   const page = read('level-up.html');
-  for (const phrase of ['18 Jan – 7 Feb 2027','Brisbane time','Limited spots available.','Home → Level Up → Join',
+  for (const phrase of ['18 Jan – 7 Feb 2027','Brisbane time','Limited spots available.','Home → Level Up Challenge → Join',
     'Apple Health','Health Connect','Fitbit','Oura','10,000 steps','leaderboard','/download-balance.html']) {
     assert.ok(page.includes(phrase), phrase);
   }

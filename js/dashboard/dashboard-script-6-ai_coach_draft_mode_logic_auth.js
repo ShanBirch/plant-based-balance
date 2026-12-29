@@ -4490,7 +4490,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
             : data.joined ? openJanuaryOverview : () => refreshJanuaryLevelUp('join');
         leave.hidden = !data.joined;
         leave.onclick = () => {
-            if (confirm(data.started ? 'Leave Level Up? Rejoining resets your score.' : 'Leave Level Up? You’ll be removed from the leaderboard.')) refreshJanuaryLevelUp('leave');
+            if (confirm(data.started ? 'Leave Level Up Challenge? Rejoining resets your score.' : 'Leave Level Up Challenge? You’ll be removed from the leaderboard.')) refreshJanuaryLevelUp('leave');
         };
     } catch (error) {
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
@@ -5315,7 +5315,7 @@ function renderChallengeXpInfoPage() {
         summaryEl.textContent = legacy
             ? 'This earlier Level Up event keeps its original scoring. See the leaderboard for your breakdown.'
             : challengeType === 'xp'
-                ? 'New Level Up challenges count activity from the later of joining or the start date. Days reset at midnight in Brisbane. Account XP, boosts, streaks, weekly goal bonuses and legacy wins stay separate.'
+                ? 'Level Up Challenge counts activity from the later of joining or the start date. Days reset at midnight in Brisbane. Account XP, boosts, streaks, weekly goal bonuses and legacy wins stay separate.'
                 : `${cType.name} uses its own score. ${cType.desc}. Account XP is listed below.`;
     }
 
@@ -5474,7 +5474,7 @@ function renderChallengePrizesPage() {
     if (titleEl) titleEl.textContent = 'Prizes';
 
     if (isCashCohort) {
-        if (topLabelEl) topLabelEl.textContent = 'Level Up · 18 January 2027';
+        if (topLabelEl) topLabelEl.textContent = 'Level Up Challenge · 18 January 2027';
         if (summaryEl) summaryEl.textContent = '';
         if (listEl) listEl.replaceChildren();
     } else {
@@ -7429,7 +7429,7 @@ async function leaveCurrentChallenge() {
     }
 
     if (currentChallengeId === JANUARY_LEVEL_UP_ID) {
-        if (!confirm('Leave Level Up? Rejoining will reset your score.')) return;
+        if (!confirm('Leave Level Up Challenge? Rejoining will reset your score.')) return;
         const {error} = await window.supabaseClient.rpc('leave_january_level_up');
         if (error) return showToast('Could not leave. Please try again.', 'error');
         closeChallengeLeaderboard();

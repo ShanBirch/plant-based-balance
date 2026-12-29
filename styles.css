@@ -636,7 +636,7 @@ footer {
 .navbar .dropdown:is(:focus-within,:hover,.active) .dropdown-menu { display: grid; }
 .navbar .dropdown-item { display: grid; padding: 8px; }
 .navbar .item-desc { font-weight: 400; font-size: .8rem; }
-@media (max-width: 1150px), (pointer: coarse) {
+@media (max-width: 1270px), (pointer: coarse) {
   .navbar { --clearance: max(44px, env(safe-area-inset-top, 0px)); padding: var(--clearance) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left)); }
   .navbar .nav-toggle { display: block; cursor: pointer; color: white; }
   .navbar .nav-links {

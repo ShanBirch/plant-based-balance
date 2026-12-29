@@ -14,9 +14,9 @@ test('Level Up follows Home in each Balance drawer and is current on its own pag
         if (!drawer) continue;
         found.push(file);
         assert.equal(links(drawer), 1, file);
-        assert.match(drawer, />Home<\/a>\s*<a href="\/level-up"[^>]*>Level Up<\/a>/, file);
+        assert.match(drawer, />Home<\/a>\s*<a href="\/level-up"[^>]*>Level Up Challenge<\/a>/, file);
         assert.equal(/href="\/level-up" aria-current="page"/.test(drawer), file === 'level-up.html', file);
-        assert.match(read(file), /site-navigation\.js\?v=20261228-level-up/, file);
+        assert.match(read(file), /site-navigation\.js\?v=20261229-challenge/, file);
     }
     assert.ok(found.includes('level-up.html') && found.includes('bio.html') && found.length >= 12);
     assert.match(read('site-navigation.js'), /menuPaths = \['\/bio', '\/level-up', '\/coaching'/);

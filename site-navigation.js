@@ -22,7 +22,7 @@
         // Keep the same order as the Home menu, including on older cached pages.
         const levelUp = findDestination('/level-up') || document.createElement('a');
         levelUp.href = '/level-up';
-        levelUp.textContent = 'Level Up';
+        levelUp.textContent = 'Level Up Challenge';
         if (!levelUp.parentNode) nav.append(levelUp);
         const menuPaths = ['/bio', '/level-up', '/coaching', '/founders', '/clients', '/journey', '/', '/book-now', '/account'];
         for (const path of menuPaths) {

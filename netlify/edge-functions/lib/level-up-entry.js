@@ -148,7 +148,7 @@ export function service(env = Deno.env, http = fetch) {
       success_url:site+'?return=success#join',cancel_url:site+'?return=cancel#join',
       'line_items[0][price_data][currency]':'aud',
       'line_items[0][price_data][unit_amount]':6000,
-      'line_items[0][price_data][product_data][name]':'Level Up · 21 days of coaching with Shannon · 18 Jan 2027',
+      'line_items[0][price_data][product_data][name]':'Level Up Challenge · 21 days of coaching with Shannon · 18 Jan 2027',
       'line_items[0][quantity]':1
     };
     for (const [name,value] of Object.entries({member:user.id,attempt:e.id,product_type:product})) {

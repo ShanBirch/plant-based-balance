@@ -104,7 +104,7 @@ try {
 } catch (_) {}
 </script>
 <link rel="preconnect" href="https://hzapaorxqboevxnumxkv.supabase.co" crossorigin>
-<link rel="preload" as="style" href="css/dashboard/dashboard-style-1.css?v=96-level-up-timer">
+<link rel="preload" as="style" href="css/dashboard/dashboard-style-1.css?v=97-challenge-title">
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
 <link rel="preload" as="script" href="lib/supabase.js?v=20261221-coach-identity">
 <link rel="preload" as="script" href="lib/auth-guard.js?v=20261228-preview-theme">
@@ -920,7 +920,7 @@ if (!window._pbbIsIOSSafari) {
 <!-- Early stub definitions to prevent "undefined" errors before main scripts load -->
 <script src="js/dashboard/script_part_4.js?v=theme-toggle-shell-v2"></script>
 
-<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=96-level-up-timer">
+<link rel="stylesheet" href="css/dashboard/dashboard-style-1.css?v=97-challenge-title">
 <link rel="stylesheet" href="css/learn-action-review.css?v=4-balance-layout">
 <link rel="stylesheet" href="css/dashboard/pbb-social-journey.css?v=28-learn-weekly-actions">
 
@@ -1527,7 +1527,7 @@ window.addEventListener('load', function() {
         </div>
 
         <!-- Home announcement is independent of past challenge enrolments. -->
-        <section id="home-challenge-announcement" aria-label="Level Up" hidden>
+        <section id="home-challenge-announcement" aria-label="Level Up Challenge" hidden>
             <svg class="level-landscape" viewBox="0 0 140 90" aria-hidden="true" focusable="false">
                 <defs>
                     <linearGradient id="level-sun" x2="0" y2="1"><stop stop-color="#fff1bc"/><stop offset="1" stop-color="#ca933e"/></linearGradient>
@@ -1546,7 +1546,7 @@ window.addEventListener('load', function() {
                 </defs><use href="#level-summit"/>
             </svg>
             <div class="level-kicker">21-day challenge</div>
-            <strong>Level Up</strong>
+            <strong>Level Up Challenge</strong>
             <div class="level-dates">18 Jan – 7 Feb 2027</div>
             <div id="level-up-count" aria-live="polite">Checking entries…</div>
             <div id="level-up-countdown" role="timer" aria-live="off" hidden></div>
@@ -11496,7 +11496,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     </div>
 
     <section id="january-overview" role="dialog" aria-modal="true" aria-labelledby="january-title" style="display:none">
-        <header><h2 id="january-title">Level Up</h2>
+        <header><h2 id="january-title">Level Up Challenge</h2>
             <button type="button" aria-label="Close overview" onclick="closeJanuaryOverview()">×</button>
         </header>
         <div class="level-overview-body">
@@ -11524,7 +11524,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
             <h3 id="challenge-xp-info-title">Earn XP today</h3>
         </div>
         <div class="xp-body">
-            <section id="xp-today" aria-label="Level Up activities">
+            <section id="xp-today" aria-label="Level Up Challenge activities">
                 <div data-today-status role="status">Checking your progress…</div>
                 <button type="button" data-today-retry hidden>Retry</button>
                 <div data-today-rows></div>
@@ -11534,16 +11534,16 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
             <div class="xp-details">
             <div style="background: linear-gradient(135deg, #fff7d6 0%, #f5d98a 56%, #d8b25e 100%); color: #101828; border: 1px solid rgba(255,255,255,0.52); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: 0 14px 32px rgba(0,0,0,0.24);">
                 <div style="font-size: 0.72rem; font-weight: 950; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 5px;">Level Up Challenge</div>
-                <div id="challenge-xp-info-summary" style="font-size: 0.94rem; font-weight: 850; line-height: 1.35;">New Level Up challenges count activity from the later of joining or the start date. Days reset at midnight in Brisbane. Account XP, boosts, streaks, weekly goal bonuses and legacy wins stay separate.</div>
+                <div id="challenge-xp-info-summary" style="font-size: 0.94rem; font-weight: 850; line-height: 1.35;">Level Up Challenge counts activity from the later of joining or the start date. Days reset at midnight in Brisbane. Account XP, boosts, streaks, weekly goal bonuses and legacy wins stay separate.</div>
             </div>
 
             <div style="display: flex; flex-direction: column; gap: 12px;">
                 <div id="level-up-rules" style="background:#1e293b;border-radius:16px;padding:16px;color:#f8fafc;-webkit-text-fill-color:#f8fafc;font-size:0.87rem;line-height:1.45;">
-                    <strong>New Level Up scoring</strong>
+                    <strong>Level Up Challenge scoring</strong>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+4</b><span>One logged workout per day. Extra sets, sessions and PBs add nothing.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+1</b><span>Per distinct meal, up to 3 daily. Log meals and workouts on the day.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Daily nutrition within 20% of all four goals for calories, protein, carbs and fat.</span></div>
-                    <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Sync 10,000 steps with Apple Health on iPhone, Health Connect on Android, Fitbit or Oura. Allow step access in the Balance app. One source must reach the goal. You earn this once per Brisbane day, even with multiple devices. Manual entries don’t count for Level Up.</span></div>
+                    <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Sync 10,000 steps with Apple Health on iPhone, Health Connect on Android, Fitbit or Oura. Allow step access in the Balance app. One source must reach the goal. You earn this once per Brisbane day, even with multiple devices. Manual entries don’t count for Level Up Challenge.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Complete a new course lesson with a perfect score, submit a Master assessment or ace the daily quiz. One learning award daily. Browsing and repeats earn zero.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+1</b><span>Each for a weigh-in, a fitness diary and all three mood check-ins. Up to 3 daily.</span></div>
                     <div style="display:grid;grid-template-columns:32px 1fr;margin-top:12px;"><b style="color:#f5d98a;-webkit-text-fill-color:#f5d98a;">+2</b><span>Save weekly check-in photos privately, once per Monday–Sunday week. Sharing is optional.</span></div>
@@ -11552,7 +11552,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 </div>
 
                 <div style="background: #1e293b; border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 15px;">
-                    <div style="font-size: 0.7rem; color: rgba(165,180,252,0.9); font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 11px;">Account XP · separate from Level Up</div>
+                    <div style="font-size: 0.7rem; color: rgba(165,180,252,0.9); font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 11px;">Account XP · separate from Level Up Challenge</div>
                     <div id="challenge-xp-info-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
                 </div>
 
@@ -11610,7 +11610,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 14px;">
                     <div style="width: 56px; height: 56px; background: rgba(255,255,255,0.22); border-radius: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.8rem;">🌱</div>
                     <div style="flex: 1; min-width: 0;">
-                        <div style="font-weight: 800; color: white; font-size: 1.05rem; margin-bottom: 3px;">Level Up · 18 January 2027</div>
+                        <div style="font-weight: 800; color: white; font-size: 1.05rem; margin-bottom: 3px;">Level Up Challenge · 18 January 2027</div>
                         <div id="cohort-info-status-line" style="font-size: 0.82rem; color: rgba(255,255,255,0.92);"></div>
                     </div>
                 </div>
@@ -19571,13 +19571,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v9';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v10';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v9"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261229-level-up-v10"><\/script>');
 }
 </script>
 

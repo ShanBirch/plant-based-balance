@@ -40,6 +40,6 @@ test('only eligible accounts see ticks and scores', () => {
 test('the compact checklist precedes collapsed rules and account awards', () => {
     for (const file of ['dashboard.html','xp-guide.html']) {
         const html=fs.readFileSync(file,'utf8');
-        assert.match(html,/Earn XP today[\s\S]+id="xp-today"[\s\S]+<details id="xp-details">\s*<summary>See all XP details<\/summary>[\s\S]+New Level Up scoring[\s\S]+Account XP[\s\S]+<\/details>/);
+        assert.match(html,/Earn XP today[\s\S]+id="xp-today"[\s\S]+<details id="xp-details">\s*<summary>See all XP details<\/summary>[\s\S]+Level Up Challenge scoring[\s\S]+Account XP[\s\S]+<\/details>/);
     }
 });
