@@ -117,6 +117,7 @@ function normalizeProduct(product, code, source) {
             vitamin_a_mcg: round1(num(nutrients['vitamin-a_serving']) || micro100g.vitamin_a_mcg * microScale),
             vitamin_d_mcg: round1(num(nutrients['vitamin-d_serving']) || micro100g.vitamin_d_mcg * microScale)
         },
+        hasServingCalories,
         isPerServing: hasServingCalories || !!servingWeightG,
         hasUsableNutrition: perServing.calories > 0 || per100g.calories > 0,
         barcode: code,

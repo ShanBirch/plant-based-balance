@@ -129,29 +129,16 @@ public class QuickMealActivity extends AppCompatActivity {
     private ImageCapture imageCapture;
     private int lensFacing = CameraSelector.LENS_FACING_BACK;
     private BarcodeScanner barcodeScanner;
-    private TextView barcodeBanner;
     private String lastDetectedBarcode = null;
 
-    // ── Barcode product overlay views ──────────────────────────────────
-    private FrameLayout barcodeOverlay;
-    private TextView barcodeProductName;
-    private TextView barcodeProductBrand;
-    private TextView barcodeCaloriesVal, barcodeProteinVal, barcodeCarbsVal, barcodeFatVal;
-    private TextView barcodeFiberVal, barcodeSugarVal, barcodeSodiumVal;
-    private LinearLayout barcodeExtrasRow;
-    private TextView barcodeServingsDisplay, barcodeServingLabel;
-    private LinearLayout barcodeServingsRow;
-    private LinearLayout barcodeCustomRow;
-    private EditText barcodeCustomInput;
-    private TextView barcodeCustomUnit;
-    private TextView barcodeToggleServings, barcodeToggleCustom;
-    private TextView barcodeLogBtn;
+    private android.webkit.WebView review;
+    private int cameraGeneration;
+    private boolean reviewing;
+    private String reviewPhoto;
+    private String reviewUser;
+    private TextView scanHint;
+    private long resumeScanningAt;
 
-    // ── Barcode product data ────────────────────────────────────────────
-    private JSONObject barcodeProductData = null;
-    private double barcodeServings = 1;
-    private String barcodeAmountMode = "servings"; // "servings" or "custom"
-    private double barcodeCustomAmount = 0;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     // ── Voice input ────────────────────────────────────────────────────
@@ -239,18 +226,27 @@ public class QuickMealActivity extends AppCompatActivity {
 
         rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(Color.parseColor("#99000000"));
-        rootLayout.setOnClickListener(v -> { if (!cameraMode) finish(); });
         setContentView(rootLayout);
 
         // Build all UIs — only one visible at a time
         buildCameraView();
         buildCardView();
-        buildBarcodeOverlay();
+        rootLayout.setOnClickListener(v -> { if (!cameraMode && !reviewing) finish(); });
 
-        // Keyboard inset handling for card mode
+        // Protect all controls from system bars, cutouts and the keyboard.
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, wi) -> {
             Insets ime = wi.getInsets(WindowInsetsCompat.Type.ime());
             Insets nav = wi.getInsets(WindowInsetsCompat.Type.navigationBars());
+            Insets safe = wi.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            int top = Math.max(dp(36), safe.top);
+            int bottom = Math.max(dp(24), safe.bottom);
+            cameraContainer.setPadding(safe.left, top, safe.right, bottom);
+            if (review != null) {
+                FrameLayout.LayoutParams margins = (FrameLayout.LayoutParams) review.getLayoutParams();
+                margins.setMargins(safe.left, top, safe.right, Math.max(ime.bottom, bottom));
+                review.setLayoutParams(margins);
+            }
             if (card != null) {
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) card.getLayoutParams();
                 lp.bottomMargin = Math.max(ime.bottom, nav.bottom);
@@ -279,8 +275,8 @@ public class QuickMealActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (barcodeOverlay != null && barcodeOverlay.getVisibility() == View.VISIBLE) {
-            closeBarcodeOverlay();
+        if (reviewing) {
+            returnToCamera();
         } else if (cameraMode) {
             exitCameraMode();
         } else if (manualMacroBody != null && manualMacroBody.getVisibility() == View.VISIBLE) {
@@ -300,6 +296,9 @@ public class QuickMealActivity extends AppCompatActivity {
             speechRecognizer.destroy();
             speechRecognizer = null;
         }
+        cameraGeneration++;
+        if (barcodeScanner != null) barcodeScanner.close();
+        disposeReview();
         super.onDestroy();
     }
 
@@ -890,6 +889,7 @@ public class QuickMealActivity extends AppCompatActivity {
 
         // Close button (top-right)
         ImageButton closeBtn = new ImageButton(this);
+        closeBtn.setContentDescription("Close camera");
         closeBtn.setImageResource(android.R.drawable.ic_menu_close_clear_cancel);
         closeBtn.setColorFilter(Color.WHITE);
         GradientDrawable closeBg = new GradientDrawable();
@@ -900,13 +900,15 @@ public class QuickMealActivity extends AppCompatActivity {
         closeBtn.setOnClickListener(v -> exitCameraMode());
         FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(dp(48),dp(48));
         closeLp.gravity = Gravity.TOP | Gravity.END;
-        closeLp.topMargin = dp(52);
+        closeLp.topMargin = dp(6);
         closeLp.rightMargin = dp(16);
         cameraContainer.addView(closeBtn, closeLp);
 
         // Label
         TextView label = new TextView(this);
-        label.setText("Take a photo of your meal");
+        scanHint = label;
+        label.setText("Scanning barcodes…\nSnap a label or meal");
+        label.setGravity(Gravity.CENTER);
         label.setTextColor(Color.WHITE);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         label.setTypeface(Typeface.DEFAULT_BOLD);
@@ -918,26 +920,10 @@ public class QuickMealActivity extends AppCompatActivity {
         FrameLayout.LayoutParams labelLp = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         labelLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        labelLp.topMargin = dp(56);
+        labelLp.topMargin = dp(6);
+        labelLp.setMargins(dp(64), dp(6), dp(64), 0);
+        labelLp.width = FrameLayout.LayoutParams.MATCH_PARENT;
         cameraContainer.addView(label, labelLp);
-
-        // Barcode detected banner (hidden by default)
-        barcodeBanner = new TextView(this);
-        barcodeBanner.setVisibility(View.GONE);
-        barcodeBanner.setTextColor(Color.WHITE);
-        barcodeBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        barcodeBanner.setTypeface(Typeface.DEFAULT_BOLD);
-        barcodeBanner.setGravity(Gravity.CENTER);
-        GradientDrawable bannerBg = new GradientDrawable();
-        bannerBg.setColor(Color.parseColor("#CC7BA883"));
-        bannerBg.setCornerRadius(16*d);
-        barcodeBanner.setBackground(bannerBg);
-        barcodeBanner.setPadding(dp(20),dp(12),dp(20),dp(12));
-        FrameLayout.LayoutParams bannerLp = new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        bannerLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        bannerLp.topMargin = dp(90);
-        cameraContainer.addView(barcodeBanner, bannerLp);
 
         // Bottom gradient
         View gradient = new View(this);
@@ -964,6 +950,7 @@ public class QuickMealActivity extends AppCompatActivity {
         capOuter.setShape(GradientDrawable.OVAL);
         capOuter.setStroke(dp(4), Color.WHITE);
         capOuter.setColor(Color.parseColor("#33FFFFFF"));
+        captureBtn.setContentDescription("Photograph meal or label");
         captureBtn.setBackground(capOuter);
         captureBtn.setOnClickListener(v -> capturePhoto());
         LinearLayout.LayoutParams capLp = new LinearLayout.LayoutParams(dp(72),dp(72));
@@ -973,6 +960,7 @@ public class QuickMealActivity extends AppCompatActivity {
         View flipSpacer = new View(this);
         controls.addView(flipSpacer, new LinearLayout.LayoutParams(0,0,0.6f));
         ImageButton flipBtn = new ImageButton(this);
+        flipBtn.setContentDescription("Switch camera");
         flipBtn.setImageResource(android.R.drawable.ic_menu_rotate);
         flipBtn.setColorFilter(Color.WHITE);
         GradientDrawable flipBg = new GradientDrawable();
@@ -988,7 +976,7 @@ public class QuickMealActivity extends AppCompatActivity {
         FrameLayout.LayoutParams ctrlLp = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         ctrlLp.gravity = Gravity.BOTTOM;
-        ctrlLp.bottomMargin = dp(40);
+        ctrlLp.bottomMargin = dp(8);
         cameraContainer.addView(controls, ctrlLp);
 
         rootLayout.addView(cameraContainer, new FrameLayout.LayoutParams(
@@ -1027,6 +1015,8 @@ public class QuickMealActivity extends AppCompatActivity {
     }
 
     private void exitCameraMode() {
+        reviewing = false;
+        cameraGeneration++;
         cameraMode = false;
         cameraContainer.setVisibility(View.GONE);
         card.setVisibility(View.VISIBLE);
@@ -1044,11 +1034,14 @@ public class QuickMealActivity extends AppCompatActivity {
     // ── CameraX ────────────────────────────────────────────────────────
 
     private void startCamera() {
+        imageCapture = null;
+        int generation = ++cameraGeneration;
+        scanHint.setText("Scanning barcodes…\nSnap a label or meal");
         ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
         future.addListener(() -> {
             try {
                 ProcessCameraProvider provider = future.get();
-                bindCamera(provider);
+                if (active(generation)) bindCamera(provider);
             } catch (ExecutionException | InterruptedException e) {
                 exitCameraMode();
             }
@@ -1059,7 +1052,6 @@ public class QuickMealActivity extends AppCompatActivity {
     private void bindCamera(ProcessCameraProvider provider) {
         provider.unbindAll();
         lastDetectedBarcode = null;
-        if (barcodeBanner != null) runOnUiThread(() -> barcodeBanner.setVisibility(View.GONE));
 
         Preview preview = new Preview.Builder().build();
         preview.setSurfaceProvider(previewView.getSurfaceProvider());
@@ -1072,6 +1064,7 @@ public class QuickMealActivity extends AppCompatActivity {
         ImageAnalysis analysis = new ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build();
+        int generation = cameraGeneration;
         analysis.setAnalyzer(ContextCompat.getMainExecutor(this), imageProxy -> {
             @SuppressLint("UnsafeOptInUsageError")
             android.media.Image mediaImage = imageProxy.getImage();
@@ -1080,9 +1073,10 @@ public class QuickMealActivity extends AppCompatActivity {
                 imageProxy.getImageInfo().getRotationDegrees());
             barcodeScanner.process(inputImage)
                 .addOnSuccessListener(barcodes -> {
-                    if (!barcodes.isEmpty()) {
+                    if (active(generation) && !reviewing && lastDetectedBarcode == null
+                            && android.os.SystemClock.elapsedRealtime() >= resumeScanningAt && !barcodes.isEmpty()) {
                         String code = barcodes.get(0).getRawValue();
-                        if (code != null && !code.equals(lastDetectedBarcode)) {
+                        if (code != null && code.matches("[0-9]{6,14}")) {
                             lastDetectedBarcode = code;
                             onBarcodeDetected(code);
                         }
@@ -1098,653 +1092,164 @@ public class QuickMealActivity extends AppCompatActivity {
         provider.bindToLifecycle(this, selector, preview, imageCapture, analysis);
     }
 
+    private boolean active(int generation) {
+        return generation == cameraGeneration && cameraMode && !isFinishing() && !isDestroyed();
+    }
+
     private void onBarcodeDetected(String code) {
-        runOnUiThread(() -> {
-            barcodeBanner.setText("Looking up barcode...");
-            barcodeBanner.setVisibility(View.VISIBLE);
-        });
-
-        // Fetch product info from OpenFoodFacts on background thread
+        int generation = cameraGeneration;
+        scanHint.setText("Looking up barcode…");
         new Thread(() -> {
+            HttpURLConnection connection = null;
             try {
-                String url = "https://world.openfoodfacts.org/api/v2/product/"
-                    + java.net.URLEncoder.encode(code, "UTF-8") + ".json";
-                HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(10_000);
-                conn.setReadTimeout(10_000);
-                int status = conn.getResponseCode();
-                if (status < 200 || status >= 300) {
-                    showBarcodeFallback(code);
-                    conn.disconnect();
-                    return;
+                connection = (HttpURLConnection) new URL(API_BASE + "/barcode-lookup?code=" + code).openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(12000);
+                StringBuilder body = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                        connection.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) body.append(line);
                 }
-                BufferedReader r = new BufferedReader(
-                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = r.readLine()) != null) sb.append(line);
-                r.close();
-                conn.disconnect();
-
-                JSONObject resp = new JSONObject(sb.toString());
-                if (resp.optInt("status", 0) != 1 || !resp.has("product")) {
-                    showBarcodeFallback(code);
-                    return;
-                }
-
-                JSONObject product = resp.getJSONObject("product");
-                JSONObject nutrients = product.optJSONObject("nutriments");
-                if (nutrients == null) { showBarcodeFallback(code); return; }
-
-                // Build product data object
-                JSONObject data = new JSONObject();
-                data.put("name", product.optString("product_name", "Unknown Product"));
-                data.put("brand", product.optString("brands", ""));
-                data.put("quantity", product.optString("quantity", ""));
-                data.put("barcode", code);
-                data.put("image", product.optString("image_front_small_url", ""));
-
-                String servingSizeStr = product.optString("serving_size", "");
-                data.put("servingSize", servingSizeStr);
-                // Parse serving weight
-                double servingWeightG = 0;
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("([\\d.]+)\\s*(g|ml)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(servingSizeStr);
-                if (m.find()) servingWeightG = Double.parseDouble(m.group(1));
-                data.put("servingWeightG", servingWeightG);
-
-                // Per-serving macros
-                JSONObject perServing = new JSONObject();
-                perServing.put("calories", nutrients.optDouble("energy-kcal_serving", 0));
-                perServing.put("protein_g", nutrients.optDouble("proteins_serving", 0));
-                perServing.put("carbs_g", nutrients.optDouble("carbohydrates_serving", 0));
-                perServing.put("fat_g", nutrients.optDouble("fat_serving", 0));
-                perServing.put("fiber_g", nutrients.optDouble("fiber_serving", 0));
-                perServing.put("sugars_g", nutrients.optDouble("sugars_serving", 0));
-                perServing.put("sodium_mg", nutrients.optDouble("sodium_serving", 0) * 1000);
-                data.put("perServing", perServing);
-
-                // Per-100g macros
-                JSONObject per100g = new JSONObject();
-                per100g.put("calories", nutrients.optDouble("energy-kcal_100g", 0));
-                per100g.put("protein_g", nutrients.optDouble("proteins_100g", 0));
-                per100g.put("carbs_g", nutrients.optDouble("carbohydrates_100g", 0));
-                per100g.put("fat_g", nutrients.optDouble("fat_100g", 0));
-                per100g.put("fiber_g", nutrients.optDouble("fiber_100g", 0));
-                per100g.put("sugars_g", nutrients.optDouble("sugars_100g", 0));
-                per100g.put("sodium_mg", nutrients.optDouble("sodium_100g", 0) * 1000);
-                data.put("per100g", per100g);
-
-                // Determine if per-serving data exists
-                boolean hasServing = perServing.optDouble("calories", 0) > 0;
-                data.put("isPerServing", hasServing);
-
-                mainHandler.post(() -> showBarcodeProductOverlay(data));
-
-            } catch (Exception e) {
-                showBarcodeFallback(code);
+                JSONObject product = new JSONObject(body.toString()).getJSONObject("product");
+                if (!product.optBoolean("hasUsableNutrition")) throw new Exception("Missing nutrients");
+                runOnUiThread(() -> {
+                    if (active(generation)) openReview(product, null);
+                });
+            } catch (Exception missing) {
+                runOnUiThread(() -> {
+                    if (!active(generation)) return;
+                    scanHint.setText("No match · snap the\nnutrition panel");
+                    mainHandler.postDelayed(() -> {
+                        if (active(generation)) {
+                            lastDetectedBarcode = null;
+                            scanHint.setText("Scanning barcodes…\nSnap a label or meal");
+                        }
+                    }, 6000);
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
             }
         }).start();
     }
 
-    /** Fallback when barcode not found — just pre-fill the text field */
-    private void showBarcodeFallback(String code) {
-        mainHandler.post(() -> {
-            barcodeBanner.setText("Not found: " + code);
-            barcodeBanner.setVisibility(View.VISIBLE);
-            mealInput.setText("Barcode: " + code);
-            // Reset after 3 seconds so user can scan again
-            mainHandler.postDelayed(() -> {
-                lastDetectedBarcode = null;
-                barcodeBanner.setVisibility(View.GONE);
-            }, 3000);
-        });
+    private String currentUserId() {
+        return getSharedPreferences("balance_native_session", MODE_PRIVATE).getString("user_id", "");
     }
 
-    // ── Barcode product overlay ────────────────────────────────────────
+    private void disposeReview() {
+        if (review != null) {
+            rootLayout.removeView(review);
+            review.destroy();
+            review = null;
+        }
+        reviewPhoto = null;
+        reviewing = false;
+    }
 
-    private void buildBarcodeOverlay() {
-        float d = getResources().getDisplayMetrics().density;
+    private void returnToCamera() {
+        cameraGeneration++;
+        disposeReview();
+        resumeScanningAt = android.os.SystemClock.elapsedRealtime() + 2000;
+        enterCameraMode();
+    }
 
-        barcodeOverlay = new FrameLayout(this);
-        barcodeOverlay.setBackgroundColor(Color.parseColor("#D9000000"));
-        barcodeOverlay.setVisibility(View.GONE);
-        barcodeOverlay.setClickable(true); // consume touches
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setPadding(dp(20), dp(60), dp(20), dp(32));
-
-        // Card container
-        LinearLayout cardBg = new LinearLayout(this);
-        cardBg.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable cardShape = new GradientDrawable();
-        cardShape.setColor(Color.parseColor("#1E1E2E"));
-        cardShape.setCornerRadius(20 * d);
-        cardBg.setBackground(cardShape);
-        cardBg.setPadding(dp(24), dp(24), dp(24), dp(24));
-
-        // Product name
-        barcodeProductName = new TextView(this);
-        barcodeProductName.setTextColor(Color.WHITE);
-        barcodeProductName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        barcodeProductName.setTypeface(Typeface.DEFAULT_BOLD);
-        cardBg.addView(barcodeProductName, matchWrapLinear());
-
-        // Brand
-        barcodeProductBrand = new TextView(this);
-        barcodeProductBrand.setTextColor(Color.parseColor("#888888"));
-        barcodeProductBrand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        LinearLayout.LayoutParams brandLp = matchWrapLinear();
-        brandLp.topMargin = dp(4); brandLp.bottomMargin = dp(16);
-        cardBg.addView(barcodeProductBrand, brandLp);
-
-        // Mode toggle row (Servings | Custom g/ml)
-        LinearLayout toggleRow = new LinearLayout(this);
-        toggleRow.setOrientation(LinearLayout.HORIZONTAL);
-        toggleRow.setGravity(Gravity.CENTER);
-        GradientDrawable toggleBg = new GradientDrawable();
-        toggleBg.setColor(Color.parseColor("#111122"));
-        toggleBg.setCornerRadius(12 * d);
-        toggleRow.setBackground(toggleBg);
-        toggleRow.setPadding(dp(3), dp(3), dp(3), dp(3));
-
-        barcodeToggleServings = modeToggle("Servings", true);
-        barcodeToggleServings.setOnClickListener(v -> setBarcodeAmountMode("servings"));
-        toggleRow.addView(barcodeToggleServings, new LinearLayout.LayoutParams(0, dp(36), 1f));
-
-        barcodeToggleCustom = modeToggle("Custom (g/ml)", false);
-        barcodeToggleCustom.setOnClickListener(v -> setBarcodeAmountMode("custom"));
-        toggleRow.addView(barcodeToggleCustom, new LinearLayout.LayoutParams(0, dp(36), 1f));
-
-        LinearLayout.LayoutParams togLp = matchWrapLinear();
-        togLp.bottomMargin = dp(14);
-        cardBg.addView(toggleRow, togLp);
-
-        // Servings row
-        barcodeServingsRow = new LinearLayout(this);
-        barcodeServingsRow.setOrientation(LinearLayout.HORIZONTAL);
-        barcodeServingsRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView minusBtn = pill("\u2212", "#333333");
-        minusBtn.setOnClickListener(v -> adjustServings(-0.5));
-        barcodeServingsRow.addView(minusBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
-
-        barcodeServingsDisplay = new TextView(this);
-        barcodeServingsDisplay.setTextColor(Color.WHITE);
-        barcodeServingsDisplay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        barcodeServingsDisplay.setTypeface(Typeface.DEFAULT_BOLD);
-        barcodeServingsDisplay.setGravity(Gravity.CENTER);
-        barcodeServingsDisplay.setText("1");
-        LinearLayout.LayoutParams sdLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        barcodeServingsRow.addView(barcodeServingsDisplay, sdLp);
-
-        TextView plusBtn = pill("+", "#333333");
-        plusBtn.setOnClickListener(v -> adjustServings(0.5));
-        barcodeServingsRow.addView(plusBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
-
-        LinearLayout.LayoutParams srLp = matchWrapLinear();
-        srLp.bottomMargin = dp(4);
-        cardBg.addView(barcodeServingsRow, srLp);
-
-        barcodeServingLabel = new TextView(this);
-        barcodeServingLabel.setTextColor(Color.parseColor("#888888"));
-        barcodeServingLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        barcodeServingLabel.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams slLp = matchWrapLinear();
-        slLp.bottomMargin = dp(20);
-        cardBg.addView(barcodeServingLabel, slLp);
-
-        // Custom amount row (hidden by default)
-        barcodeCustomRow = new LinearLayout(this);
-        barcodeCustomRow.setOrientation(LinearLayout.HORIZONTAL);
-        barcodeCustomRow.setGravity(Gravity.CENTER_VERTICAL);
-        barcodeCustomRow.setVisibility(View.GONE);
-
-        barcodeCustomInput = new EditText(this);
-        barcodeCustomInput.setHint("100");
-        barcodeCustomInput.setHintTextColor(Color.parseColor("#555555"));
-        barcodeCustomInput.setTextColor(Color.WHITE);
-        barcodeCustomInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        barcodeCustomInput.setTypeface(Typeface.DEFAULT_BOLD);
-        barcodeCustomInput.setGravity(Gravity.CENTER);
-        barcodeCustomInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        GradientDrawable inputBg = new GradientDrawable();
-        inputBg.setColor(Color.parseColor("#1A1A2E"));
-        inputBg.setCornerRadius(12 * d);
-        inputBg.setStroke(dp(1), Color.parseColor("#333333"));
-        barcodeCustomInput.setBackground(inputBg);
-        barcodeCustomInput.setPadding(dp(16), dp(12), dp(16), dp(12));
-        barcodeCustomInput.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
-            public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            public void afterTextChanged(Editable s) {
-                try { barcodeCustomAmount = Double.parseDouble(s.toString()); }
-                catch (Exception e) { barcodeCustomAmount = 0; }
-                updateBarcodeNutritionDisplay();
+    // Only the bundled page can access this bridge. Network requests are made natively.
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openReview(JSONObject product, String photo) {
+        int generation = ++cameraGeneration;
+        reviewing = true;
+        reviewUser = currentUserId();
+        reviewPhoto = photo;
+        stopCamera();
+        cameraContainer.setVisibility(View.GONE);
+        review = new android.webkit.WebView(this);
+        review.setBackgroundColor(Color.BLACK);
+        review.setFocusableInTouchMode(true);
+        review.getSettings().setJavaScriptEnabled(true);
+        review.getSettings().setBlockNetworkLoads(true);
+        review.getSettings().setAllowFileAccess(false);
+        review.getSettings().setAllowContentAccess(false);
+        review.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,
+                    android.webkit.WebResourceRequest request) { return true; }
+            @Override public void onPageFinished(android.webkit.WebView view, String url) {
+                if (!active(generation) || review != view) return;
+                if (product != null) renderReview(product);
+                else analyseCapture("", generation);
             }
         });
-        barcodeCustomRow.addView(barcodeCustomInput, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        barcodeCustomUnit = new TextView(this);
-        barcodeCustomUnit.setText("g");
-        barcodeCustomUnit.setTextColor(Color.parseColor("#888888"));
-        barcodeCustomUnit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        barcodeCustomUnit.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams unitLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        unitLp.leftMargin = dp(10);
-        barcodeCustomRow.addView(barcodeCustomUnit, unitLp);
-
-        LinearLayout.LayoutParams crLp = matchWrapLinear();
-        crLp.bottomMargin = dp(20);
-        cardBg.addView(barcodeCustomRow, crLp);
-
-        // Macro grid (2x2)
-        LinearLayout macroGrid = new LinearLayout(this);
-        macroGrid.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        barcodeCaloriesVal = addMacroCard(row1, "Calories", "#22c55e");
-        barcodeProteinVal = addMacroCard(row1, "Protein", "#3b82f6");
-        macroGrid.addView(row1, matchWrapLinear());
-
-        LinearLayout row2 = new LinearLayout(this);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        barcodeCarbsVal = addMacroCard(row2, "Carbs", "#f59e0b");
-        barcodeFatVal = addMacroCard(row2, "Fat", "#ef4444");
-        LinearLayout.LayoutParams r2Lp = matchWrapLinear();
-        r2Lp.topMargin = dp(8);
-        macroGrid.addView(row2, r2Lp);
-
-        LinearLayout.LayoutParams mgLp = matchWrapLinear();
-        mgLp.bottomMargin = dp(12);
-        cardBg.addView(macroGrid, mgLp);
-
-        // Extra nutrients row
-        barcodeExtrasRow = new LinearLayout(this);
-        barcodeExtrasRow.setOrientation(LinearLayout.HORIZONTAL);
-        barcodeExtrasRow.setGravity(Gravity.CENTER);
-
-        barcodeFiberVal = addExtraChip(barcodeExtrasRow, "Fiber");
-        barcodeSugarVal = addExtraChip(barcodeExtrasRow, "Sugar");
-        barcodeSodiumVal = addExtraChip(barcodeExtrasRow, "Sodium");
-
-        LinearLayout.LayoutParams exLp = matchWrapLinear();
-        exLp.bottomMargin = dp(20);
-        cardBg.addView(barcodeExtrasRow, exLp);
-
-        // Log Meal button
-        barcodeLogBtn = new TextView(this);
-        barcodeLogBtn.setText("Log Meal");
-        barcodeLogBtn.setTextColor(Color.WHITE);
-        barcodeLogBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        barcodeLogBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        barcodeLogBtn.setGravity(Gravity.CENTER);
-        barcodeLogBtn.setPadding(0, dp(15), 0, dp(15));
-        GradientDrawable logBg = new GradientDrawable();
-        logBg.setColor(Color.parseColor("#7BA883"));
-        logBg.setCornerRadius(16 * d);
-        barcodeLogBtn.setBackground(logBg);
-        barcodeLogBtn.setOnClickListener(v -> logBarcodeMeal());
-        cardBg.addView(barcodeLogBtn, matchWrapLinear());
-
-        // Cancel button
-        TextView cancelBtn = new TextView(this);
-        cancelBtn.setText("Cancel");
-        cancelBtn.setTextColor(Color.parseColor("#9CA3AF"));
-        cancelBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        cancelBtn.setGravity(Gravity.CENTER);
-        cancelBtn.setPadding(0, dp(14), 0, dp(8));
-        cancelBtn.setOnClickListener(v -> closeBarcodeOverlay());
-        cardBg.addView(cancelBtn, matchWrapLinear());
-
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cardLp.leftMargin = dp(4); cardLp.rightMargin = dp(4);
-        content.addView(cardBg, cardLp);
-
-        scroll.addView(content, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        barcodeOverlay.addView(scroll, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        rootLayout.addView(barcodeOverlay, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-    }
-
-    private TextView addMacroCard(LinearLayout row, String label, String color) {
-        float d = getResources().getDisplayMetrics().density;
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER);
-        card.setPadding(dp(12), dp(14), dp(12), dp(14));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor(color + "1A")); // ~10% opacity
-        bg.setCornerRadius(14 * d);
-        bg.setStroke(dp(1), Color.parseColor(color + "33"));
-        card.setBackground(bg);
-
-        TextView val = new TextView(this);
-        val.setTextColor(Color.parseColor(color));
-        val.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        val.setTypeface(Typeface.DEFAULT_BOLD);
-        val.setGravity(Gravity.CENTER);
-        val.setText("0");
-        card.addView(val, matchWrapLinear());
-
-        TextView lbl = new TextView(this);
-        lbl.setText(label);
-        lbl.setTextColor(Color.parseColor("#AAAAAA"));
-        lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        lbl.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lblLp = matchWrapLinear();
-        lblLp.topMargin = dp(2);
-        card.addView(lbl, lblLp);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = dp(4); lp.rightMargin = dp(4);
-        row.addView(card, lp);
-        return val;
-    }
-
-    private TextView addExtraChip(LinearLayout row, String label) {
-        float d = getResources().getDisplayMetrics().density;
-        TextView chip = new TextView(this);
-        chip.setTextColor(Color.parseColor("#999999"));
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        chip.setGravity(Gravity.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#1A1A2E"));
-        bg.setCornerRadius(10 * d);
-        chip.setBackground(bg);
-        chip.setPadding(dp(12), dp(8), dp(12), dp(8));
-        // Tag to identify which extra this is
-        chip.setTag(label);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.leftMargin = dp(4); lp.rightMargin = dp(4);
-        row.addView(chip, lp);
-        return chip;
-    }
-
-    private TextView pill(String text, String bgColor) {
-        float d = getResources().getDisplayMetrics().density;
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setGravity(Gravity.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor(bgColor));
-        bg.setCornerRadius(22 * d);
-        tv.setBackground(bg);
-        return tv;
-    }
-
-    private TextView modeToggle(String label, boolean active) {
-        float d = getResources().getDisplayMetrics().density;
-        TextView tv = new TextView(this);
-        tv.setText(label);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setGravity(Gravity.CENTER);
-        applyToggleStyle(tv, active);
-        return tv;
-    }
-
-    private void applyToggleStyle(TextView tv, boolean active) {
-        float d = getResources().getDisplayMetrics().density;
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(10 * d);
-        if (active) {
-            bg.setColor(Color.parseColor("#7BA883"));
-            tv.setTextColor(Color.WHITE);
-        } else {
-            bg.setColor(Color.TRANSPARENT);
-            tv.setTextColor(Color.parseColor("#888888"));
-        }
-        tv.setBackground(bg);
-    }
-
-    private void setBarcodeAmountMode(String mode) {
-        barcodeAmountMode = mode;
-        boolean isServings = "servings".equals(mode);
-
-        applyToggleStyle(barcodeToggleServings, isServings);
-        applyToggleStyle(barcodeToggleCustom, !isServings);
-
-        barcodeServingsRow.setVisibility(isServings ? View.VISIBLE : View.GONE);
-        barcodeServingLabel.setVisibility(isServings ? View.VISIBLE : View.GONE);
-        barcodeCustomRow.setVisibility(isServings ? View.GONE : View.VISIBLE);
-
-        if (!isServings) {
-            // Auto-detect unit from product data
-            if (barcodeProductData != null) {
-                String qty = barcodeProductData.optString("quantity", "");
-                String serv = barcodeProductData.optString("servingSize", "");
-                boolean isLiquid = qty.matches("(?i).*ml.*|.*litr.*") || serv.matches("(?i).*ml.*|.*litr.*");
-                barcodeCustomUnit.setText(isLiquid ? "ml" : "g");
+        review.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface public void back() {
+                runOnUiThread(() -> { if (active(generation)) returnToCamera(); });
             }
-            barcodeCustomInput.requestFocus();
-        }
-
-        updateBarcodeNutritionDisplay();
+            @android.webkit.JavascriptInterface public void refine(String description) {
+                runOnUiThread(() -> {
+                    if (active(generation) && reviewPhoto != null) analyseCapture(description, generation);
+                });
+            }
+            @android.webkit.JavascriptInterface public void save(String result) {
+                runOnUiThread(() -> { if (active(generation)) saveReview(result); });
+            }
+        }, "CameraHost");
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
+        lp.setMargins(0, dp(36), 0, dp(24));
+        rootLayout.addView(review, lp);
+        ViewCompat.requestApplyInsets(rootLayout);
+        review.requestFocus();
+        review.loadUrl("file:///android_asset/meal-review.html");
     }
 
-    private LinearLayout.LayoutParams matchWrapLinear() {
-        return new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    private void analyseCapture(String description, int generation) {
+        String photo = reviewPhoto;
+        new Thread(() -> {
+            try {
+                JSONObject body = new JSONObject().put("imageBase64", photo).put("mimeType", "image/jpeg")
+                    .put("description", description).put("mealCamera", true);
+                JSONObject data = new JSONObject(httpPost(API_BASE + "/analyze-food", body.toString())).getJSONObject("data");
+                runOnUiThread(() -> { if (active(generation)) renderReview(data); });
+            } catch (Exception failure) {
+                runOnUiThread(() -> { if (active(generation)) review.evaluateJavascript("failed()", null); });
+            }
+        }).start();
     }
 
-    private void showBarcodeProductOverlay(JSONObject data) {
-        barcodeProductData = data;
-        barcodeServings = 1;
-        barcodeAmountMode = "servings";
-        barcodeCustomAmount = 0;
-
-        // Exit camera mode first
-        exitCameraMode();
-
-        String name = data.optString("name", "Unknown Product");
-        String brand = data.optString("brand", "");
-        String servSize = data.optString("servingSize", "");
-
-        barcodeProductName.setText(name);
-        barcodeProductBrand.setText(brand.isEmpty() ? "Scanned product" : brand);
-        barcodeServingsDisplay.setText("1");
-        barcodeServingLabel.setText(servSize.isEmpty() ? "serving" : servSize + " per serving");
-
-        // Reset to servings mode
-        barcodeServingsRow.setVisibility(View.VISIBLE);
-        barcodeServingLabel.setVisibility(View.VISIBLE);
-        barcodeCustomRow.setVisibility(View.GONE);
-        barcodeCustomInput.setText("");
-        applyToggleStyle(barcodeToggleServings, true);
-        applyToggleStyle(barcodeToggleCustom, false);
-
-        updateBarcodeNutritionDisplay();
-
-        barcodeOverlay.setVisibility(View.VISIBLE);
+    private void renderReview(JSONObject data) {
+        String previous = reviewUser.isEmpty() ? "{}" :
+            getSharedPreferences("meal_portions", MODE_PRIVATE).getString(reviewUser, "{}");
+        review.evaluateJavascript("showMeal(" + JSONObject.quote(data.toString()) + ","
+                + JSONObject.quote(previous) + "," + builderMode + ")", null);
     }
 
-    private void closeBarcodeOverlay() {
-        barcodeOverlay.setVisibility(View.GONE);
-        barcodeProductData = null;
-        barcodeServings = 1;
-        barcodeAmountMode = "servings";
-        barcodeCustomAmount = 0;
-        lastDetectedBarcode = null;
-    }
-
-    private void adjustServings(double delta) {
-        barcodeServings = Math.max(0.5, barcodeServings + delta);
-        // Format display — show integer if whole number, else 1 decimal
-        if (barcodeServings == Math.floor(barcodeServings)) {
-            barcodeServingsDisplay.setText(String.valueOf((int) barcodeServings));
-        } else {
-            barcodeServingsDisplay.setText(String.format(java.util.Locale.US, "%.1f", barcodeServings));
-        }
-        updateBarcodeNutritionDisplay();
-    }
-
-    private void updateBarcodeNutritionDisplay() {
-        if (barcodeProductData == null) return;
-
+    private void saveReview(String json) {
         try {
-            JSONObject per;
-            double mult;
-
-            if ("custom".equals(barcodeAmountMode)) {
-                // Custom mode: always use per-100g, scale by grams/100
-                per = barcodeProductData.getJSONObject("per100g");
-                mult = barcodeCustomAmount / 100.0;
-            } else {
-                // Servings mode: use per-serving if available, else per-100g
-                boolean hasServing = barcodeProductData.optBoolean("isPerServing", false);
-                per = hasServing
-                    ? barcodeProductData.getJSONObject("perServing")
-                    : barcodeProductData.getJSONObject("per100g");
-                mult = barcodeServings;
-            }
-
-            int cal = (int) Math.round(per.optDouble("calories", 0) * mult);
-            int prot = (int) Math.round(per.optDouble("protein_g", 0) * mult);
-            int carbs = (int) Math.round(per.optDouble("carbs_g", 0) * mult);
-            int fat = (int) Math.round(per.optDouble("fat_g", 0) * mult);
-
-            barcodeCaloriesVal.setText(String.valueOf(cal));
-            barcodeProteinVal.setText(prot + "g");
-            barcodeCarbsVal.setText(carbs + "g");
-            barcodeFatVal.setText(fat + "g");
-
-            // Extras
-            double fiber = per.optDouble("fiber_g", 0) * mult;
-            double sugar = per.optDouble("sugars_g", 0) * mult;
-            double sodium = per.optDouble("sodium_mg", 0) * mult;
-
-            barcodeFiberVal.setText("Fiber " + (int) Math.round(fiber) + "g");
-            barcodeSugarVal.setText("Sugar " + (int) Math.round(sugar) + "g");
-            barcodeSodiumVal.setText("Sodium " + (int) Math.round(sodium) + "mg");
-        } catch (Exception e) {
-            // Silently ignore — display stays at last known values
-        }
-    }
-
-    private void logBarcodeMeal() {
-        if (barcodeProductData == null) return;
-
-        try {
-            JSONObject per;
-            double mult;
-
-            if ("custom".equals(barcodeAmountMode)) {
-                per = barcodeProductData.getJSONObject("per100g");
-                mult = barcodeCustomAmount / 100.0;
-            } else {
-                boolean hasServing = barcodeProductData.optBoolean("isPerServing", false);
-                per = hasServing
-                    ? barcodeProductData.getJSONObject("perServing")
-                    : barcodeProductData.getJSONObject("per100g");
-                mult = barcodeServings;
-            }
-
-            String name = barcodeProductData.optString("name", "Unknown");
-            String brand = barcodeProductData.optString("brand", "");
-            String barcode = barcodeProductData.optString("barcode", "");
-
-            // Detect liquid vs solid for unit
-            String qty = barcodeProductData.optString("quantity", "");
-            String serv = barcodeProductData.optString("servingSize", "");
-            boolean isLiquid = qty.matches("(?i).*ml.*|.*litr.*") || serv.matches("(?i).*ml.*|.*litr.*");
-            String unit = isLiquid ? "ml" : "g";
-
-            // Build portion string
-            String portion;
-            if ("custom".equals(barcodeAmountMode)) {
-                portion = (int) barcodeCustomAmount + unit;
-            } else {
-                boolean hasServing = barcodeProductData.optBoolean("isPerServing", false);
-                if (hasServing) {
-                    portion = (barcodeServings == 1 ? "1 serving" : barcodeServings + " servings")
-                        + (serv.isEmpty() ? "" : " (" + serv + ")");
-                } else {
-                    portion = (int)(100 * barcodeServings) + "g";
-                }
-            }
-
-            int cal = (int) Math.round(per.optDouble("calories", 0) * mult);
-            double prot = Math.round(per.optDouble("protein_g", 0) * mult * 10) / 10.0;
-            double carbs = Math.round(per.optDouble("carbs_g", 0) * mult * 10) / 10.0;
-            double fat = Math.round(per.optDouble("fat_g", 0) * mult * 10) / 10.0;
-            double fiber = Math.round(per.optDouble("fiber_g", 0) * mult * 10) / 10.0;
-
-            String fullName = name + (brand.isEmpty() ? "" : " (" + brand + ")");
-
-            // Build analysis result matching the format saveMealLogWithType expects
-            JSONObject foodItem = new JSONObject();
-            foodItem.put("name", fullName);
-            foodItem.put("portion", portion);
-            foodItem.put("calories", cal);
-            foodItem.put("protein_g", prot);
-            foodItem.put("carbs_g", carbs);
-            foodItem.put("fat_g", fat);
-            foodItem.put("fiber_g", fiber);
-
-            JSONArray foodItems = new JSONArray();
-            foodItems.put(foodItem);
-
-            JSONObject totals = new JSONObject();
-            totals.put("calories", cal);
-            totals.put("protein_g", prot);
-            totals.put("carbs_g", carbs);
-            totals.put("fat_g", fat);
-            totals.put("fiber_g", fiber);
-
-            JSONObject analysisResult = new JSONObject();
-            analysisResult.put("foodItems", foodItems);
-            analysisResult.put("totals", totals);
-            analysisResult.put("confidence", "high");
-            analysisResult.put("inputMethod", "barcode");
-            analysisResult.put("notes", "Barcode scan: " + barcode);
-
-            // Builder mode: add this barcode product into the Meal Builder
-            // queue as a builder item and exit — no notification, not logged
-            // as a standalone meal.
+            if (!reviewUser.equals(currentUserId())) throw new Exception("User changed");
+            JSONObject result = new JSONObject(json);
+            JSONObject analysis = result.getJSONObject("analysis");
+            JSONObject totals = analysis.getJSONObject("totals");
+            String title = result.getString("title");
+            int calories = totals.getInt("calories");
             if (builderMode) {
-                appendToBuilderQueue(analysisResult);
-                closeBarcodeOverlay();
-                finish();
-                return;
+                appendToBuilderQueue(analysis);
+            } else {
+                JSONObject pending = new JSONObject().put("description", title)
+                    .put("mealType", selectedMealType).put("hasPhoto", reviewPhoto != null)
+                    .put("analysisResult", analysis.toString()).put("inputMethod", analysis.getString("inputMethod"))
+                    .put("timestamp", System.currentTimeMillis());
+                if (reviewPhoto != null) pending.put("photoBase64", reviewPhoto).put("photoMimeType", "image/jpeg");
+                appendToQueue(pending);
             }
-
-            closeBarcodeOverlay();
-            finish(); // close activity instantly
-
-            // Show notification with results
-            showNotification(
-                "Meal Logged \u2014 " + cal + " cal",
-                fullName + "\nP " + (int)prot + "g  \u2022  C " + (int)carbs + "g  \u2022  F " + (int)fat + "g"
-            );
-
-            // Save for WebView to persist to Supabase
-            JSONObject pending = new JSONObject();
-            pending.put("description", fullName);
-            pending.put("mealType", selectedMealType);
-            pending.put("hasPhoto", false);
-            pending.put("analysisResult", analysisResult.toString());
-            pending.put("inputMethod", "barcode");
-            pending.put("timestamp", System.currentTimeMillis());
-
-            appendToQueue(pending);
-            CalorieTrackerWidgetProvider.addMealToSnapshot(this, cal, prot, carbs, fat);
-
-        } catch (Exception e) {
-            showNotification("Meal Log", "Failed to log barcode meal. Open the app to try again.");
+            cameraGeneration++;
+            if (!reviewUser.isEmpty()) getSharedPreferences("meal_portions", MODE_PRIVATE)
+                .edit().putString(reviewUser, result.optString("memory", "{}")).apply();
+            finish();
+            if (!builderMode) {
+                CalorieTrackerWidgetProvider.addMealToSnapshot(this, calories, totals.optDouble("protein_g", 0),
+                    totals.optDouble("carbs_g", 0), totals.optDouble("fat_g", 0));
+                showNotification("Meal logged · " + calories + " cal", title);
+            }
+        } catch (Exception failure) {
+            if (!isFinishing()) review.evaluateJavascript("failed(true)", null);
         }
     }
 
@@ -1755,6 +1260,7 @@ public class QuickMealActivity extends AppCompatActivity {
     }
 
     private void flipCamera() {
+        if (reviewing) return;
         lensFacing = (lensFacing == CameraSelector.LENS_FACING_BACK)
             ? CameraSelector.LENS_FACING_FRONT : CameraSelector.LENS_FACING_BACK;
         startCamera();
@@ -1762,7 +1268,10 @@ public class QuickMealActivity extends AppCompatActivity {
 
     @SuppressLint("RestrictedApi")
     private void capturePhoto() {
-        if (imageCapture == null) return;
+        if (imageCapture == null || reviewing) return;
+        reviewing = true;
+        int generation = ++cameraGeneration;
+        scanHint.setText("Capturing…");
 
         imageCapture.takePicture(ContextCompat.getMainExecutor(this),
             new ImageCapture.OnImageCapturedCallback() {
@@ -1773,7 +1282,7 @@ public class QuickMealActivity extends AppCompatActivity {
                         try {
                             Bitmap bmp = imageProxyToBitmap(image);
                             image.close();
-                            if (bmp == null) return;
+                            if (bmp == null) throw new IllegalStateException("No image");
 
                             // Downscale
                             int maxW = 1024;
@@ -1786,45 +1295,24 @@ public class QuickMealActivity extends AppCompatActivity {
                             ByteArrayOutputStream baos = new ByteArrayOutputStream();
                             bmp.compress(Bitmap.CompressFormat.JPEG, 80, baos);
                             byte[] bytes = baos.toByteArray();
-                            capturedPhotoBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP);
-                            final Bitmap prev = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                            String photo = Base64.encodeToString(bytes, Base64.NO_WRAP);
                             bmp.recycle();
-
                             runOnUiThread(() -> {
-                                // Builder mode: don't run analyse-food here —
-                                // the WebView meal builder needs to first ask
-                                // the user "how much did you have?" before
-                                // sending the image off to Gemini. Queue the
-                                // raw photo bytes and finish the activity;
-                                // the builder's portion-prompt flow picks
-                                // them up on resume.
+                                if (!active(generation)) return;
                                 if (builderMode) {
-                                    if (cameraContainer != null) cameraContainer.setVisibility(View.GONE);
                                     stopCamera();
-                                    appendToBuilderPhotoQueue(capturedPhotoBase64, "image/jpeg");
+                                    appendToBuilderPhotoQueue(photo, "image/jpeg");
                                     finish();
-                                    return;
-                                }
-
-                                exitCameraMode();
-                                if (prev != null) {
-                                    photoPreview.setImageBitmap(prev);
-                                    photoPreview.setVisibility(View.VISIBLE);
-                                    photoLabel.setText("Photo attached — describe it or just tap Log Meal");
-                                    photoLabel.setVisibility(View.VISIBLE);
-                                }
-                                updateSubmitState();
-                                // Voice stays off until the user taps the mic.
+                                } else openReview(null, photo);
                             });
                         } catch (Exception e) {
-                            runOnUiThread(() -> exitCameraMode());
+                            runOnUiThread(() -> { if (active(generation)) returnToCamera(); });
                         }
                     }).start();
                 }
 
-                @Override
-                public void onError(@NonNull ImageCaptureException e) {
-                    runOnUiThread(() -> exitCameraMode());
+                @Override public void onError(@NonNull ImageCaptureException e) {
+                    if (active(generation)) returnToCamera();
                 }
             });
     }

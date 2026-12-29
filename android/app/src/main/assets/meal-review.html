@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Check your meal</title>
+<style>
+:root{color-scheme:light dark;--paper:#faf7ef;--ink:#202920;--green:#205640;--gold:#835d21;--tile:white;--line:#d6d6c8}
+@media(prefers-color-scheme:dark){:root{--paper:#111813;--ink:#fffaf0;--green:#245e47;--gold:#e8c785;--tile:#1f2b24;--line:#465247}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:510px;padding:12px 18px 28px;background:var(--paper);color:var(--ink);font:16px/1.4 system-ui;overflow-wrap:anywhere}
+button,input,select{font:inherit;border-radius:14px;border:1px solid var(--line);background:var(--tile);color:var(--ink);-webkit-text-fill-color:currentColor;padding:10px;min-height:46px;width:100%;min-width:0}
+button{font-weight:650;cursor:pointer}
+#back{width:auto;padding:8px 14px}
+#source{color:var(--gold);font-size:13px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;margin:20px 0 6px}
+h1{font:normal 28px/1.15 Georgia;margin:0 0 12px}
+p{font-size:15px;margin:10px 0}
+label{font-weight:600;display:block;margin:15px 0 6px}
+.row{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin:6px 0}
+#summary{background:var(--tile);border:1px solid var(--line);border-radius:18px;padding:15px;margin:16px 0}
+#energy{font:32px Georgia}
+#save{background:var(--green);color:white;border:none;min-height:52px}
+button:disabled{opacity:.55}
+#usual,#refine,#retry{margin-top:8px}
+</style></head>
+<body>
+<button id="back">‹ Camera</button>
+<p id="source">Balance</p>
+<h1 id="title">Reading your photo…</h1>
+<p id="notice" role="status">Checking the portion and nutrition.</p>
+<button id="retry" hidden>Try again</button>
+<main hidden id="review">
+<div id="rename" hidden><label for="product">Product name</label><input id="product" maxlength="100"></div>
+<p id="basis"></p>
+<details id="edit" hidden><summary>Check or correct label values</summary>
+<div id="fields"></div></details>
+<section hidden id="correction">
+<label id="question" for="context">What’s on your plate?</label>
+<input id="context" maxlength="350" placeholder="e.g. 150 g rice, 1 tsp oil">
+<button id="refine">Update estimate</button>
+</section>
+<label for="amount">How much did you have?</label>
+<div class="row"><input type="number" id="amount" step="any" min="0" inputmode="decimal"><select id="mode" aria-label="Portion unit"></select></div>
+<button hidden id="usual"></button>
+<div id="summary" aria-live="polite"><div id="energy"></div><p id="macros"></p><div id="detail"></div></div>
+<button id="save">Log meal</button>
+</main>
+<script src="meal-portions.js"></script>
+<script src="meal-review.js"></script>
+</body></html>

@@ -618,10 +618,7 @@ public class MainActivity extends BridgeActivity {
 
         // Check if launched from a long-press app shortcut
         if (ACTION_CALORIE_TRACKER.equals(getIntent().getAction())) {
-            pendingShortcutAction = "calorie-tracker";
-            // Launch the native system camera immediately so the user sees the
-            // camera viewfinder right away while the WebView loads in the background.
-            launchNativeCameraForShortcut();
+            openShortcutMealCamera();
         } else if (ACTION_ADMIN_DASHBOARD.equals(getIntent().getAction())) {
             pendingShortcutAction = "admin-dashboard";
         } else if (ACTION_BUILD_MEAL.equals(getIntent().getAction())) {
@@ -1664,11 +1661,11 @@ public class MainActivity extends BridgeActivity {
         super.setTitle("Balance");
     }
 
-    /**
-     * Opens the system camera app immediately when the "Log Meal" shortcut is tapped.
-     * The photo is saved to the app's cache directory via FileProvider so no storage
-     * permission is needed. Processing happens in the background while the WebView loads.
-     */
+    // Legacy Log Meal shortcuts use the same scanner as Pixel Quick Tap.
+    private void openShortcutMealCamera() {
+        startActivity(new Intent(this, QuickMealActivity.class).putExtra("mode", "camera"));
+    }
+
     private void launchNativeCameraForShortcut() {
         try {
             File tempFile = new File(getCacheDir(), "shortcut_meal_photo.jpg");
@@ -1744,12 +1741,7 @@ public class MainActivity extends BridgeActivity {
     private void handleShortcutIntent(Intent intent) {
         if (intent == null) return;
         if (ACTION_CALORIE_TRACKER.equals(intent.getAction())) {
-            WebView wv = getBridge().getWebView();
-            if (wv != null) {
-                runOnUiThread(() -> wv.evaluateJavascript(
-                    "if(typeof openMealCameraDirect==='function'){openMealCameraDirect('shortcut')}",
-                    null));
-            }
+            openShortcutMealCamera();
         } else if (ACTION_ADMIN_DASHBOARD.equals(intent.getAction())) {
             WebView wv = getBridge().getWebView();
             if (wv != null) {

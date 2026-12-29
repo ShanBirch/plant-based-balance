@@ -63,6 +63,7 @@
         <!-- Quick Meal: lightweight dialog overlay for the long-press app shortcut -->
         <activity
             android:name=".QuickMealActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:theme="@style/QuickMealTheme"
             android:exported="true"
             android:excludeFromRecents="true"
