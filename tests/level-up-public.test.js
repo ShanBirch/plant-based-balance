@@ -16,7 +16,7 @@ test('public Level Up is discoverable and checks coaching eligibility before dow
   assert.match(page, /Current paying Balance clients join at no extra cost/);
   assert.doesNotMatch(page, /\bfree (entry|to join)|join for free|snap-fitness-logo/i);
   assert.match(page, /four free one-on-one coaching sessions with Shannon/);
-  assert.match(page, /most active days wins/);
+  assert.doesNotMatch(page, /Social activity is capped|If XP is tied|most active days wins/i);
 });
 
 test('launch film is on demand with captions and no public headcount', () => {
