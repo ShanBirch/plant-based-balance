@@ -1,6 +1,7 @@
 type Visit = { id:string; starts_at:string; minutes:number; credit:boolean; syncing:boolean; week_end:string };
 type Dependencies = {
     store:(path:string, init?:RequestInit)=>Promise<unknown>;
+    push:(event:object)=>Promise<{statusCode:number;body:string}>;
     auth:()=>{url:string;key:string};
     availability:(minutes:number)=>Promise<{calendarConnected:boolean; slots:{start:string;end:string}[]}>;
     calendar:()=>Promise<{token:string;id:string}>;
@@ -9,6 +10,19 @@ type Dependencies = {
 const day = 86400000;
 export function snapSessions(deps:Dependencies) {
     const rpc = (name:string, params:object) => deps.store('rpc/snap_pt_'+name,{method:'POST',body:JSON.stringify(params)});
+    // Claim separately from Google sync. Failed pushes become eligible on the next worker run.
+    async function notify(id:string|null=null) {
+        try {
+            const notices=await rpc('claim',{p_booking:id}) as Notice[];
+            for(const notice of notices) {
+                try {
+                    const result=await deps.push(coachEvent(notice));
+                    if(result.statusCode!==200 || !(JSON.parse(result.body).sent>0)) throw Error();
+                    await deps.store('snap_pt_notices?job=eq.'+notice.job,{method:'DELETE'});
+                } catch { console.warn('[snap] PT push pending retry'); }
+            }
+        } catch { console.warn('[snap] PT notification queue unavailable'); }
+    }
     // A durable pending marker blocks another change until both Google events are synced.
     async function sync(id?:string) {
         const pending = await deps.store('balance_bookings?metadata->>snap_sync=not.is.null&limit=20'+(id?'&id=eq.'+id:'')) as any[];
@@ -60,9 +74,29 @@ export function snapSessions(deps:Dependencies) {
             try {
                 id=await rpc('change',{p_user:user.id,p_id:visit.id,p_expected:visit.starts_at,p_credit:visit.credit,p_new:start}) as string;
             } catch {return conflict();}
-            try {await sync(id);} catch {return reply({saved:true,syncing:true});}
+            const [synced]=await Promise.allSettled([sync(id),notify(id)]);
+            if(synced.status==='rejected') return reply({saved:true,syncing:true});
             return reply({saved:true});
         } catch { return reply({error:'unavailable'},503); }
     }
-    return {handle,sync};
+    return {handle,sync,notify};
+}
+
+type Notice = {
+    job:string; client_name:string|null; previous_at:string; next_at:string|null; rebooking:boolean;
+};
+const coach='00a6605e-8edb-4917-85ba-24a23f179059';
+const localTime=new Intl.DateTimeFormat('en-AU',{
+    timeZone:'Australia/Sydney',weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'
+});
+function coachEvent(n:Notice) {
+    const client=n.client_name?.replace(/\s+/g,' ').trim().slice(0,32)||'Client';
+    const before=localTime.format(new Date(n.previous_at));
+    const after=n.next_at && localTime.format(new Date(n.next_at));
+    const action=!after?'cancelled':n.rebooking?'rebooked':'rescheduled';
+    const times=!after?before:n.rebooking?after:before+' to '+after;
+    return {httpMethod:'POST',internalSnap:true,body:JSON.stringify({
+        type:'snap_pt_change',recipientId:coach,senderId:coach,senderName:'Snap PT '+action,
+        messageText:client+' - '+times+' (NSW time)',collapseKey:'snap-pt-'+n.job
+    })};
 }

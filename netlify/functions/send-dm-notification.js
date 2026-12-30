@@ -234,6 +234,7 @@ function isValidBusinessScorecardPush(payload = {}) {
 }
 
 function isAllowedAdminPhonePush({ type, alert, payload }) {
+    if (type === 'snap_pt_change') return payload.recipientId === payload.senderId && payload.recipientId === '00a6605e-8edb-4917-85ba-24a23f179059';
     if (type === 'level_up_coaching') return payload.recipientId === payload.senderId;
     // Shannon can also use the member check-in flow on his own account.
     if (type === 'client_checkin_ready') {
@@ -496,6 +497,9 @@ exports.handler = async (event) => {
         const type = payload.type || 'dm_message';
         // Only the in-process recovery worker sets this event field. It is
         // never populated by the HTTP adapter from a header or request body.
+        if (type === 'snap_pt_change' && (event.internalSnap !== true || !isAllowedAdminPhonePush({type,payload}))) {
+            return {statusCode:403, body:'{}'};
+        }
         if (type === 'level_up_coaching' && event.internalLevelUp !== true) {
             return {statusCode:403, body:'{}'};
         }

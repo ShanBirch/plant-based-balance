@@ -312,3 +312,8 @@ assert.strictEqual(
     }),
     false
 );
+
+const snapOwner='00a6605e-8edb-4917-85ba-24a23f179059';
+const snapPush={type:'snap_pt_change',payload:{senderId:snapOwner,recipientId:snapOwner}};
+assert.strictEqual(isAllowedAdminPhonePush(snapPush),true);
+assert.strictEqual(isAllowedAdminPhonePush({...snapPush,payload:{senderId:'other',recipientId:'other'}}),false);

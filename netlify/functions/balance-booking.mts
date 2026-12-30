@@ -656,12 +656,18 @@ const tweedCheckout = createTweedCheckout({
     calendar: async () => ({ token: await getGoogleAccessToken(), id: (await getSettings()).calendar_id || "primary" }),
 });
 const snap = snapSessions({
+    push:async event=>{
+        const webPush=await import('../modern-runtime/vendor/web-push.bundle.cjs');
+        globalThis.__PBB_WEB_PUSH_DEPENDENCY__=webPush.default;
+        const legacy=await import('./send-dm-notification.js');
+        return legacy.default.handler(event);
+    },
     store:supabaseRequest, auth:serviceConfig, write:tweedCheckout.writeCalendarEvent,
     calendar:async()=>({token:await getGoogleAccessToken(),id:(await getSettings()).calendar_id||'primary'}),
     availability:async minutes=>readTweedSouthAvailability(await getSettings(), minutes===65?'first65':minutes===60?'legacy_main':'full')
 });
 export async function reconcileTweedCheckouts() {
-    await Promise.all([tweedCheckout.recover(),snap.sync()]);
+    await Promise.all([tweedCheckout.recover(),snap.sync(),snap.notify()]);
 }
 export async function handleTweedCheckout(req: Request) {
     try {
