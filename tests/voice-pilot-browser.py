@@ -45,6 +45,11 @@ function renderWorkoutExercises(){
 """ + part('function getWorkoutRestSeconds(', 'function addWorkoutSet(') + part('let _restTimerInterval =','// Rest timer is started manually') + part('function startPreviousWorkout(', '// Render workout exercises with delete buttons') + """
 if(mode==='webview'){
  window.NativePermissions={};
+ window.stages=[];
+ window.trackBalanceActivity=(type,data)=>stages.push([type,data]);
+ for(const name of ['SpeechRecognition','speechSynthesis','webkitSpeechRecognition']){
+   Object.defineProperty(window,name,{get(){throw Error('Unexpected speech API access')}});
+ }
 }
 if(mode==='voice'){
  Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{localService:true,lang:'en-US'}],speak:u=>setTimeout(()=>u.onend(),10),cancel(){}}});
@@ -77,6 +82,9 @@ with sync_playwright() as pw:
             return r.fulfill(body=page,content_type='text/html')
         if path.startswith('/js/dashboard/'):
             return r.fulfill(path=scripts/Path(path).name,content_type='application/javascript')
+        if path=='/.netlify/functions/workout-voice-preview':
+            assert r.request.headers.get('authorization')=='Bearer mock' and not r.request.post_data
+            return r.fulfill(status=503)
         if path=='/.netlify/functions/coaching-support-preview':
             assert r.request.headers.get('authorization')=='Bearer mock'
             return r.fulfill(status=403 if mode=='denied' else 200,json={'userId':'other' if mode=='mismatch' else owner,'adminPreview':True})
@@ -104,6 +112,10 @@ with sync_playwright() as pw:
         p.screenshot(path='/tmp/voice-entry.png')
         if mode=='webview':
             p.evaluate("localStorage.setItem('balance.voice.local.en.v1','enabled')")
+            panel.locator('[data-sample] summary').tap()
+            panel.get_by_text('Play example',exact=True).tap()
+            expect(panel).to_contain_text('Sample unavailable')
+            panel.locator('[data-sample] summary').tap()
             start=panel.locator('[data-coach-toggle]')
             stop=panel.locator('[data-coach-stop]')
             box=start.bounding_box()
@@ -121,6 +133,17 @@ with sync_playwright() as pw:
                 expect(start).to_have_text('Voice Coach')
                 expect(panel.locator('p').first).to_be_hidden()
             expect(p.locator('.input-reps').first).to_have_value('')
+            assert p.evaluate("localStorage.getItem('balance.coach.start.v3')===null")
+            start.tap()
+            p.wait_for_function("stages.some(x=>x[1].step==='paint')")
+            p.wait_for_function("stages.some(x=>x[1].step==='stable')",timeout=7000)
+            assert p.evaluate("localStorage.getItem('balance.coach.start.v3')===null")
+            assert p.evaluate("stages.every(x=>Object.keys(x[1]).sort().join(',')==='embedded,step')")
+            p.evaluate("localStorage.setItem('balance.coach.start.v3',JSON.stringify({step:'cue',at:Date.now()}))")
+            p.reload()
+            p.wait_for_function("stages.some(x=>x[0]==='coach_start_recovered' && x[1].step==='cue')",timeout=4000)
+            assert p.evaluate("localStorage.getItem('balance.coach.start.v3')===null")
+            print('Checkpoint privacy and simulated restart PASS')
             print('WebView with prior mic opt-in, repeated taps, Stop and restart PASS')
             continue
         panel.get_by_text('Voice Coach',exact=True).tap()
@@ -192,7 +215,7 @@ with sync_playwright() as pw:
             expect(panel.locator('strong')).to_contain_text('Listening')
             p.evaluate("answer('lets stop')")
             expect(panel).to_contain_text('All good, mate')
-        expect(panel.locator('details')).to_contain_text('16 kg')
+        expect(panel.locator('details:not([data-sample])')).to_contain_text('16 kg')
         p.evaluate("authEvent('SIGNED_OUT',null)")
         expect(panel).to_have_count(0)
         expect(p.locator('.input-reps').nth(1)).to_have_value('7')

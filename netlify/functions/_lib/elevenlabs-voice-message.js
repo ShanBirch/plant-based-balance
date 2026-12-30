@@ -1004,6 +1004,8 @@ function isCocosToShanSunnyVoiceTest(input = {}) {
 }
 
 module.exports = {
+    generateElevenLabsSpeech,
+    resolveVoiceId,
     DEFAULT_SHANNON_PROFESSIONAL_VOICE_ID,
     DEFAULT_OUTPUT_FORMAT,
     DEFAULT_STABILITY,

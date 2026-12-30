@@ -1300,7 +1300,7 @@
             const result = await response.json();
             if (result.adminPreview !== true || result.userId !== pilotId || epoch !== pilotEpoch || !ownWorkout()) return;
             await import('./workout-language.js?v=owner1');
-            await import('./workout-talk.js?v=owner2');
+            await import('./workout-talk.js?v=owner3');
             if (epoch !== pilotEpoch || !ownWorkout()) return;
             verified = true;
             root.BalanceVoicePilot.open(() => verified && epoch === pilotEpoch && ownWorkout());
@@ -1374,7 +1374,34 @@
         }, { passive: true });
     }
 
+    function recoverStartup() {
+        try {
+            const key = 'balance.coach.start.v3';
+            const raw = root.localStorage.getItem(key);
+            if (!raw) return;
+            const {step,at} = JSON.parse(raw);
+            const age = Date.now() - at;
+            if (!['tap','begin','cue','text_ready','voice_ready','paint'].includes(step) ||
+                !Number.isFinite(age) || age < 0 || age > 1800000) return;
+            let checks = 0;
+            const poll = root.setInterval(async () => {
+                if (++checks > 60 || root.localStorage.getItem(key) !== raw) return root.clearInterval(poll);
+                if (root.currentUser?.id !== pilotId || root.isAdminViewing || root.guestMode ||
+                    root._pbbAuthGuardPending || !root.supabaseClient?.auth || !root.trackBalanceActivity ||
+                    /[?&](view_as|onboarding_replay|onboarding_source)=/.test(root.location.search)) return;
+                root.clearInterval(poll);
+                try {
+                    const result = await root.supabaseClient.auth.getSession();
+                    if (result.data?.session?.user?.id !== pilotId || root.currentUser?.id !== pilotId ||
+                        root.isAdminViewing || root.guestMode || root.localStorage.getItem(key) !== raw) return;
+                    root.trackBalanceActivity('coach_start_recovered',{step},{immediate:true});
+                    root.localStorage.removeItem(key);
+                } catch {}
+            },500);
+        } catch {}
+    }
     function init() {
+        recoverStartup();
         sync();
         const workout = getView();
         if (workout && typeof root.MutationObserver === 'function') {

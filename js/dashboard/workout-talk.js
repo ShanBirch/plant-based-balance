@@ -125,20 +125,89 @@
         <form hidden>
             <input aria-label="Set report" autocomplete="off" placeholder="Tell me how it went" style="width:62%;min-width:0;font:16px system-ui;border:1px solid #ac893a;border-radius:12px;padding:10px;background:transparent">
             <button type="submit">Send</button>
-        </form>`;
+        </form>
+        <details data-sample>
+            <summary>ElevenLabs voice sample</summary>
+            <small>Example only · uses ElevenLabs credits. Mic stays off.</small>
+            <button type="button">Play example</button>
+            <span role="status"></span>
+        </details>`;
     panel.hidden = true;
     const fallback = panel.querySelector('form');
     const setup = panel.querySelector('#phone-setup');
     const install = setup.querySelector('button');
+    const sample = panel.querySelector('[data-sample]');
+    const play = sample.querySelector('button');
+    const sampleStatus = sample.querySelector('span');
+    let preview, request;
+    function stopExample() {
+        request?.abort();
+        request = null;
+        if (preview) {
+            preview.onended = preview.onerror = null;
+            preview.pause();
+            URL.revokeObjectURL(preview.src);
+            preview = null;
+        }
+        play.textContent = 'Play example';
+        sampleStatus.textContent = '';
+    }
+    play.onclick = async event => {
+        if (request) return stopExample();
+        if (!event.isTrusted || !authorized() || active || document.hidden) return;
+        const controller = request = new AbortController();
+        play.textContent = 'Cancel';
+        sampleStatus.textContent = 'Preparing sample…';
+        const fail = () => {
+            if (request !== controller) return;
+            stopExample();
+            sampleStatus.textContent = 'Sample unavailable. Mic off.';
+        };
+        const timer = setTimeout(fail,15000);
+        try {
+            const session = (await window.supabaseClient.auth.getSession()).data?.session;
+            if (!session?.access_token || session.user?.id !== window.currentUser?.id || !authorized()) return fail();
+            const response = await fetch('/.netlify/functions/workout-voice-preview',{
+                method:'POST',signal:controller.signal,cache:'no-store',
+                headers:{authorization:'Bearer '+session.access_token,'x-balance-preview':'1'}
+            });
+            if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/mpeg')) return fail();
+            const blob = await response.blob();
+            if (controller.signal.aborted || !authorized() || active || document.hidden) return fail();
+            preview = new Audio();
+            preview.src = URL.createObjectURL(blob);
+            preview.onended = stopExample;
+            preview.onerror = fail;
+            sampleStatus.textContent = 'Example only';
+            play.textContent = 'Stop sample';
+            await preview.play();
+        } catch { fail(); }
+        finally { clearTimeout(timer); }
+    };
+    sample.ontoggle = () => { if (!sample.open) stopExample(); };
     let localInput = null;
     const nativeInput = () => window.SpeechRecognition || window.webkitSpeechRecognition;
     const defaultInput = () => localInput || nativeInput();
     // The previous opt-in must never boot a large worker on workout entry.
     // Keep that fallback out of the Android WebView pending device validation.
-    const embeddedAndroid = !!window.NativePermissions ||
+    const embeddedAndroid = /FitGotchi-Native/i.test(navigator.userAgent) || !!window.NativePermissions ||
         window.Capacitor?.getPlatform?.() === 'android' ||
         /Android.*; wv\)/i.test(navigator.userAgent);
     const micSetting = 'balance.voice.local.en.v1';
+    // Persist only a short-lived checkpoint. A WebView process kill can
+    // happen before the normal activity queue has a chance to flush.
+    const checkpoint = 'balance.coach.start.v3';
+    let tracing = false, traceId = 0;
+    function stage(step) {
+        if (!tracing || !authorized()) return;
+        try { localStorage.setItem(checkpoint, JSON.stringify({step,at:Date.now()})); } catch {}
+        try { window.trackBalanceActivity?.('coach_start', {step,embedded:embeddedAndroid}, {immediate:true}); } catch {}
+    }
+    function finishTrace() {
+        if (!tracing) return;
+        tracing = false;
+        try { localStorage.removeItem(checkpoint); } catch {}
+    }
     function textInput(message) {
         textMode = true;
         fallback.hidden = false;
@@ -197,7 +266,7 @@
     let active = false, turn = 0, recognition, speech, timeout, draft, target, resting = false;
     let textMode = false, pending = null, reminded = false, waitingSince = 0;
 
-    const audioPlugin = window.Capacitor?.isPluginAvailable?.('WorkoutAudio') ? window.Capacitor.Plugins.WorkoutAudio : null;
+    const audioPlugin = !embeddedAndroid && window.Capacitor?.isPluginAvailable?.('WorkoutAudio') ? window.Capacitor.Plugins.WorkoutAudio : null;
     let lowered = false, releaseTimer;
     function duck(enabled) {
         clearTimeout(releaseTimer);
@@ -259,6 +328,9 @@
         speech = null;
     }
     function pause(reason = 'Paused. Check the current set before resuming.', end = false) {
+        finishTrace();
+        sample.hidden = false;
+        stopExample();
         active = false;
         held = null;
         silence();
@@ -700,13 +772,17 @@
 
     function begin() {
         if (!authorized()) return;
-        const R = defaultInput();
+        stage('begin');
+        stopExample();
+        sample.hidden = true;
+        const R = embeddedAndroid ? null : defaultInput();
         textMode = !R?.prototype || !('processLocally' in R.prototype);
         active = true;
         toggle.textContent = 'Pause';
         stop.hidden = false;
         if (resting && holds.has(restCard)) { held = restCard; return say('Has the discomfort settled?',true); }
         if (resting) return say('Still resting. Ask me for form tips any time.',true);
+        stage('cue');
         cue('Yo, yo! Alright, let’s go. ');
     }
     let lastTap = -Infinity;
@@ -716,8 +792,27 @@
         if (now - lastTap < 400) return;
         lastTap = now;
         if (active) return pause();
-        try { begin(); }
-        catch { pause('Coach couldn’t start. Your workout is unchanged.'); }
+        tracing = true;
+        stage('tap');
+        try {
+            begin();
+            if (!active) return;
+            const epoch = ++traceId;
+            stage(textMode ? 'text_ready' : 'voice_ready');
+            requestAnimationFrame(() => {
+                if (tracing && traceId === epoch) stage('paint');
+            });
+            setTimeout(() => {
+                if (tracing && traceId === epoch) {
+                    stage('stable');
+                    finishTrace();
+                }
+            }, 4000);
+        }
+        catch (error) {
+            stage('failed');
+            window.reportBalanceAppError?.('coach_start',error);
+            pause('Coach couldn’t start. Your workout is unchanged.'); }
     };
     stop.onclick = event => {
         event.stopPropagation();
@@ -748,19 +843,22 @@
             timeout = setTimeout(() => { if (ready === turn && active) advance(restCard); },350);
         }
     });
-    function interrupt() { if (active) pause('Interrupted. Check your audio and set, then resume.'); }
+    function interrupt() { if (request) stopExample(); if (active) pause('Interrupted. Check your audio and set, then resume.'); }
     for (const event of ['pagehide','blur','offline']) window.addEventListener(event,interrupt);
     document.addEventListener('visibilitychange',interrupt);
-    navigator.mediaDevices?.addEventListener('devicechange',interrupt);
+    if (!embeddedAndroid) navigator.mediaDevices?.addEventListener('devicechange',interrupt);
     list.addEventListener('input',event => {
         if (event.isTrusted) skipped.delete(event.target.closest('.set-wrapper'));
         if (target || resting) interrupt();
     });
-    new MutationObserver(() => {
+    let scheduled = false;
+    function refresh() {
+        scheduled = false;
+        if (!panel.isConnected) return;
         if (panel.isConnected && !authorized()) { if (active) interrupt(); panel.hidden = true; return; }
         if (authorized()) {
             const card = list.querySelector('.workout-swipe-active');
-            if (card && notes.dataset.exercise !== card.dataset.exerciseName) {
+            if (card && notes.dataset.exercise !== (card.dataset.exerciseName || '')) {
                 notes.dataset.exercise = card?.dataset.exerciseName || '';
                 notes.open = false;
                 renderNotes();
@@ -768,6 +866,13 @@
         }
         if (active && ((held && !valid()) || !view.getClientRects().length || (target && !valid()) ||
             (resting && !restCard?.matches('.workout-swipe-active')))) interrupt();
+    }
+    // Workout timers and videos can mutate on every frame. Do not re-scan
+    // history or mutate the coach panel synchronously in their observer.
+    new MutationObserver(records => {
+        if (scheduled || !panel.isConnected || records.every(r => panel.contains(r.target))) return;
+        scheduled = true;
+        requestAnimationFrame(refresh);
     }).observe(view,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
     if (!embeddedAndroid) window.speechSynthesis?.getVoices();
 })();
