@@ -43,10 +43,10 @@ test('stale action submissions are rejected before any enrollment write or autom
 });
 test('course display and both app loading paths use ten weeks with retired tasks and the original quiz stylesheet',()=>{
  const html=read('dashboard.html');assert.equal((html.match(/learn-curriculum.js\?v=6-coaching-twelve/g)||[]).length,2);assert.equal((html.match(/title:'Learn at a steadier pace'/g)||[]).length,2);
- assert.equal((html.match(/learning-inline.js\?v=20261230-meals/g)||[]).length,2);
+ assert.equal((html.match(/learning-inline.js\?v=20261230-weekdays/g)||[]).length,2);
  assert.match(player,/window.getCourseLessonCompletions = .*lessons_completed/);assert.match(player,/const sharedActions = \{available:false,weekProgress:\[\],quizzesUnlocked:true/);
  assert.match(read('plant-based-fitness.html'),/50 lessons with quizzes/);assert.equal(curriculum.weeks('ten_v2').length,10);
  assert.equal((html.match(/title:'Your experience, explained'/g)||[]).length,2);
- for(const file of ['dashboard.html','js/dashboard/pbb-next-obvious-steps.js']){assert.match(read(file),/learn-brain-foundations.js\?v=5-mixed-quiz/);assert.match(read(file),/learning-inline.js\?v=20261230-meals/);}
+ for(const file of ['dashboard.html','js/dashboard/pbb-next-obvious-steps.js']){assert.match(read(file),/learn-brain-foundations.js\?v=5-mixed-quiz/);assert.match(read(file),/learning-inline.js\?v=20261230-weekdays/);}
  assert.match(html,/pbb-quiz-theme.css\?v=5-shared-player/);
 });
