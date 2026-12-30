@@ -4364,10 +4364,33 @@ let januaryTick;
 let januaryConfirmed = false;
 let januaryLastRead = 0;
 
+let januaryRosterRequest = 0;
+async function loadJanuaryRoster(uid) {
+    const request = ++januaryRosterRequest;
+    const list = document.getElementById('january-roster');
+    list.textContent = 'Loading participants…';
+    try {
+        const { data, error } = await window.supabaseClient.rpc('january_level_up_roster');
+        if (request !== januaryRosterRequest || window.currentUser?.id !== uid) return;
+        if (error || !data?.length) throw Error('Roster unavailable');
+        list.textContent = '';
+        for (const member of data) {
+            const row = document.createElement('div');
+            row.style.cssText = 'padding:12px 4px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere';
+            row.textContent = member.display_name + (member.is_me ? ' (you)' : '');
+            list.append(row);
+        }
+    } catch {
+        if (request === januaryRosterRequest) list.textContent = 'Couldn’t load participants. Reopen to retry.';
+    }
+}
+
 function closeJanuaryOverview() {
     const page = document.getElementById('january-overview');
     if (!page || page.style.display !== 'block') return;
     page.style.display = 'none';
+    januaryRosterRequest++;
+    document.getElementById('january-roster').textContent = '';
     if (typeof navigationStack !== 'undefined' && navigationStack[navigationStack.length - 1]?.viewId === page.id) {
         popNavigationState();
     }
@@ -4421,7 +4444,6 @@ async function refreshJanuaryLevelUp(action = 'read') {
     const card = document.getElementById('home-challenge-announcement');
     const uid = window.currentUser?.id;
     if (!card || januarySaving) return;
-    window.LevelUpCoaching?.resetControls();
     if (!uid || !window.supabaseClient || window.isAdminViewing || window.guestMode ||
         Date.now() >= Date.parse('2027-02-15T00:00:00+10:00')) {
         clearTimeout(januaryTick);
@@ -4435,6 +4457,8 @@ async function refreshJanuaryLevelUp(action = 'read') {
     count.textContent = 'Checking entries…';
     const leave = document.getElementById('level-up-withdraw');
     const request = ++januaryRequest;
+    januaryRosterRequest++;
+    document.getElementById('january-roster').textContent = '';
     const writing = action === 'join' || action === 'leave';
     januarySaving = writing;
     januaryLastRead = Date.now();
@@ -4487,15 +4511,23 @@ async function refreshJanuaryLevelUp(action = 'read') {
             ? n + (n === 1 ? ' person joined' : ' people joined')
             : 'Participant count unavailable';
         januaryConfirmed = data.started === true;
-        const ranking = data.joined && data.started;
+        const ranking = data.joined && januaryConfirmed;
         document.getElementById('january-count').textContent = count.textContent;
         document.getElementById('january-rankings').hidden = !ranking;
         if (!data.joined) closeJanuaryOverview();
+        const preview = document.getElementById('january-preview');
+        preview.hidden = !data.joined || ranking;
+        if (ranking) {
+            januaryRosterRequest++;
+            document.getElementById('january-roster').textContent = '';
+        } else if (data.joined && document.getElementById('january-overview').style.display === 'block') {
+            void loadJanuaryRoster(uid);
+        }
         status.textContent = data.started ? '' : Date.now() < januaryStart
             ? 'Midnight · Brisbane time' : 'Waiting for scoring to open.';
         if (data.verification_required && !full) status.textContent = 'Entry not confirmed. Check your sign-in and tap Join to retry.';
         card.dataset.joined = String(data.joined);
-        button.textContent = ranking ? 'View leaderboard' : data.joined ? 'View overview' : 'Join';
+        button.textContent = data.joined ? 'View leaderboard' : 'Join';
         if (full) button.textContent = 'Full';
         button.disabled = full;
         button.onclick = full ? null : ranking ? () => openChallengeLeaderboard(data.id)
@@ -4504,9 +4536,10 @@ async function refreshJanuaryLevelUp(action = 'read') {
         leave.onclick = () => {
             if (confirm(data.started ? 'Leave Level Up Challenge? Rejoining resets your score.' : 'Leave Level Up Challenge? You’ll be removed from the leaderboard.')) refreshJanuaryLevelUp('leave');
         };
-        await window.LevelUpCoaching?.attach(uid, data.joined, action === 'join');
+        if (writing) await window.LevelUpCoaching?.load(uid).catch(() => {});
     } catch (error) {
         if (request !== januaryRequest || window.currentUser?.id !== uid) return;
+        closeJanuaryOverview();
         count.textContent = 'Participant count unavailable';
         document.getElementById('january-count').textContent = count.textContent;
         card.dataset.joined = 'false';

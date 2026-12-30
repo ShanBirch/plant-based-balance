@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 
-test('Level Up only changes routing for the current verified account during the event',async()=>{
+test('Level Up keeps checkout coverage separate from workouts for the current verified account during the event',async()=>{
     const window={currentUser:{id:'one'},addEventListener(){},
         supabaseClient:{rpc:async(name,args)=>{
             assert.equal(name,'my_level_up_coaching');
@@ -19,13 +19,16 @@ test('Level Up only changes routing for the current verified account during the 
     const intake=window.LevelUpCoaching, flow=window.BalanceOnboardingProgress;
     assert.equal(flow.coachManaged(),false);
     await intake.load('one');
-    assert.equal(flow.coachManaged(),true);
+    assert.equal(intake.managed(),true);
+    assert.equal(flow.coachManaged(),false);
+    assert.equal(flow.awaitingWorkout(),false);
+    window.currentUser.user_metadata={balance_onboarding_mode:'coach_guided'};
+    assert.equal(flow.awaitingWorkout(),true);
+    window.activeCustomProgramCache={user_id:'one',start_date:'2026-12-21',weekly_schedule:[{}],is_active:true};
+    assert.equal(flow.awaitingWorkout(),false);
+    delete window.currentUser.user_metadata;
     assert.equal(await flow.completionDestination(),'home');
     assert.equal(flow.needsCheckoutRecovery(),false);
-    const d=intake.defaults({days:'Tue, Friday',favorites:['Rice','Beans'],allergies:['Peanuts']});
-    assert.equal(d.days.join(','),'tuesday,friday');
-    assert.equal(d.meals,'Likes Rice, Beans');
-    assert.equal(d.allergies,'Peanuts');
     window.isAdminViewing=true;
     assert.equal(flow.coachManaged(),false);
     window.isAdminViewing=false;

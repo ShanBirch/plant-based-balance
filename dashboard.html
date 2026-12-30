@@ -519,9 +519,8 @@ if(window._crumb)window._crumb('deploy_v3_native=' + !!window._pbbNativeViewerAv
 <!-- CRITICAL: Admin view-as localStorage isolation — runs BEFORE any other localStorage reads -->
 
 <!-- Paid-Facebook preview attribution must be available before auth-guard decides guest vs member mode. -->
-<link rel="stylesheet" href="css/level-up-coaching.css?v=1">
-<script src="lib/level-up-coaching.js?v=1"></script>
-<script src="lib/onboarding-progress.js?v=16-self-managed-coach"></script>
+<script src="lib/level-up-coaching.js?v=2-entry"></script>
+<script src="lib/onboarding-progress.js?v=17-independent-challenge"></script>
 <script defer src="js/dashboard/pbb-course-access.js?v=20261228-v2"></script>
 <script defer src="js/dashboard/pbb-inbox-welcome.js?v=20261101-v1"></script>
 <script src="lib/free-starter.js?v=15-self-setup&entry=2"></script>
@@ -1557,8 +1556,6 @@ window.addEventListener('load', function() {
                 <button type="button" id="level-up-join" disabled>Checking entry…</button>
                 <button type="button" id="level-up-guide" onclick="openXpGuidePage(event)">How to Earn XP</button>
             </div>
-            <button type="button" id="lu-edit" hidden>Review coaching details</button>
-            <button type="button" id="lu-queue" hidden>Coaching queue</button>
             <button type="button" id="level-up-withdraw" hidden>Leave challenge</button>
         </section>
 
@@ -11504,7 +11501,7 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     </div>
 
     <section id="january-overview" role="dialog" aria-modal="true" aria-labelledby="january-title" style="display:none">
-        <header><h2 id="january-title">Level Up Challenge</h2>
+        <header><h2 id="january-title">Level Up leaderboard</h2>
             <button type="button" aria-label="Close overview" onclick="closeJanuaryOverview()">×</button>
         </header>
         <div class="level-overview-body">
@@ -11515,13 +11512,17 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 <div id="january-count"></div>
                 <div id="january-clock" role="timer" aria-live="off"></div>
             </div>
+            <div id="january-preview" hidden>
+                <h3>Who’s in</h3>
+                <div id="january-roster" aria-live="polite"></div>
+            </div>
             <h3>How it works</h3>
             <ol>
                 <li><b>Start together</b>Scoring opens at midnight on 18 January, Brisbane time. Earlier activity won’t count.</li>
                 <li><b>Build your score</b>Earn up to 18 XP each day from meals, movement, learning and check-ins. Private photos add 2 XP each week.</li>
                 <li><b>Coaching included</b>Get a tailored workout program, a meal plan and a weekly check-in through the Balance app with Shannon.</li>
                 <li><b>Win four PT sessions</b>Finish with the highest verified challenge XP to win four free one-on-one coaching sessions with Shannon. Choose Zoom or train in person at Snap Fitness Tweed South. If XP is tied, whoever has the most active days wins. Each Brisbane day you earn challenge XP after joining counts once during the event. Still tied? You share the rank. A tie for first goes to manual review.</li>
-                <li><b>Follow the rankings</b>Once scoring starts, tap your Home card for the leaderboard. Tap a name to see their XP breakdown.</li>
+                <li><b>Follow the rankings</b>See who’s in now. Rankings appear when scoring starts. Tap a name to see their XP breakdown.</li>
             </ol>
             <button id="january-rankings" type="button" hidden onclick="openChallengeLeaderboard(JANUARY_LEVEL_UP_ID)">View leaderboard</button>
             <button type="button" onclick="openXpGuidePage(event, JANUARY_LEVEL_UP_ID)">How to Earn XP</button>
@@ -19582,13 +19583,13 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v12';
+            s.src = 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v13';
             s.onload = function() { if(window._crumb)window._crumb('script6_deferred_loaded'); };
             document.head.appendChild(s);
         }, 2000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v12"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js?v=20261230-level-up-v13"><\/script>');
 }
 </script>
 

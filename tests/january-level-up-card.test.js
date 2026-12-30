@@ -10,11 +10,12 @@ test('registration count reflects server responses, including retries and leavin
     const currentUser = { id: 'fixture' };
     let joined = false, others = 0, failed = false;
     const context = { currentUser, Date: { parse: Date.parse, now: () => Date.parse('2027-01-10T12:00:00Z') },
-        clearTimeout() {}, setTimeout() {}, document: { getElementById: id => elements[id] ||= {dataset:{},style:{},id} },
+        clearTimeout() {}, setTimeout() {}, document: { createElement: () => ({style:{}}), getElementById: id => elements[id] ||= {dataset:{},style:{},id} },
         getBrisbaneDateKey: () => '2027-01-10',
         supabaseClient: {
             auth: { getSession: async () => ({ data: { session: { user: currentUser } } }) },
             async rpc(name, args) {
+                if (name === 'january_level_up_roster') return {data:[{display_name:'Example',is_me:true}]};
                 if (failed) return { error: 'offline' };
                 if (name === 'leave_january_level_up') { joined = false; return {}; }
                 assert.equal(name, 'january_level_up');
@@ -24,6 +25,8 @@ test('registration count reflects server responses, including retries and leavin
             }
         }
     };
+    assert.doesNotMatch(fs.readFileSync('dashboard.html','utf8'), /id="lu-(edit|queue)"/);
+    context.LevelUpCoaching = {load: async () => {}};
     context.window = context;
     vm.runInNewContext(card, context);
     const refresh = context.refreshJanuaryLevelUp;
@@ -36,8 +39,12 @@ test('registration count reflects server responses, including retries and leavin
     assert.equal(count(), '1 person joined');
     assert.equal(elements['level-up-countdown'].textContent, 'Starts in 7d 02:00:00');
     assert.equal(elements['level-up-join'].disabled, false);
-    assert.equal(elements['level-up-join'].textContent, 'View overview');
+    assert.equal(elements['level-up-join'].textContent, 'View leaderboard');
+    elements['january-roster'] = {append(row){this.row=row;}};
     elements['level-up-join'].onclick();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(elements['january-roster'].row.textContent, 'Example (you)');
+    assert.equal(elements['january-preview'].hidden,false);
     assert.equal(elements['january-overview'].style.display, 'block');
     context.closeJanuaryOverview();
     assert.equal(elements['january-overview'].style.display, 'none');
@@ -56,7 +63,7 @@ test('registration count reflects server responses, including retries and leavin
     await refresh();
     assert.equal(elements['level-up-join'].textContent, 'Join');
     await refresh('join');
-    assert.equal(elements['level-up-join'].textContent, 'View overview');
+    assert.equal(elements['level-up-join'].textContent, 'View leaderboard');
     assert.equal(elements['level-up-withdraw'].hidden, false);
     await refresh('leave');
     others = 2;
@@ -83,9 +90,9 @@ test('timer changes at Brisbane midnight and clears on close', () => {
     assert.equal(at('2027-02-08T00:00:00.000Z'), '');
 });
 
-test('the joined action switches from overview to leaderboard and preserves the guide', () => {
+test('the joined action switches from preview to live rankings and preserves the guide', () => {
     const html = fs.readFileSync('dashboard.html', 'utf8');
-    assert.match(html, /id="january-title">Level Up Challenge<\/h2>/);
+    assert.match(html, /id="january-title">Level Up leaderboard<\/h2>/);
     assert.match(html, /id="level-up-countdown" role="timer"/);
     assert.match(html, /id="january-overview"[\s\S]*?openXpGuidePage\(event, JANUARY_LEVEL_UP_ID\)/);
     assert.match(card, /ranking \? \(\) => openChallengeLeaderboard\(data.id\)\s*: data.joined \? openJanuaryOverview/);
