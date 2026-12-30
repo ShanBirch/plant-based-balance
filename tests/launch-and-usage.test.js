@@ -150,7 +150,7 @@ test('all ten random launch scenes render inline with and without motion', () =>
             math.random=()=>(n+.5)/10;
             vm.runInNewContext(source,{Math:math,document:{getElementById:id=>id==='balance-signal'?svg:caption},window:{matchMedia:()=>({matches})}});
             scenes.add(svg.dataset.scene);
-            if(n===9) assert.match(caption.textContent,/hint at a simple choice up to 10 seconds/);
+            if(n===9) assert.match(caption.textContent,/start making a decision up to 10 seconds/);
             assert.ok(caption.textContent?.length);
             if(n===5) assert.equal(caption.textContent,'You cannot isolate a human from their environment.');
             if(n===7) assert.equal(caption.textContent,'Free will is an illusion.');
