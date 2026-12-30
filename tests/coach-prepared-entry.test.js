@@ -111,3 +111,20 @@ test('a missing coached meal plan does not load a demo, generate a plan or displ
  assert.equal(elements['coach-meal-note'].hidden,true);
  assert.equal(elements['ai-plan-empty'].style.display,'block');
 });
+
+test('the coach can use personal templates and history without an assigned program, even during startup',()=>{
+ const {window:w}=runtime();
+ const flow=w.BalanceOnboardingProgress;
+ w.currentUser={id:'00a6605e-8edb-4917-85ba-24a23f179059',user_metadata:{balance_onboarding_mode:'coach_guided'}};
+ w.LevelUpCoaching={managed:()=>true};
+ w.BalanceFreeStarter={coachAssigned:()=>true};
+ w.activeCustomProgramCache=null;
+ assert.equal(flow.isCoachGuidedMember(),false);
+ assert.equal(flow.coachManaged(),false);
+ assert.equal(flow.awaitingWorkout(),false);
+ w.currentUser.email='shannonrhysbirch@gmail.com';
+ w.userProfile={id:w.currentUser.id,onboarding_complete:true};
+ assert.equal(flow.awaitingWorkout(),false);
+ w.currentUser={id:'new-client',user_metadata:{balance_onboarding_mode:'coach_guided'}};
+ assert.equal(flow.awaitingWorkout(),true);
+});
