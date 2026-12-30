@@ -182,7 +182,7 @@ self.PBB_OFFLINE_ASSETS = [
   "./js/dashboard/pbb-workout-exercise-switch.js",
   "./js/dashboard/pbb-workout-exercise-switch.js?v=3",
   "./js/dashboard/pbb-workout-swipe-player.js",
-  "./js/dashboard/pbb-workout-swipe-player.js?v=26-workout-safe-area",
+  "./js/dashboard/pbb-workout-swipe-player.js?v=27-prescribed-cues",
   "./js/dashboard/pbb-workout-tour-progress.js",
   "./js/dashboard/script_part_0.js",
   "./js/dashboard/script_part_0.js?v=68",

@@ -435,7 +435,13 @@
             }
             #view-active-workout.workout-focus-pilot .workout-swipe-prescription { display:flex !important; flex-wrap:wrap; gap:6px; color:var(--workout-focus-text); -webkit-text-fill-color:var(--workout-focus-text); }
             #view-active-workout.workout-focus-pilot .exercise-note-section { display: none !important; }
-            #view-active-workout.workout-focus-pilot .exercise-logger-card :is(.workout-exercise-tip, .exercise-weekly-plan, .exercise-coach-cue) { display: none !important; }
+            #view-active-workout.workout-focus-pilot .exercise-logger-card :is(.exercise-weekly-plan, .exercise-coach-cue) { display: none !important; }
+            /* Keep prescribed safety, equipment and optional-session guidance visible before logging. */
+            #view-active-workout.workout-focus-pilot .workout-swipe-active .workout-exercise-tip:not(:empty) {
+                display: block !important;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
             #view-active-workout.workout-focus-pilot .workout-set-row {
                 grid-template-columns: 24px minmax(44px, 1fr) minmax(44px, 1fr) 68px 44px !important;
                 gap: 5px !important;
