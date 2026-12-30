@@ -114,12 +114,52 @@
         <p aria-live="polite" hidden></p>
         <button type="button">Voice Coach</button>
         <button type="button" hidden>Stop</button>
+        <div id="phone-setup" hidden>
+            <p>Download local English recognition to use your phone or headset mic. Audio stays on this device.</p>
+            <button type="button">Enable mic · 45 MB</button>
+        </div>
         <form hidden>
             <input aria-label="Set report" autocomplete="off" placeholder="Tell me how it went" style="width:62%;min-width:0;font:16px system-ui;border:1px solid #ac893a;border-radius:12px;padding:10px;background:transparent">
             <button type="submit">Send</button>
         </form>`;
     panel.hidden = true;
     const fallback = panel.querySelector('form');
+    const setup = panel.querySelector('#phone-setup');
+    const install = setup.querySelector('button');
+    let localInput = null;
+    const nativeInput = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+    const defaultInput = () => localInput || nativeInput();
+    const micSetting = 'balance.voice.local.en.v1';
+    function textInput(message) {
+        textMode = true;
+        fallback.hidden = false;
+        setup.hidden = !!localInput || !navigator.mediaDevices?.getUserMedia;
+        try {
+            if (!setup.hidden && localStorage.getItem(micSetting)) install.textContent = 'Use phone mic';
+        } catch {}
+        show('Text mode · mic off',message);
+    }
+    async function enablePhone() {
+        if (!active || !authorized() || !textMode) return;
+        silence();
+        const id = turn;
+        setup.hidden = fallback.hidden = true;
+        show('Loading local speech · mic off');
+        try {
+            const module = await import('./workout-phone-mic.js?v=1');
+            if (turn !== id || !active || !authorized()) return;
+            const input = await module.loadPhoneSpeech();
+            if (turn !== id || !active || !authorized()) return;
+            localInput = input;
+            try { localStorage.setItem(micSetting,'enabled'); } catch {}
+            textMode = false;
+            if (valid()) listen(id);
+            else pause();
+        } catch {
+            if (id === turn) textInput('Couldn’t load local speech. Check your connection and try again.');
+        }
+    }
+    install.onclick = enablePhone;
     window.BalanceVoicePilot = {
         open(check) {
             authorized = check;
@@ -215,7 +255,7 @@
         pending = draft = target = null;
         toggle.textContent = end ? 'Voice Coach' : 'Resume';
         stop.hidden = end;
-        fallback.hidden = true;
+        setup.hidden = fallback.hidden = true;
         if (end) line.hidden = true;
         show('Mic off',reason);
     }
@@ -310,10 +350,10 @@
         const synth = window.speechSynthesis;
         const voice = synth?.getVoices().find(v => v.localService && /^en[-_]/i.test(v.lang));
         if (!voice) {
-            textMode = true;
-            fallback.hidden = false;
             if (pauseAfter) return pause(message);
-            return show('Text mode · mic off',message);
+            if (textMode) return textInput(message);
+            show('Opening mic',message);
+            return listen(id);
         }
         if (synth.speaking || synth.pending) return pause('Local English voice unavailable or busy. Try again or log manually.');
         duck(true);
@@ -327,7 +367,7 @@
             restoreSoon();
             clearTimeout(timeout);
             if (pauseAfter) return pause(message);
-            if (textMode) return show('Text mode · mic off');
+            if (textMode) return textInput();
             timeout = setTimeout(() => listen(id), 350);
         };
         speech.onerror = () => { if (turn === id) pause('Speech interrupted. Check your audio route.'); };
@@ -336,8 +376,8 @@
     }
     function listen(id) {
         if (turn !== id) return;
-        if (!valid() || window.speechSynthesis.speaking) return pause();
-        const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!valid() || window.speechSynthesis?.speaking) return pause();
+        const R = defaultInput();
         if (!R || !('processLocally' in R.prototype)) return pause('On-device recognition unavailable.');
         const r = recognition = new R();
         r.lang = 'en-US';
@@ -358,10 +398,9 @@
             if (turn !== id) return;
             if (e.error === 'language-not-supported' || e.error === 'service-not-allowed') {
                 silence();
-                textMode = true;
-                fallback.hidden = false;
-                return show('Text mode · local speech unavailable');
+                return textInput();
             }
+            if (e.error === 'audio-capture') return pause('Mic unavailable. Check Balance microphone access and tap Resume.');
             if (e.error === 'no-speech' && !draft) return retry(id);
             pause(e.error === 'not-allowed' ? 'Microphone denied. Allow access or use manual logging.' : 'Listening interrupted. Check mic and offline English support.');
         };
@@ -646,7 +685,7 @@
 
     function begin(mock) {
         if (!authorized()) return;
-        const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const R = defaultInput();
         textMode = !!mock;
         if (!R || !('processLocally' in R.prototype)) textMode = true;
         active = true;
@@ -656,13 +695,19 @@
         if (resting) return say('Still resting. Ask me for form tips any time.',true);
         cue('Yo, yo! Alright, let’s go. ');
     }
-    toggle.onclick = () => active ? pause() : begin(textMode && !stop.hidden);
+    toggle.onclick = () => {
+        if (active) return pause();
+        begin(false);
+        if (active && textMode && !localInput) {
+            try { if (localStorage.getItem(micSetting)==='enabled' && !speech) enablePhone(); } catch {}
+        }
+    };
     stop.onclick = () => pause('Stopped. Manual logging is available.',true);
     fallback.onsubmit = e => {
         e.preventDefault();
         const input = fallback.querySelector('input');
         if (!active || !authorized()) return;
-        if (input.value && active) {
+        if (!fallback.hidden && input.value && active) {
             silence();
             textMode = true;
             handle(input.value);

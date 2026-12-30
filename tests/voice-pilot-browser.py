@@ -55,12 +55,18 @@ if(mode==='voice'){
 }
 </script><script src="/js/dashboard/pbb-workout-swipe-player.js"></script>"""
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.environ.get('CHROME'))
+    audio = os.environ.get('PILOT_AUDIO_TEST')
+    args = ['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+audio+'/sample.wav'] if audio else []
+    browser=pw.chromium.launch(executable_path=os.environ.get('CHROME'),args=args)
     p=browser.new_page(viewport={'width':375,'height':812})
     errors=[]
     p.on('pageerror',lambda e: errors.append(str(e)))
     requests=[]
     def route(r):
+        if audio and r.request.url.startswith('https://cdn.jsdelivr.net/npm/vosk-browser@0.0.8/'):
+            return r.fulfill(path=Path(audio)/'pinned.js',content_type='application/javascript',headers={'Access-Control-Allow-Origin':'*'})
+        if audio and r.request.url=='https://ccoreilly.github.io/vosk-browser/models/vosk-model-small-en-us-0.15.tar.gz':
+            return r.fulfill(path=Path(audio)/'trial.tar.gz',content_type='application/gzip',headers={'Access-Control-Allow-Origin':'*'})
         path = r.request.url.split('?')[0].split('.org')[-1]
         requests.append(path)
         if path=='/dashboard.html':
@@ -72,7 +78,9 @@ with sync_playwright() as pw:
             return r.fulfill(status=403 if mode=='denied' else 200,json={'userId':'other' if mode=='mismatch' else owner,'adminPreview':True})
         r.abort()
     p.route('**/*',route)
-    for mode in ['other','admin','wrong','denied','mismatch','text','voice']:
+    if audio:
+        p.on('console',lambda m: print(m.type,m.text[:170]) if m.type in ['warning','error'] else None)
+    for mode in (['mic'] if audio else ['other','admin','wrong','denied','mismatch','text','voice']):
         requests.clear()
         p.goto('https://plantbased-balance.org/dashboard.html?'+mode)
         p.evaluate('localStorage.clear()')
@@ -81,7 +89,7 @@ with sync_playwright() as pw:
         else: p.click('#start')
         expect(p.locator('.workout-focus-set-done')).to_have_count(2)
         panel=p.locator('#balance-talk')
-        if mode not in ('text','voice'):
+        if mode not in ('text','voice','mic'):
             p.wait_for_timeout(350)
             expect(panel).to_have_count(0)
             assert not any('workout-talk' in x for x in requests)
@@ -92,6 +100,24 @@ with sync_playwright() as pw:
         p.screenshot(path='/tmp/voice-entry.png')
         panel.get_by_text('Voice Coach',exact=True).click()
         expect(panel).to_contain_text('Grab the 20s')
+        if mode=='mic':
+            p.evaluate('''() => {
+                const md=navigator.mediaDevices, get=md.getUserMedia.bind(md);
+                window.tracks=[];
+                md.getUserMedia=async options=>{
+                    if(options.audio.deviceId || options.video)throw Error('Expected default audio only');
+                    const stream=await get(options);tracks.push(stream.getAudioTracks()[0]);return stream;
+                };
+            }''')
+            panel.locator('#phone-setup button').click()
+            p.wait_for_function("document.querySelector('#balance-talk strong').textContent!=='Loading local speech · mic off'",timeout=50000)
+            expect(panel.locator('strong')).to_have_text('Listening',timeout=6000)
+            expect(panel).to_contain_text('9 reps at 20',timeout=17000)
+            expect(p.locator('.input-reps').first).to_have_value('')
+            panel.get_by_text('Pause',exact=True).click()
+            assert p.evaluate("tracks.length>0 && tracks.every(t=>t.readyState==='ended')")
+            print('Local microphone + offline recognition + release PASS')
+            continue
         def say(text):
             if mode=='voice':
                 expect(panel.locator('strong')).to_have_text('Listening')
