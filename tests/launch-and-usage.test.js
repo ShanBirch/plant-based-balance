@@ -10,10 +10,11 @@ const migration = read('supabase/migrations/20261223083215_balance_app_insights.
 
 test('the launch surface precedes blocking resources and signed-in content stays guarded', () => {
     const first = html.indexOf('id="login-loading-overlay"');
-    assert.ok(html.slice(0,first).includes(read('js/dashboard/script_part_1.js').trim()));
     assert.ok(first > 0 && first < html.indexOf('<script src='));
     assert.doesNotMatch(html.slice(0, first), /<link [^>]*rel="stylesheet"/);
+    assert.match(html.slice(0, first), /#startup-quiz\[hidden\]/);
     assert.match(html.slice(0, first), /html:not\(\[data-pbb-shell-ready\]\) body > \.container/);
+    assert.match(html, /<img src="assets\/balance-launch.png" fetchpriority="high"/);
     for (const src of ['lib/auth-guard.js', 'lib/supabase.js']) {
         const url = html.split('as="script" href="' + src)[1].split('"')[0];
         assert.equal(read('js/dashboard/script_part_2.js').split(src + url).length, 3);
@@ -138,23 +139,4 @@ test('each real dashboard app view has a static analytics label and the report i
     assert.match(migration,/raise exception 'Administrator required'/);
     assert.match(migration,/from public, anon;/);
     assert.match(migration,/u.is_test_account is not true/);
-});
-
-test('all ten random launch scenes render inline with and without motion', () => {
-    const source=html.match(/<script id="balance-signal-motion">([\s\S]*?)<\/script>/)[1];
-    const scenes=new Set();
-    for(const matches of [true,false]){
-        for(let n=0;n<10;n++){
-            const svg={dataset:{}};
-            const math=Object.create(Math);
-            math.random=()=>(n+.5)/10;
-            vm.runInNewContext(source,{Math:math,document:{getElementById:()=>svg},window:{matchMedia:()=>({matches})}});
-            scenes.add(svg.dataset.scene);
-            assert.match(svg.innerHTML,/<path /);
-            assert.equal(svg.innerHTML.includes('<animate'),!matches);
-            assert.doesNotMatch(svg.innerHTML,/undefined|NaN|https?:/);
-        }
-    }
-    assert.equal(scenes.size,10);
-    assert.match(html,/id="login-loading-bar"/);
 });

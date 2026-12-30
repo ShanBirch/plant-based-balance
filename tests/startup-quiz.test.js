@@ -132,7 +132,7 @@ test('a launch with no answers, a background launch or an already-read score add
     assert.equal(completed.window.BalanceStartupQuiz.finish(), 0);
 });
 
-test('the loader never waits for a quiz or animation, including on shortcut launches', () => {
+test('startup removes an unanswered quiz immediately and leaves an earned score visible until handoff', () => {
     const startup = read('js/dashboard/dashboard-script-3-1_get_user_data.js');
     const handoff = startup.match(/\(function dismissLoginOverlay\(\) \{[\s\S]*?\n            \}\)\(\);/)[0];
 
@@ -152,8 +152,16 @@ test('the loader never waits for a quiz or animation, including on shortcut laun
             updateLoginProgress() {}, Event,
             setTimeout: (job, delay) => jobs.push({ job, delay })
         });
-        assert.equal(overlay.removed, true);
-        assert.equal(jobs.length, 0);
+        if (!holdMs || shortcut) {
+            assert.equal(overlay.removed, true);
+            assert.equal(jobs.length, 0);
+        } else {
+            assert.equal(overlay.removed, false);
+            assert.equal(jobs.length, 1);
+            assert.equal(jobs[0].delay, holdMs);
+            jobs[0].job();
+            assert.equal(overlay.removed, true);
+        }
     }
 });
 
@@ -162,8 +170,8 @@ test('the late dashboard palette leaves startup text on its dedicated reading su
     assert.match(lateTheme, /p:where\(:not\(#login-loading-overlay \*\)\),\s*\.calorie-widget-meta,/);
 
     const html = read('dashboard.html');
-    assert.match(html, /class="login-loading-wordmark">Balance/);
-    assert.doesNotMatch(html, /login-loading-text|pbb-startup-quiz.js|id="startup-quiz"/);
+    assert.match(html, /\.startup-quiz-question \{\s*background: #fffdf7;/);
+    assert.match(html, /\.startup-quiz-question \[data-quiz-question\] \{\s*color: #151515;\s*-webkit-text-fill-color: #151515;/);
 });
 
 test('successive opens use all 195 questions before cycling without consecutive repeats', () => {

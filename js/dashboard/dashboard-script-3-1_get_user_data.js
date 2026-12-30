@@ -228,12 +228,14 @@
         // restores gender from the database, otherwise it defaults to female
 
         // --- Login Loading Bar Progress Helper ---
-        function updateLoginProgress(percent) {
+        function updateLoginProgress(percent, message) {
             const bar = document.getElementById('login-loading-bar');
+            const text = document.getElementById('login-loading-text');
             if (bar) bar.style.width = percent + '%';
+            if (text) text.textContent = message;
         }
 
-        updateLoginProgress(10);
+        updateLoginProgress(10, 'Authenticating...');
 
         // Wait for Auth before loading user-specific data
         const waitForAuth = () => new Promise(resolve => {
@@ -367,7 +369,7 @@
             _crumb('init_start');
             // -------------------------------------------------------
 
-            updateLoginProgress(25);
+            updateLoginProgress(25, 'Loading your profile...');
 
             // Fire-and-forget: non-blocking background loads
             _crumb('loadChat');
@@ -416,7 +418,7 @@
                 _crumb('phase1_parallel_done');
                 if (!isSameStartupUser()) return;
 
-                updateLoginProgress(50);
+                updateLoginProgress(50, 'Setting up your experience...');
 
                 // Phase 2: Profile data (depends on cycle data from Phase 1)
                 _crumb('loadProfileData_start');
@@ -444,7 +446,7 @@
                 _crumb('checkOnboarding_done');
                 if (!isSameStartupUser()) return;
 
-                updateLoginProgress(65);
+                updateLoginProgress(65, 'Preparing your FitGotchi...');
 
                 // Phase 3: Load points and update FitGotchi (depends on character colors from Phase 1)
                 _crumb('loadPointsWidget_start');
@@ -455,7 +457,7 @@
                 } catch(e) { _crumb('loadPointsWidget_ERROR: ' + (e&&e.message||e)); }
                 _crumb('loadPointsWidget_done');
 
-                updateLoginProgress(80);
+                updateLoginProgress(80, 'Almost there...');
                 _crumb('almost_there');
 
                 // Phase 4: Non-critical UI updates (fire-and-forget, don't block)
@@ -639,11 +641,17 @@
                 const overlay = document.getElementById('login-loading-overlay');
 
                 window.BalanceStartupShell.reveal();
-                updateLoginProgress(100);
+                updateLoginProgress(100, 'Ready!');
                 if (!window.isAdminViewing) { try { localStorage.setItem('dashboardInitialized', 'true'); if (window.currentUser) localStorage.setItem('pbb_last_user_id', window.currentUser.id); } catch(e) {} }
                 if (overlay) {
-                    overlay.remove();
-                    window.dispatchEvent(new Event('balanceLoaderDismissed'));
+                    const shortcut = window._shortcutPhotoSessionActive || window._pendingBalanceShortcutAction || window._pbbShortcutLaunchAction;
+                    const quizHoldMs = shortcut ? 0 : window.BalanceStartupQuiz?.finish() || 0;
+                    const dismiss = () => {
+                        overlay.remove();
+                        window.dispatchEvent(new Event('balanceLoaderDismissed'));
+                    };
+                    if (quizHoldMs > 0) setTimeout(dismiss, quizHoldMs);
+                    else dismiss();
                 }
                 window._appCriticalContentReady = true;
                 window.dispatchEvent(new Event('appCriticalContentReady'));
