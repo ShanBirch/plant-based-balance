@@ -176,8 +176,10 @@ test('startup capture installs before any external dashboard script', () => {
   const html = read('dashboard.html');
   const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map(m => m[0]);
   assert.match(scripts[0], /balance-early-shell/);
-  assert.match(scripts[1], /telemetry-privacy/);
-  assert.match(scripts[2], /pbb-app-telemetry.js\?v=7-app-insights/);
+  assert.match(scripts[1], /id="balance-signal-motion"/);
+  assert.doesNotMatch(scripts[1], /src=/);
+  assert.match(scripts[2], /telemetry-privacy/);
+  assert.match(scripts[3], /pbb-app-telemetry.js\?v=7-app-insights/);
 });
 
 

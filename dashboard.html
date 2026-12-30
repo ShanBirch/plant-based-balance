@@ -3,7 +3,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<script src="js/dashboard/script_part_1.js?v=2-isolated-preview"></script>
 <meta name="balance-build" content="development"/>
 <meta name="balance-shell" content="development"/>
 <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
@@ -21,18 +20,6 @@ html:not([data-pbb-shell-ready]) body > .container { visibility: hidden !importa
 }
 html[data-pbb-theme="dark"] #login-loading-overlay { background: var(--pbb-loading-bg, #191510); }
 #login-loading-overlay > * { max-width: 100%; }
-/* The prompt and score share one opaque reading surface in either theme.
-   Apply the ink directly to the text node's element for native WebViews. */
-#startup-quiz .startup-quiz-question {
-    background: #fffdf7;
-    border-radius: 10px;
-    padding: 8px 10px;
-}
-#startup-quiz .startup-quiz-question [data-quiz-question] {
-    color: #151515;
-    -webkit-text-fill-color: #151515;
-}
-
 /* Retired FitGotchi combat surfaces. Keep legacy DOM hooks inert for older
    cached helpers; XP, character animations and community games are unchanged. */
 .battle-trigger-btn,
@@ -92,6 +79,84 @@ script, style, head, link, meta, title { display: none !important; }
 <link rel="preconnect" href="https://f005.backblazeb2.com" crossorigin/>
 <link rel="dns-prefetch" href="https://f005.backblazeb2.com"/>
 <script id="balance-early-shell">
+// Inline copy of js/dashboard/script_part_1.js (checked by launch-and-usage.test.js)
+(function() {
+    var ADMIN_BACKUP_KEY = '_admin_ls_backup';
+    var isViewAs = new URLSearchParams(window.location.search).get('view_as');
+
+    // All user-specific localStorage keys that must be isolated
+    var USER_KEYS = [
+        'userProfile', 'dashboardInitialized',
+        'fitgotchi_model_src', 'fitgotchi_camera_orbit', 'fitgotchi_fov', 'fitgotchi_scale',
+        'fitgotchi_level', 'fitgotchi_rank', 'fitgotchi_xp_text', 'fitgotchi_xp_percent', 'fitgotchi_streak',
+        'profile_photo', 'userGender', 'pbb_user_gender_owner_id', 'userThemePreference', 'dietaryPreference',
+        'pbb_water_goal_ml', 'weighInDoneCardDismissedDate', 'quizDoneCardDismissedDate',
+        'dailyQuizLessonToday', 'progressPhotoDoneCardDismissedDate', 'mealTipCardDismissedDate',
+        'workoutTrendCardDismissedDate', 'movementTrendCardDismissedDate', 'myCurrentWorkout',
+        'myCurrentWorkoutId', 'weightUnitPreference', 'lastWellnessCheck', 'pbb_points_data',
+        'pbb_points_level', 'onboardingComplete', 'program_start_date',
+        'battleStats', 'unallocatedStatPoints', 'previousLifetimePoints', 'pendingLevelUpCelebration',
+        'selectedBackground', 'cachedNutritionStreak', 'cachedNutritionData', 'myChatStats', 'plant_based_learning_progress',
+        'customPBSlots', 'pbSlotsMigratedV2'
+    ];
+
+    if (isViewAs) {
+        // A client preview may coexist with the coach dashboard in another
+        // tab. Keep all application state in this document except SDK auth.
+        // A direct admin preview never submits client changes. Preserve the
+        // real SDK refresh and the explicit read-only preview endpoints.
+        var fetchAsAdmin = window.fetch.bind(window);
+        window.fetch = function(input,options) {
+            var method = (options?.method || input.method || 'GET').toUpperCase();
+            if (window.isAdminViewing && !['GET','HEAD'].includes(method)) {
+                var path = new URL(input.url || input,location.href).pathname;
+                var allowed = method === 'POST' && (
+                    path === '/auth/v1/token' || path === '/.netlify/functions/admin-member-preview' ||
+                    /^\/rest\/v1\/rpc\/(get_network_active_stories|get_bulk_comment_counts|get_story_reactions|get_story_comments|get_learning_summary)$/.test(path)
+                );
+                if (!allowed) return Promise.resolve(Response.json({message:'Read-only account preview'},{status:403}));
+            }
+            return fetchAsAdmin(input,options);
+        };
+        var store = window.localStorage;
+        var authKey = 'sb-hzapaorxqboevxnumxkv-auth-token';
+        function memoryStorage(auth) {
+            var values = new Map();
+            return {
+                get length() { return values.size; },
+                key: function(i) { return Array.from(values.keys())[i] || null; },
+                getItem: function(k) { return auth && k === authKey ? store.getItem(k) : values.get(k) ?? null; },
+                setItem: function(k,v) { if (auth && k === authKey) store.setItem(k,v); else values.set(k,String(v)); },
+                removeItem: function(k) { if (auth && k === authKey) store.removeItem(k); else values.delete(k); },
+                clear: function() { values.clear(); }
+            };
+        }
+        Object.defineProperty(window,'localStorage',{value:memoryStorage(true)});
+        Object.defineProperty(window,'sessionStorage',{value:memoryStorage(false)});
+        localStorage.setItem('pwa_banner_dismissed_v2','true');
+        var theme = store.getItem('userThemePreference');
+        if (theme) localStorage.setItem('userThemePreference',theme);
+        // Dashboard overlays normally add history entries. Never leave a
+        // browsable stack of the viewed account behind after returning.
+        history.pushState = history.replaceState.bind(history);
+        window.addEventListener('pageshow',function(e) {
+            if (e.persisted) location.replace('/dashboard.html');
+        });
+    } else if (localStorage.getItem(ADMIN_BACKUP_KEY)) {
+        // RETURNING from view-as mode: restore admin's localStorage
+        try {
+            var backup = JSON.parse(localStorage.getItem(ADMIN_BACKUP_KEY));
+            // Clear any viewed-user data that may have been written
+            USER_KEYS.forEach(function(k) { localStorage.removeItem(k); });
+            // Restore admin's original values
+            Object.keys(backup).forEach(function(k) {
+                localStorage.setItem(k, backup[k]);
+            });
+        } catch (e) { /* ignore parse errors */ }
+        localStorage.removeItem(ADMIN_BACKUP_KEY);
+    }
+})();
+
 // Read only the visual preference here. Account data stays behind the auth guard.
 try { if (localStorage.getItem('userThemePreference') === 'dark') document.documentElement.setAttribute('data-pbb-theme', 'dark'); } catch (_) {}
 // Only matching deployments can use the worker's verified script/style copies.
@@ -160,155 +225,40 @@ try {
     }
     /* Shortcut launches use this class to clear the loader immediately. */
     #login-loading-overlay.fade-out { display: none !important; }
-    .login-loading-overlay :is(p, span, button, .login-loading-wordmark) {
-        -webkit-text-fill-color: currentColor;
+    .login-loading-content {
+        justify-content: center;
+        gap: clamp(10px, 2.6dvh, 22px);
+        --line:#f7dab0; --dim:#887653; --a:#ffbf50; --b:#92dfcc; --bg:#191610;
     }
-    .login-loading-brand {
-        display: grid;
-        justify-items: center;
-        gap: 10px;
-        margin-top: auto;
+    html:not([data-pbb-theme="dark"]) .login-loading-content {
+        --line:#604319; --dim:#b39b73; --a:#b96c06; --b:#147665; --bg:#fffaf0;
     }
-    .login-loading-logo-wrap {
-        display: grid;
-        place-items: center;
-        width: clamp(68px, 15vh, 114px);
-        aspect-ratio: 1;
-        padding: 7px;
-        box-sizing: border-box;
-        border: 1px solid var(--pbb-loading-rule);
-        border-radius: 50%;
-        box-shadow: inset 0 0 0 3px var(--pbb-loading-surface), inset 0 0 0 4px var(--pbb-loading-rule);
+    #balance-signal {
+        width:min(92%, 290px, 58vh); width:min(92%, 290px, 58dvh);
+        height:auto; display:block;
     }
-    .login-loading-logo {
-        display: block;
-        width: 100%;
-        border-radius: 50%;
-        background: #fffdf7;
+    #balance-signal-caption {
+        max-width:min(100%, 32ch);
+        font:500 clamp(15px, 2.1dvh, 17px)/1.42 system-ui,sans-serif;
+        text-align:center;
+        text-wrap:balance;
+        color:var(--pbb-loading-heading);
+        -webkit-text-fill-color:currentColor;
+    }
+    @media (prefers-reduced-motion:no-preference) {
+        #balance-signal-caption:not(:empty) { animation:balance-caption-in 250ms ease-out both; }
+    }
+    @keyframes balance-caption-in {
+        from { opacity:0; transform:translateY(4px) }
+        to { opacity:1; transform:translateY(0) }
     }
     .login-loading-wordmark {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font: 700 0.77rem/1 'Inter', sans-serif;
-        text-transform: uppercase;
-        letter-spacing: 0.24em;
-        color: var(--pbb-loading-heading);
+        font: 500 clamp(28px,5dvh,42px)/1.1 Georgia,serif;
+        letter-spacing:-.035em;
+        color:var(--pbb-loading-heading);
+        -webkit-text-fill-color:currentColor;
     }
-    .login-loading-wordmark::before,
-    .login-loading-wordmark::after {
-        content: '';
-        width: 17px;
-        border-top: 1px solid var(--pbb-loading-rule);
-    }
-    #startup-quiz {
-        box-sizing: border-box;
-        width: min(100%, 390px);
-        padding: 16px 18px 12px;
-        border: 1px solid var(--pbb-loading-rule);
-        border-radius: 18px;
-        background: var(--pbb-loading-surface);
-        color: var(--pbb-loading-heading);
-        font: 500 0.88rem/1.4 'Inter', sans-serif;
-        text-align: center;
-    }
-    #startup-quiz[hidden] { display: none; }
-    .startup-quiz-meta {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        color: var(--pbb-loading-accent);
-        font-size: 0.75rem;
-        font-weight: 700;
-    }
-    .startup-quiz-steps {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 4px;
-        margin: 7px 0 12px;
-    }
-    .startup-quiz-steps i {
-        height: 3px;
-        border-radius: 4px;
-        background: var(--pbb-loading-track);
-    }
-    .startup-quiz-steps i[data-done] { background: var(--pbb-loading-accent); }
-    #startup-quiz p { margin: 0; }
-    .startup-quiz-intro { color: var(--pbb-loading-copy); }
-    #startup-quiz .startup-quiz-question {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 3.5em;
-        margin: 8px 0 12px;
-        font: 750 clamp(1.08rem, 4.8vw, 1.35rem)/1.22 'Montserrat', 'Inter', sans-serif;
-    }
-    .startup-quiz-buttons {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-    }
-    #startup-quiz button {
-        min-height: 44px;
-        padding: 6px;
-        border: 1px solid var(--pbb-loading-rule);
-        border-radius: 10px;
-        background: transparent;
-        color: var(--pbb-loading-heading);
-        font: 700 0.95rem/1.2 'Inter', sans-serif;
-        cursor: pointer;
-    }
-    #startup-quiz button:focus-visible {
-        outline: 2px solid var(--pbb-loading-accent);
-        outline-offset: 2px;
-    }
-    #startup-quiz button:not([aria-disabled]):is(:hover, :active) { background: var(--pbb-loading-track); }
-    #startup-quiz button[aria-disabled] { cursor: default; }
-    #startup-quiz .startup-quiz-feedback {
-        min-height: 1.4em;
-        margin-top: 5px;
-        color: var(--pbb-loading-copy);
-        font-weight: 700;
-    }
-    #startup-quiz[data-answer-state="correct"] .startup-quiz-feedback { color: var(--pbb-loading-correct); }
-    #startup-quiz[data-answer-state="incorrect"] .startup-quiz-feedback { color: var(--pbb-loading-incorrect); }
-    #startup-quiz[data-result] :is(.startup-quiz-buttons, .startup-quiz-intro, .startup-quiz-feedback:not([data-quiz-xp])) { display: none; }
-    #startup-quiz .startup-quiz-feedback[data-quiz-xp] {
-        margin-top: 6px;
-        color: var(--pbb-loading-accent);
-    }
-    #startup-quiz[data-result] .startup-quiz-question {
-        min-height: 2.4em;
-        margin: 0;
-        font-size: clamp(1.65rem, 7vw, 2.35rem);
-    }
-    #startup-quiz[data-result="perfect"] {
-        box-shadow: inset 0 0 0 2px var(--pbb-loading-surface), inset 0 0 0 3px var(--pbb-loading-rule);
-    }
-    #startup-quiz[data-result="perfect"] .startup-quiz-question { gap: 12px; }
-    #startup-quiz[data-result="perfect"] .startup-quiz-question::before,
-    #startup-quiz[data-result="perfect"] .startup-quiz-question::after {
-        content: '✦' / '';
-        color: #684712;
-        font-size: 0.55em;
-        animation: pbbQuizSparkle 700ms 90ms ease-out both;
-    }
-    @keyframes pbbQuizSparkle {
-        from { opacity: 0; transform: scale(0.5); }
-        50% { opacity: 1; transform: scale(1.3); }
-        to { opacity: 1; transform: scale(1); }
-    }
-    .login-loading-progress {
-        width: min(180px, 100%);
-        margin-bottom: auto;
-        text-align: center;
-    }
-    .login-loading-text {
-        margin: 0 0 7px;
-        color: var(--pbb-loading-heading);
-        font: 600 0.8rem/1.35 'Inter', sans-serif;
-    }
+    .login-loading-progress {width:min(160px,70%)}
     .login-loading-bar-track {
         height: 4px;
         background: var(--pbb-loading-track);
@@ -322,74 +272,223 @@ try {
         transition: width 0.35s ease;
     }
     @media (max-height: 490px) {
-        .login-loading-content { gap: 8px; }
-        .login-loading-brand { display: flex; align-items: center; }
-        .login-loading-logo-wrap { width: 36px; padding: 5px; }
-        #startup-quiz { padding: 10px 12px 6px; }
-        .startup-quiz-steps { margin-bottom: 6px; }
-        #startup-quiz .startup-quiz-question { min-height: 2.2em; margin: 4px 0 7px; }
-        #startup-quiz[data-result] .startup-quiz-question { margin: 0; }
+        #balance-signal { width:min(32dvh,160px); }
+        #balance-signal-caption {max-width:min(100%,46ch);font-size:14px}
+        .login-loading-content { gap:6px; justify-content:safe center; }
     }
-    @media (orientation: landscape) and (max-height: 490px) {
-        .login-loading-content:has(#startup-quiz:not([hidden])) {
-            display: grid;
-            grid-template-columns: minmax(92px, 112px) minmax(0, 390px);
-            grid-template-rows: max-content max-content;
-            column-gap: 14px;
-            align-content: safe center;
-            justify-content: center;
+    @media (orientation:landscape) and (max-height:430px) and (min-width:500px) {
+        .login-loading-content {
+            display:grid; grid-template-columns:min(36vw,200px) minmax(0,300px);
+            align-content:safe center;justify-items:center; gap:10px;
         }
-        .login-loading-content:has(#startup-quiz:not([hidden])) .login-loading-brand {
-            flex-direction: column;
-            margin: 0;
-        }
-        .login-loading-content:has(#startup-quiz:not([hidden])) .login-loading-progress { margin: 0; }
-        #startup-quiz { grid-column: 2; grid-row: 1 / span 2; }
+        #balance-signal {grid-row:1/4; width:min(100%,58dvh)}
+        #balance-signal-caption {max-width:100%}
     }
     @media (prefers-reduced-motion: reduce) {
-        .login-loading-bar-fill { transition: none; }
-        #startup-quiz[data-result="perfect"] .startup-quiz-question::before,
-        #startup-quiz[data-result="perfect"] .startup-quiz-question::after { animation: none; }
+        .login-loading-bar-fill { transition:none; }
     }
-
 </style>
 </head>
 <body>
 <!-- Login Loading Overlay -->
 <div id="login-loading-overlay" class="login-loading-overlay">
-    <div class="login-loading-content">
-        <div class="login-loading-brand">
-            <div class="login-loading-logo-wrap">
-                <img src="assets/balance-launch.png" fetchpriority="high" alt="" class="login-loading-logo">
-            </div>
-            <div class="login-loading-wordmark">Balance</div>
-        </div>
-        <section id="startup-quiz" aria-label="Opening quiz" hidden>
-            <div class="startup-quiz-meta">
-                <span data-quiz-topic></span><span data-quiz-progress></span>
-            </div>
-            <div class="startup-quiz-steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-            <p class="startup-quiz-intro" data-quiz-intro>Can you get 5 right while Balance opens?</p>
-            <p class="startup-quiz-question" aria-live="polite" aria-atomic="true"><span data-quiz-question></span></p>
-            <div class="startup-quiz-buttons" role="group" aria-label="Choose an answer">
-                <button type="button" data-quiz-answer="true">True</button>
-                <button type="button" data-quiz-answer="false">False</button>
-            </div>
-            <p class="startup-quiz-feedback" role="status" data-quiz-feedback></p>
-        </section>
+    <div class="login-loading-content" role="status" aria-label="Opening Balance">
+        <svg id="balance-signal" viewBox="0 65 320 260" aria-hidden="true"></svg>
+        <div id="balance-signal-caption"></div>
+        <div class="login-loading-wordmark">Balance</div>
         <div class="login-loading-progress">
-            <p id="login-loading-text" class="login-loading-text">Opening Balance…</p>
             <div class="login-loading-bar-track" aria-hidden="true">
                 <div id="login-loading-bar" class="login-loading-bar-fill"></div>
             </div>
         </div>
     </div>
 </div>
+<script id="balance-signal-motion">
+(() => {
+    const svg = document.getElementById('balance-signal');
+    const gold='var(--a)', mint='var(--b)', ink='var(--line)', muted='var(--dim)';
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const motion = markup => still ? '' : markup;
+    const path=(d,c='var(--line)',width=1.65,attrs='')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+width+'" fill="none" '+attrs+'/>';
+    const dot=(x,y,r=2,c='var(--line)')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+    const group=(x,y,s,inner)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+inner+'</g>';
+    const hemi=path('M0 -27 C-4 -35 -16 -33 -18 -25 Q-30 -25 -30 -12 C-40 -6 -37 7 -31 10 Q-34 21 -23 24 C-18 35 -4 34 0 26 Z M-18 -25 Q-21 -15 -11 -14 Q-6 -13 -7 -6 M-30 -12 Q-19 -12 -20 -3 Q-20 3 -26 4 M-31 10 Q-26 8 -22 13 Q-17 18 -13 12 M-23 24 Q-13 26 -11 19 M0 4 Q-10 6 -12 -2 M0 -18 Q-6 -19 -6 -23','var(--line)',2.1);
+    const brain=(x,y,s)=>group(x,y,s,hemi+'<g transform="scale(-1 1)">'+hemi+'</g>');
+    const heart=(x,y,s)=>group(x,y,s,path('M0 22 C-7 16 -31 1 -23 -13 Q-14 -27 0 -13 Q14 -27 23 -13 C31 1 7 16 0 22','var(--line)',2.3)+path('M-22 1 H-9 L-4 -6 L1 8 L6 -1 H21','var(--a)',2.6));
+    const ring=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="var(--dim)" stroke-width=".8"/>';
+    const mirror=s=>s+'<g transform="translate(320 0) scale(-1 1)">'+s+'</g>';
+    const outlines=mirror(path('M160 91 C127 91 117 121 124 148 Q124 157 134 168 L133 185 C127 201 80 198 70 216 Q60 231 60 276 M87 237 Q94 260 93 289','var(--dim)',1.5));
+    const shoulders=mirror(path('M160 164 V250 M160 177 Q149 200 115 209 Q91 213 81 226 L73 262 M116 209 L100 230 L102 257 M82 226 L76 212 M160 209 L134 228 L117 264 M134 228 L119 223 M160 233 L138 260','var(--dim)',1.35)+dot(73,262,2.3)+dot(102,257)+dot(117,264)+dot(138,260)+dot(119,223));
+    const profile=path('M86 297 C87 267 136 261 140 239 L140 217 C132 201 110 191 110 154 C110 105 151 82 190 97 Q223 109 222 147 L235 169 Q237 172 225 175 L225 182 L220 185 L224 190 L220 194 Q224 214 208 213 L190 211 L191 238 C196 254 224 259 236 275 L238 297 M208 150 Q213 153 218 150 M137 166 Q124 150 122 165 Q122 180 137 185','var(--line)',1.6);
+    const pulse=(x,y,c,delay=0)=>group(x,y,1,dot(0,0,3,c)+
+        '<circle fill="none" stroke="'+c+'" r="7" opacity=".6">'+motion(
+            '<animate attributeName="r" values="4;19;19" dur="1.6s" begin="'+delay+'s" repeatCount="indefinite"/>'+
+            '<animate attributeName="opacity" values=".95;0;0" dur="1.6s" begin="'+delay+'s" repeatCount="indefinite"/>')+'</circle>');
+    function signal(d,c,delay=0,duration=2.2) {
+        const timing=' dur="'+duration+'s" begin="'+delay+'s" repeatCount="indefinite"';
+        return path(d,c,1.65,'opacity=".58"')+motion('<g opacity="0">'+
+            '<animateMotion path="'+d+'" keyPoints="0;1;1" keyTimes="0;.64;1" calcMode="linear"'+timing+'/>'+
+            '<animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.06;.58;.7;1"'+timing+'/>'+
+            dot(0,0,10,c).replace('fill=','opacity=".17" fill=')+dot(0,0,4.6,c)+dot(0,0,1.6,'var(--bg)')+'</g>');
+    }
+    const person=(x,y,s=1)=>group(x,y,s,
+        '<circle cy="-26" r="14" stroke="var(--line)" stroke-width="2" fill="var(--bg)"/>'+
+        path('M-31 37 V25 Q-31 -3 0 -3 Q31 -3 31 25 V37 M-18 37 V22 M18 37 V22',ink,2));
+    const pair=(up,down)=>signal(up,gold,-.28)+signal(down,mint,-1.38);
+    const orbit=()=>Array.from({length:6},(_,i)=>{
+        const angle=i*Math.PI/3,x=160+92*Math.sin(angle),y=195-92*Math.cos(angle);
+        return person(x,y,.57)+pulse(x,y+8,i%2?mint:gold,i*.1);
+    }).join('');
+    const echo=(x,start)=>group(x,195,.87,person(0,0)+heart(0,16,.36)+
+        '<circle cy="16" fill="none" stroke="var(--a)" r="18" opacity=".3">'+motion(
+        '<animate attributeName="r" dur="3.2s" values="'+start+';14;34;14;34;14;'+start+'" repeatCount="indefinite"/>'+
+        '<animate attributeName="opacity" dur="3.2s" values=".3;.9;0;.9;0;.9;.3" repeatCount="indefinite"/>')+'</circle>');
+    function learning(){
+        const head=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="2"/>'+dot(x+r*.45,y,1.5);
+        const baby=head(48,217,13)+path('M44 230 Q29 254 48 258 L66 258 L60 247 M44 235 L55 242 L68 237',ink,2.6)+ring(81,246,11);
+        const child=head(128,179,14)+path('M127 193 L127 229 L116 257 M127 229 L138 257 M127 202 L145 211 L165 192 M127 202 L111 223',ink,2.6)
+            +path('M167 191 Q182 176 184 156 M158 178 L177 165 L190 174 L210 162 L198 123 L170 135Z M177 165 L198 123 M170 135 L210 162',muted,1.5);
+        const adult=head(235,130,17)+path('M234 147 L232 204 L221 257 M232 204 L247 257 M234 163 L251 184 L269 175',ink,2.6)
+            +path('M248 158 L267 165 L287 155 V174 L267 183 L248 176Z M267 165 V183',mint,2);
+        return path('M24 259 H282',muted,1)+baby+child+adult+
+            signal('M81 246 Q81 212 48 213',gold,-.1,2.4)+signal('M198 123 Q134 107 128 175',gold,-1.7,2.4)+
+            signal('M268 164 Q267 115 235 124',gold,-.9,2.4)+path('M48 208 Q78 156 119 169 M140 170 Q151 94 219 118',mint,1.3,'stroke-dasharray="3 6"');
+    }
+    function travel(d,c,begin,end) {
+        const at=[0,begin,end,1].join(';');
+        const dur=' dur="4.8s" repeatCount="indefinite"';
+        return motion('<g opacity="0"><animateMotion path="'+d+'" keyPoints="0;0;1;1" keyTimes="'+at+'" calcMode="linear"'+dur+'/>'+
+           '<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="'+[0,begin,begin+.012,end-.004,end+.014,1].join(';')+'"'+dur+'/>'+
+           dot(0,0,11,c).replace('fill=','opacity=".18" fill=')+dot(0,0,5,c)+dot(0,0,1.7,'var(--bg)')+'</g>');
+    }
+    function perspective(){
+        const dur=' dur="4.8s" repeatCount="indefinite"';
+        function layer(i){
+            const w=67-i*6, y=264-i*23;
+            const face=(d,c,opacity)=>'<path d="'+d+'" stroke="var(--a)" stroke-width="1.6" fill="'+c+'" fill-opacity="'+opacity+'"/>';
+            return group(160,y,1,
+                face('M-'+w+' 0 L0 23 L0 38 L-'+w+' 15Z',gold,.32)+
+                face('M'+w+' 0 L0 23 L0 38 L'+w+' 15Z',gold,.13)+
+                face('M-'+w+' 0 L0 -23 L'+w+' 0 L0 23Z','var(--bg)',1)+
+                face('M-'+w+' 0 L0 -23 L'+w+' 0 L0 23Z',gold,.12+i*.045));
+        }
+        const eye=path('M-36 0 Q0 -38 36 0 Q0 38 -36 0Z',ink,2.5)+
+            '<circle r="13" stroke="var(--b)" stroke-width="2" fill="none"/>'+dot(0,0,6,mint)+dot(3,-3,2,'var(--bg)')+
+            path('M0 -27 V-35 M-20 -22 L-24 -29 M20 -22 L24 -29',gold,2);
+        let art=layer(0)+layer(1);
+        for(let i=0;i<3;i++){
+            const t=i*.30, y=186-i*23, top=218-i*23;
+            const d='M225 267 C302 220 266 '+y+' 160 '+y+' C47 '+y+' 55 '+(top+32)+' 160 '+top;
+            const times=[0,t+.005,t+.055,t+.22,t+.26,1].join(';');
+            art+='<g opacity="0">'+motion('<animate attributeName="opacity" values="0;0;.56;.56;0;0" keyTimes="'+times+'"'+dur+'/>')+path(d,mint,1.4,'stroke-dasharray="3 6"')+'</g>';
+            art+=travel(d,mint,t+.01,t+.225);
+            art+='<g>'+motion('<animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;'+(t+.217)+';'+(t+.26)+';.925;1"'+dur+'/>'+
+                '<animateTransform attributeName="transform" type="translate" values="0 13;0 13;0 0;0 0" keyTimes="0;'+(t+.217)+';'+(t+.29)+';1"'+dur+'/>')+layer(i+2)+'</g>';
+        }
+        return art+'<g>'+motion('<animateTransform attributeName="transform" type="translate" values="0 69;0 69;0 46;0 46;0 23;0 23;0 0;0 0;0 69" keyTimes="0;.17;.25;.47;.55;.77;.85;.925;1"'+dur+'/>')+group(160,117,1,eye)+'</g>';
+    }
+
+    function step(){
+        const arm='M112 156 L128 186 L151 209', raised='M112 156 L152 164 L185 161';
+        const lift='M112 156 L119 193 L151 161';
+        const timing=' dur="4.8s" keyTimes="0;.46;.59;.72;.8;.88;.98;1" repeatCount="indefinite"';
+        const person=path('M111 146 L108 205 L87 267 M108 205 L141 232 L151 267 M81 267 H98 M149 267 H163 M111 156 L84 179 L78 211',ink,3)+
+            '<circle cx="113" cy="127" r="18" fill="none" stroke="var(--line)" stroke-width="2.5"/>'+dot(122,127,2)+
+            '<path fill="none" stroke="var(--line)" stroke-width="3" d="'+arm+'">'+motion('<animate attributeName="d" values="'+[arm,arm,lift,raised,raised,lift,arm,arm].join(';')+'"'+timing+'/>')+'</path>';
+        const bag='<g>'+motion('<animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -48;34 -48;34 -48;0 -48;0 0;0 0"'+timing+'/>')+
+            '<rect x="129" y="219" width="51" height="36" rx="5" fill="var(--bg)" stroke="var(--a)" stroke-width="2.5"/>'+
+            path('M143 219 V210 H160 V219 M140 220 V254 M169 220 V254',gold,2)+'</g>';
+        const seen='M190 222 Q212 131 122 127';
+        const respond='M122 127 Q114 116 105 124 Q102 132 111 146 L112 156 L128 186 L151 209';
+        return path('M47 269 H190 V222 H274',muted,2.5)+person+bag+
+            path(seen,muted,1.4,'stroke-dasharray="3 5"')+dot(190,222,3.5,gold)+
+            travel(seen,gold,.015,.22)+travel(respond,mint,.22,.45);
+    }
+
+    function exposure(){
+        const main='M33 195 H129 L159 172 L195 205 L232 175 L262 194';
+        const upper='M50 124 C101 124 93 162 129 162 L161 137 L188 148';
+        const lower='M50 266 C105 266 90 227 144 227 L177 246 L207 231';
+        const dur=' dur="4.8s" repeatCount="indefinite"';
+        const keys=' keyTimes="0;.13;.22;.40;.49;.67;.76;.92;1"';
+        const goldLine='<path d="'+main+'" fill="none" stroke="var(--a)" stroke-width="3">'+motion(
+            '<animate attributeName="stroke-width" values="1;1;2;2;3;3;5;5;1"'+keys+dur+'/>'+
+            '<animate attributeName="opacity" values=".28;.28;.48;.48;.76;.76;1;1;.28"'+keys+dur+'/>')+'</path>';
+        return '<g opacity=".55">'+brain(195,194,2.1)+'</g>'+
+        path(upper,mint,1.35,'opacity=".42"')+path(lower,mint,1.35,'opacity=".42"')+
+        path('M44 130 L50 118 L56 130Z',mint,2)+path('M44 260 H56 V272 H44Z',mint,2)+dot(33,195,5,gold)+
+        goldLine+[[129,195],[159,172],[195,205],[232,175],[262,194]].map(([x,y])=>dot(x,y,4.5,gold)+dot(x,y,2,'var(--bg)')).join('')+
+        travel(upper,mint,.045,.25)+travel(lower,mint,.32,.50)+
+        [.015,.285,.555].map(t=>travel(main,gold,t,t+.245)).join('')+
+        '<circle cx="262" cy="194" r="7" fill="none" stroke="var(--a)">'+motion(
+            '<animate attributeName="r" values="4;4;14;4;4;19;4;4;26;4" keyTimes="0;.26;.34;.35;.53;.61;.62;.80;.96;1"'+dur+'/>'+
+            '<animate attributeName="opacity" values="0;1;0;0;1;0;0;1;0;0" keyTimes="0;.26;.34;.35;.53;.61;.62;.80;.96;1"'+dur+'/>')+'</circle>';
+    }
+    function circles(){
+        const dur=' dur="4.8s" repeatCount="indefinite"';
+        const keys=' keyTimes="0;.42;.56;.78;.92;1"';
+        const sides=[[83,10,32,8],[236,26,52,6]];
+        let surround='',centres='';
+        for(const [x,r,radius,count] of sides){
+            for(let i=0;i<count;i++){
+                const a=2*Math.PI*i/count+Math.PI/2;
+                surround+=dot(x+radius*Math.cos(a),195+radius*Math.sin(a),r,mint);
+            }
+            centres+=dot(x,195,17,gold);
+        }
+        return '<g opacity=".75">'+motion('<animate attributeName="opacity" values=".75;.75;0;0;.75;.75"'+keys+dur+'/>')+surround+'</g>'+
+           '<g opacity="0">'+motion('<animate attributeName="opacity" values="0;0;1;1;0;0"'+keys+dur+'/>')+
+           path('M56 178 H263 M56 212 H263',ink,1.5,'stroke-dasharray="4 4"')+'</g>'+centres;
+    }
+    // Soon et al. (2008), doi:10.1038/nn.2112. The early signal is predictive, not a fixed decision.
+    function choice(){
+        const left='M160 164 V185 Q160 200 141 200 H106 Q87 200 87 221 V245';
+        const right='M160 164 V185 Q160 200 179 200 H214 Q233 200 233 221 V245';
+        const key=(x,side,delay)=>group(x,253,1,
+            '<circle r="26" fill="none" stroke="var(--dim)" stroke-width="2"/>'+
+            '<circle r="25" opacity="0" fill="var(--b)">'+motion(
+                '<animate attributeName="opacity" values="0;0;.42;0;0" keyTimes="0;.34;.38;.47;1" dur="4.8s" begin="'+delay+'s" repeatCount="indefinite"/>')+'</circle>'+
+            '<g transform="scale('+side+' 1)">'+path('M-11 0 H11 M2 -9 L11 0 L2 9',ink,2.4)+'</g>');
+        return brain(160,131,1.03)+path(left,muted,2)+path(right,muted,2)+
+            key(87,-1,0)+key(233,1,-2.4)+
+            travel('M146 121 Q160 130 160 164 '+left.slice(8),gold,.01,.34)+
+            travel('M174 121 Q160 130 160 164 '+right.slice(8),gold,.51,.84);
+    }
+    const scenes=[
+        ['Nerve paths',()=>outlines+shoulders+brain(160,129,.78)+pair('M73 262 L81 226 Q91 213 115 209 Q147 200 154 179 L154 153 Q129 139 145 118','M177 115 Q195 140 166 154 L166 181 Q179 201 205 209 L220 230 L218 257')],
+        ['Mind in motion',()=>profile+brain(166,140,1.04)+heart(176,268,.77)+path('M165 169 Q150 198 163 224 L176 245 M152 187 Q136 205 111 199 M155 212 Q140 240 125 247 M187 224 L211 236',muted,1.2)+pair('M161 269 Q125 258 144 209 Q151 190 141 162 Q120 124 163 110','M179 110 Q209 119 192 156 C156 183 167 221 187 240 Q202 254 193 269')],
+        ['In sync',()=>[0,1,2].map(i=>{
+            const dx=[-24,0,24][i];
+            return '<g>'+motion('<animateTransform attributeName="transform" type="translate" values="'+dx+' 0;0 0;0 0;'+dx+' 0" keyTimes="0;.3;.82;1" dur="3.2s" repeatCount="indefinite"/>')+echo(90+i*70,[12,42,26][i])+'</g>';
+        }).join('')+signal('M66 263 Q160 293 254 263',mint,-.3,3.2)],
+        ['Inner circle',()=>ring(160,195,71)+orbit()+brain(160,195,1.06)+pair('M160 124 A71 71 0 1 1 159.9 124','M160 266 A71 71 0 1 1 160.1 266')],
+        ['Lifelong learning',learning],
+        ['Clearing the step',step],
+        ['Tower of understanding',perspective],
+        ['Illusion',circles],['Exposure',exposure],['Early signals',choice]
+    ];
+    const captions=[
+        "Your brain uses signals from your body and surroundings to make sense of what’s happening.",
+        "What you feel shapes how you move. Moving changes how you feel.",
+        "The people around us can shape our rhythm, energy and motivation.",
+        "Your brain learns from the people you spend time with.",
+        "At every age, you learn by exploring the world around you.",
+        "You cannot isolate a human from their environment.",
+        "What you know shapes how you interpret each experience. Each experience adds to what you know.",
+        "Free will is an illusion.",
+        "The data you’re exposed to conditions you and teaches you what to expect next.",
+        "Brain activity can hint at a simple choice up to 10 seconds before you’re aware of it."
+    ];
+    const index=Math.floor(Math.random()*scenes.length);
+    const scene=scenes[index];
+    document.getElementById('balance-signal-caption').textContent=captions[index];
+    svg.dataset.scene=scene[0];
+    svg.innerHTML='<g stroke-linejoin="round" stroke-linecap="round">'+scene[1]()+'</g>';
+})();
+</script>
 <!-- Capture startup errors before the app scripts execute. -->
 <script src="/lib/telemetry-privacy.js?v=1"></script>
 <script src="js/dashboard/pbb-app-telemetry.js?v=7-app-insights"></script>
-<script async src="js/dashboard/pbb-startup-quiz.js?v=3-perfect-xp"></script>
-
 <script src="js/dashboard/pbb-startup-shell.js?v=5-optional-cards" defer></script>
 <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&amp;family=Outfit:wght@400;600;700;900&amp;display=swap" rel="stylesheet"/>
 <script>
@@ -3248,7 +3347,7 @@ if (window._pbbIsIOSSafari) {
     function _doLoadScript3() {
         if(window._crumb)window._crumb('script3_loading');
         var s = document.createElement('script');
-    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=72-account-return';
+    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=74-loading-signals';
         document.head.appendChild(s);
     }
     if (window._pbbAuthIsReady) {
@@ -3259,7 +3358,7 @@ if (window._pbbIsIOSSafari) {
         }, { once: true });
     }
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=72-account-return"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=74-loading-signals"><\/script>');
 }
 </script>
 
@@ -18208,7 +18307,6 @@ window.endFeatureTour = function(skipped){
 
   allFeatures.push({ id:'six-prepared-meal-weeks-v1', tab:'meals', sel:'#browse-plans-pill', title:'Six weeks of meals, ready to open', body:'Open your meal plan to browse all six weeks. Each week keeps the five-meal rhythm, with different recipes, photos and a shopping list matched to your portions. Your plan moves to the next week automatically and repeats after week six.' });
 
-  allFeatures.push({ id:'startup-quiz-v1', tab:'learning', sel:'.bottom-nav [aria-label="Course"]', title:'Five while you wait', body:'When Balance opens, try five quick true or false questions from your Course. Tap an answer while the app loads and see your score before it opens.' });
 
   var revealIdx = 0;
   var revealSteps = [];
