@@ -1235,7 +1235,6 @@ window.addEventListener('load', function() {
             <div class="profile-icon" onclick="switchAppTab('profile', this)">S</div>
         </div>
     </div>
-    <p id="coach-plan-note" hidden style="margin:16px;padding:16px;border:1px solid var(--quiz-line);border-radius:16px;line-height:1.5;background:var(--quiz-card);color:var(--quiz-ink)">You’re all set. Shannon is preparing your workouts. You can message him in Inbox while you wait.</p>
     <script>
     (function() {
         function firstNameFrom(value) {
@@ -2257,7 +2256,7 @@ document.write('<script src="js/dashboard/pbb-deferred-weeklygoals.js?v=39-todo"
     document.write('<script src="lib/learn-weekly-actions.js?v=retired-20261008"><\/script>');
     document.write('<script src="lib/learn-action-review.js?v=retired-20261008"><\/script>');
     document.write('<script src="js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff&entry=2"><\/script>');
-    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=3"><\/script>');
+    document.write('<script src="js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=4"><\/script>');
     document.write('<script src="js/dashboard/pbb-weekly-checkin-preview.js?v=42-pt-terms"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
@@ -2269,7 +2268,7 @@ window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-weeklygoals.js?v=39-tod
     window._pbbDeferredQueue.push('lib/learn-weekly-actions.js?v=retired-20261008');
     window._pbbDeferredQueue.push('lib/learn-action-review.js?v=retired-20261008');
     window._pbbDeferredQueue.push('js/dashboard/pbb-social-journey.js?v=coached-month-v1-20261023-lesson-handoff&entry=2');
-    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=3');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-next-obvious-steps.js?v=20261228-weekly-goals&entry=4');
     window._pbbDeferredQueue.push('js/dashboard/pbb-weekly-checkin-preview.js?v=42-pt-terms');
 }
 </script>
@@ -13305,7 +13304,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=5&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=6&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13347,7 +13346,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=5&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=6&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13366,7 +13365,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=5"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=6"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">

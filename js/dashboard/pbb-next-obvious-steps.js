@@ -1693,6 +1693,9 @@
       '.next-steps-note{font-size:.74rem;color:#64748b;font-weight:800;white-space:nowrap;}',
       '.next-steps-test-toggle{border:1px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:999px;padding:7px 9px;font-size:.66rem;font-weight:950;font-family:inherit;cursor:pointer;white-space:nowrap;}',
       '.next-steps-test-toggle.active{border-color:#0f766e;background:#ecfdf5;color:#0f766e;}',
+      '#coach-plan-note{display:flex;align-items:flex-start;gap:6px;padding:10px 4px 10px 14px;margin:10px;border-radius:12px;background:#e6f6f1;color:#153e37;font-size:14px;line-height:1.45;}',
+      'html[data-pbb-theme="dark"] #coach-plan-note{background:#183833;color:#e6f6f1;}',
+      '#coach-plan-note button{flex:0 0 44px;height:44px;margin-top:-6px;padding:0;background:transparent;border:none;color:inherit;font:24px/1 sans-serif;cursor:pointer;}',
       '.next-steps-list{display:grid;gap:8px;padding:11px;}',
       '.next-step-action{width:100%;border:1px solid #e5e7eb;background:#fff;color:#0f172a;border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:11px;text-align:left;font-family:inherit;cursor:pointer;box-shadow:0 6px 14px rgba(15,23,42,.05);}',
       '.next-step-action:active{transform:scale(.99);}',
@@ -1714,6 +1717,47 @@
       '@media (max-width:380px){.next-steps-head{align-items:flex-start;flex-direction:column;gap:5px}.next-steps-note{white-space:normal}.next-step-cta{display:none}}'
     ].join('');
     document.head.appendChild(style);
+  }
+
+  // Informational only. Never add this notice to tasks, completion or XP.
+  let planCheck;
+  const dismissedPlanNotes = new Set();
+  const planNoteKey = id => 'pbb_first_coach_plan_dismissed:' + id;
+
+  function coachPlanNote() {
+    const user = window.currentUser;
+    const profile = window.userProfile;
+    const flow = window.BalanceOnboardingProgress;
+    const starter = window.BalanceFreeStarter;
+    if (!user?.id || user.id === '00a6605e-8edb-4917-85ba-24a23f179059' ||
+        window.guestMode || window.isAdminViewing || window._pbbAuthGuardPending ||
+        user.is_anonymous || isPreviewEligible() || !window.supabaseClient ||
+        profile?.id !== user.id || profile.is_test_account || profile.is_transferred_client ||
+        profile.onboarding_complete || profile.workout_calendar ||
+        starter?.supportOnly?.() || starter?.selfSetup?.() ||
+        !(flow?.isCoachGuidedMember?.() || starter?.coachAssigned?.()) ||
+        !flow?.awaitingWorkout?.() || window.activeCustomProgramCache?.user_id === user.id) {
+      planCheck = null;
+      return '';
+    }
+    if (dismissedPlanNotes.has(user.id)) return '';
+    try { if (localStorage.getItem(planNoteKey(user.id))) return ''; } catch (_) {}
+
+    // An empty active cache is also possible on startup, on errors and after
+    // a previous program ended. Confirm the absence of any program first.
+    if (planCheck?.owner !== user.id) {
+      const check = planCheck = { owner: user.id, empty: false };
+      window.supabaseClient.from('custom_workout_programs').select('id')
+        .eq('user_id', user.id).limit(1).then(({ data, error }) => {
+          if (planCheck !== check || error || !Array.isArray(data) || data.length) return;
+          check.empty = true;
+          render();
+        }).catch(() => { /* Keep hidden when program history is unavailable. */ });
+    }
+    if (!planCheck.empty) return '';
+    return '<div id="coach-plan-note" role="note">' +
+      '<span>Shannon is preparing your first workout plan. You can message him in Inbox while you wait.</span>' +
+      '<button type="button" data-dismiss-coach-plan aria-label="Dismiss workout plan update">×</button></div>';
   }
 
   function render() {
@@ -1747,7 +1791,8 @@
     }
     var showAll = isShowAllEnabled();
     var complete = hasCompletedDay();
-    if (!suggestions.length) {
+    const planNote = coachPlanNote();
+    if (!suggestions.length && (!planNote || complete)) {
       if (!complete) {
         card.style.display = 'none';
         card.innerHTML = '';
@@ -1766,6 +1811,7 @@
               '<div class="next-steps-note">', unified ? 'Today' : (dailyState.awarded ? '10 XP banked' : '+10 XP'), '</div>',
             '</div>',
           '</div>',
+          planNote,
           '<div class="next-steps-complete">',
             '<div class="next-steps-complete-icon">XP</div>',
             '<div class="next-steps-complete-copy"><strong>Come back tomorrow.</strong><span>', dailyState.awarded ? 'All clear for today. Your 10 XP reward has been added.' : 'All clear for today. Your 10 XP reward is being added.', '</span></div>',
@@ -1789,6 +1835,7 @@
             '<div class="next-steps-note">', guidedSetup ? 'One step at a time' : 'Today', '</div>',
           '</div>',
         '</div>',
+        planNote,
         '<div class="next-steps-list">',
           suggestions.map(function(action){
             if (action.id === 'steps') {
@@ -1827,6 +1874,17 @@
   }
 
   function handleClick(event) {
+    if (event.target?.closest?.('[data-dismiss-coach-plan]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = planCheck?.owner;
+      if (id && id === window.currentUser?.id) {
+        dismissedPlanNotes.add(id);
+        try { localStorage.setItem(planNoteKey(id), '1'); } catch (_) {}
+      }
+      render();
+      return;
+    }
     var toggle = event.target && event.target.closest ? event.target.closest('[data-next-steps-test-toggle]') : null;
     if (toggle) {
       event.preventDefault();
@@ -1883,6 +1941,12 @@
     ensureLearningSystemLoaded: ensureLearningSystemLoaded,
     openFoundationsCourseOverview: openFoundationsCourseOverview,
     refresh: render,
+    programChanged: function(program) {
+      if (program && planCheck) {
+        planCheck = null;
+        render();
+      }
+    },
     isPreviewEligible: isPreviewEligible,
     isMemberEligible: isMemberEligible,
     getSuggestions: pickSuggestions,

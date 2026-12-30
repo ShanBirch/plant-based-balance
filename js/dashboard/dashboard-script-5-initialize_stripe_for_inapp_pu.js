@@ -2135,10 +2135,7 @@ function applyScheduleProgram(version, program) {
     if (version < appliedProgramVersion) return;
     appliedProgramVersion = version;
     window.activeCustomProgramCache = program;
-    if (typeof document !== 'undefined' && window.BalanceOnboardingProgress?.coachManaged?.()) {
-        const home = document.getElementById('coach-plan-note');
-        if (home) home.hidden = !window.BalanceOnboardingProgress.awaitingWorkout() || !!window.BalanceFreeStarter?.supportOnly?.();
-    }
+    window.pbbNextSteps?.programChanged?.(program);
 }
 
 async function initCalendarView() {
@@ -10730,8 +10727,7 @@ function enterCoachPreparedDashboard() {
     if (!window.isAdminViewing && !window.BalanceOnboardingProgress?.isCoachPreparedMember()) return false;
     if (window.BalanceOnboardingProgress?.coachManaged?.()) {
         if (window.BalanceOnboardingProgress.awaitingWorkout() && typeof renderWeeklyCalendar === 'function') renderWeeklyCalendar();
-        const home = document.getElementById('coach-plan-note');
-        if (home) home.hidden = !window.BalanceOnboardingProgress.awaitingWorkout() || !!window.BalanceFreeStarter?.supportOnly?.();
+        window.pbbNextSteps?.refresh?.();
     }
     // Readiness is navigation, not a completed questionnaire or health consent.
     const modal = document.getElementById('onboarding-wizard');
