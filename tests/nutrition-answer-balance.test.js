@@ -10,6 +10,12 @@ test('Nutrition outside Learn has a mix of true and false answers', () => {
     const lessons = vm.runInNewContext('(' + literal + ')', {
         LEARNING_IMAGES: {}, MUSCLE_IMAGES: {}, GAME_TYPES: {SWIPE_TRUE_FALSE:'tf'}
     });
+    const meal = lessons['fuel-4'].find(l => l.id === 'fuel-4-4');
+    const pairs = meal.games.find(g => g.pairs).pairs;
+    assert.equal(pairs.length, 4);
+    for (const side of ['left','right']) {
+        assert.equal(new Set(pairs.map(p => p[side].trim().toLowerCase())).size, pairs.length);
+    }
     const learn = new Set(curriculum.weeks().flatMap(w => w.lessonIds));
     const questions = Object.values(lessons).flat()
         .filter(l => l.id.startsWith('fuel-') && !learn.has(l.id))
