@@ -120,7 +120,7 @@
         <p aria-live="polite" hidden></p>
         <div id="phone-setup" hidden>
             <p>Download local English recognition to use your phone or headset mic. Audio stays on this device.</p>
-            <button type="button">Enable mic · 45 MB</button>
+            <button type="button">Enable phone mic · 45 MB</button>
         </div>
         <form hidden>
             <input aria-label="Set report" autocomplete="off" placeholder="Tell me how it went" style="width:62%;min-width:0;font:16px system-ui;border:1px solid #ac893a;border-radius:12px;padding:10px;background:transparent">
@@ -186,7 +186,8 @@
     };
     sample.ontoggle = () => { if (!sample.open) stopExample(); };
     let localInput = null;
-    const nativeInput = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+    // Even reading the constructor can terminate Android WebView (Mojo error 123).
+    const nativeInput = () => embeddedAndroid ? null : window.SpeechRecognition || window.webkitSpeechRecognition;
     const defaultInput = () => localInput || nativeInput();
     // The previous opt-in must never boot a large worker on workout entry.
     // Keep that fallback out of the Android WebView pending device validation.
@@ -211,15 +212,24 @@
     function textInput(message) {
         textMode = true;
         fallback.hidden = false;
-        setup.hidden = embeddedAndroid || !!localInput || !navigator.mediaDevices?.getUserMedia;
+        setup.hidden = !navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode;
         try {
             if (!setup.hidden && localStorage.getItem(micSetting)) install.textContent = 'Use phone mic';
         } catch {}
-        show('Text mode · mic off',message);
+        show(setup.hidden ? 'Text mode · mic unavailable' : embeddedAndroid ? 'Ready · mic off' : 'Text mode · mic off',message);
         if (embeddedAndroid) fallback.querySelector('input').placeholder = 'Type your set here';
     }
-    async function enablePhone() {
-        if (embeddedAndroid || !active || !authorized() || !textMode || setup.hidden) return;
+    let micCheck = false;
+    function micStage(step) {
+        if (!embeddedAndroid || !authorized() || !micCheck) return;
+        try { window.trackBalanceActivity?.('coach_mic_stage',{step},{immediate:true}); } catch {}
+        if (step !== 'loading' && step !== 'model_ready') micCheck = false;
+    }
+    async function enablePhone(event) {
+        if (!event.isTrusted || !active || !authorized() || !textMode || setup.hidden) return;
+        micCheck = true;
+        micStage('loading');
+        const prompt = line.hidden || localInput ? '' : line.textContent;
         silence();
         const id = turn;
         setup.hidden = fallback.hidden = true;
@@ -229,13 +239,18 @@
             if (turn !== id || !active || !authorized()) return;
             const input = await module.loadPhoneSpeech();
             if (turn !== id || !active || !authorized()) return;
+            micStage('model_ready');
             localInput = input;
             try { localStorage.setItem(micSetting,'enabled'); } catch {}
             textMode = false;
-            if (valid()) listen(id);
-            else pause();
+            if (!valid()) return pause();
+            if (embeddedAndroid && prompt) say(prompt,!!resting);
+            else listen(id);
         } catch {
-            if (id === turn) textInput('Couldn’t load local speech. Check your connection and try again.');
+            if (id === turn) {
+                micStage('load_failed');
+                textInput('Couldn’t load local speech. Check your connection and try again.');
+            }
         }
     }
     install.onclick = enablePhone;
@@ -328,6 +343,7 @@
         speech = null;
     }
     function pause(reason = 'Paused. Check the current set before resuming.', end = false) {
+        micStage('paused');
         finishTrace();
         sample.hidden = false;
         stopExample();
@@ -338,6 +354,7 @@
         pending = draft = target = null;
         toggle.textContent = end ? 'Voice Coach' : 'Resume';
         stop.hidden = end;
+        if (end && embeddedAndroid) localInput = null;
         setup.hidden = fallback.hidden = true;
         if (end) line.hidden = true;
         show('Mic off',reason);
@@ -435,7 +452,7 @@
             return textInput(message);
         }
         const synth = window.speechSynthesis;
-        const voice = synth?.getVoices().find(v => v.localService && /^en[-_]/i.test(v.lang));
+        const voice = synth?.getVoices?.().find(v => v.localService && /^en[-_]/i.test(v.lang));
         if (!voice) {
             if (pauseAfter) return pause(message);
             if (textMode) return textInput(message);
@@ -471,7 +488,12 @@
         r.processLocally = true;
         r.interimResults = false;
         show('Opening mic');
-        r.onstart = () => { if (id === turn) show(resting ? 'Rest · Listening' : 'Listening'); };
+        r.onstart = () => {
+            if (id !== turn) return;
+            if (!valid() || (embeddedAndroid && !document.hasFocus())) return pause();
+            micStage('listening');
+            show(resting ? 'Rest · Listening' : 'Listening');
+        };
         // Leave the music up while lifting. Lower it during speech capture.
         r.onspeechstart = () => { if (id === turn) duck(true); };
         r.onspeechend = () => { if (id === turn) restoreSoon(); };
@@ -486,6 +508,11 @@
             if (e.error === 'language-not-supported' || e.error === 'service-not-allowed') {
                 silence();
                 return textInput();
+            }
+            if (embeddedAndroid && localInput && ['not-allowed','audio-capture'].includes(e.error)) {
+                silence();
+                micStage(e.error === 'not-allowed' ? 'permission_denied' : 'capture_failed');
+                return textInput(e.error === 'not-allowed' ? 'Allow microphone access in Android settings for Balance, then try again.' : 'Mic unavailable. Check the audio connection and try again.');
             }
             if (e.error === 'audio-capture') return pause('Mic unavailable. Check Balance microphone access and tap Resume.');
             if (e.error === 'no-speech' && !draft) return retry(id);
@@ -775,7 +802,7 @@
         stage('begin');
         stopExample();
         sample.hidden = true;
-        const R = embeddedAndroid ? null : defaultInput();
+        const R = defaultInput();
         textMode = !R?.prototype || !('processLocally' in R.prototype);
         active = true;
         toggle.textContent = 'Pause';
@@ -843,10 +870,18 @@
             timeout = setTimeout(() => { if (ready === turn && active) advance(restCard); },350);
         }
     });
-    function interrupt() { if (request) stopExample(); if (active) pause('Interrupted. Check your audio and set, then resume.'); }
+    function interrupt(event) {
+        // Android's permission dialog can blur the window before a stream exists.
+        // Still pause on backgrounding, late callbacks and every active capture.
+        if (event?.type === 'blur' && embeddedAndroid && recognition && !recognition.stream && !document.hidden) return;
+        if (request) stopExample();
+        if (active) pause('Interrupted. Check your audio and set, then resume.');
+    }
     for (const event of ['pagehide','blur','offline']) window.addEventListener(event,interrupt);
     document.addEventListener('visibilitychange',interrupt);
-    if (!embeddedAndroid) navigator.mediaDevices?.addEventListener('devicechange',interrupt);
+    navigator.mediaDevices?.addEventListener('devicechange',() => {
+        if (!embeddedAndroid || recognition?.stream) interrupt();
+    });
     list.addEventListener('input',event => {
         if (event.isTrusted) skipped.delete(event.target.closest('.set-wrapper'));
         if (target || resting) interrupt();

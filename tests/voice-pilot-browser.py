@@ -43,11 +43,11 @@ function renderWorkoutExercises(){
  document.querySelector('#workout-exercises-list').replaceChildren(card);
 }
 """ + part('function getWorkoutRestSeconds(', 'function addWorkoutSet(') + part('let _restTimerInterval =','// Rest timer is started manually') + part('function startPreviousWorkout(', '// Render workout exercises with delete buttons') + """
-if(mode==='webview'){
+if(mode==='webview'||mode==='mic'){
  window.NativePermissions={};
  window.stages=[];
  window.trackBalanceActivity=(type,data)=>stages.push([type,data]);
- for(const name of ['SpeechRecognition','speechSynthesis','webkitSpeechRecognition']){
+ for(const name of ['SpeechRecognition','webkitSpeechRecognition']){
    Object.defineProperty(window,name,{get(){throw Error('Unexpected speech API access')}});
  }
 }
@@ -58,7 +58,7 @@ if(mode==='voice'){
  start(){window.rec=this;this.onstart()} abort(){}};
  window.answer=text=>{const old=rec;const e={results:[Object.assign([{transcript:text}],{isFinal:true})]};old.onresult(e);old.onresult(e)};
 }else{
- window.SpeechRecognition=window.webkitSpeechRecognition=undefined;
+ if(!window.NativePermissions)window.SpeechRecognition=window.webkitSpeechRecognition=undefined;
  Object.defineProperty(window,'speechSynthesis',{value:undefined});
 }
 </script><script src="/js/dashboard/pbb-workout-swipe-player.js"></script>"""
@@ -125,8 +125,8 @@ with sync_playwright() as pw:
                 p.touchscreen.tap(x,y)
                 p.evaluate("document.querySelector('[data-coach-stop]').click()")
                 expect(start).to_have_text('Pause')
-                expect(panel.locator('strong')).to_have_text('Text mode · mic off')
-                expect(panel.locator('#phone-setup')).to_be_hidden()
+                expect(panel.locator('strong')).to_have_text('Ready · mic off')
+                expect(panel.locator('#phone-setup')).to_be_visible()
                 assert not any('workout-phone-mic' in url or 'vosk' in url for url in requests)
                 assert p.evaluate("([x,y])=>document.elementFromPoint(x,y)?.hasAttribute('data-coach-toggle')",[x,y])
                 stop.tap()
@@ -152,19 +152,27 @@ with sync_playwright() as pw:
             p.evaluate('''() => {
                 const md=navigator.mediaDevices, get=md.getUserMedia.bind(md);
                 window.tracks=[];
+                window.deny=true;
                 md.getUserMedia=async options=>{
                     if(options.audio.deviceId || options.video)throw Error('Expected default audio only');
+                    if(window.deny)throw new DOMException('Denied','NotAllowedError');
+                    window.dispatchEvent(new Event('blur'));
                     const stream=await get(options);tracks.push(stream.getAudioTracks()[0]);return stream;
                 };
             }''')
             panel.locator('#phone-setup button').click()
             p.wait_for_function("document.querySelector('#balance-talk strong').textContent!=='Loading local speech · mic off'",timeout=50000)
+            expect(panel).to_contain_text('Allow microphone access',timeout=6000)
+            assert p.evaluate('tracks.length===0')
+            p.evaluate('window.deny=false')
+            panel.locator('#phone-setup button').tap()
             expect(panel.locator('strong')).to_have_text('Listening',timeout=6000)
             expect(panel).to_contain_text('9 reps at 20',timeout=17000)
             expect(p.locator('.input-reps').first).to_have_value('')
             panel.get_by_text('Pause',exact=True).click()
             assert p.evaluate("tracks.length>0 && tracks.every(t=>t.readyState==='ended')")
-            print('Local microphone + offline recognition + release PASS')
+            assert p.evaluate("stages.filter(x=>x[0]==='coach_mic_stage').map(x=>x[1].step)") == ['loading','model_ready','permission_denied','loading','model_ready','listening']
+            print('WebView offline recognition, denied permission, retry, release and status PASS')
             continue
         def say(text):
             if mode=='voice':
