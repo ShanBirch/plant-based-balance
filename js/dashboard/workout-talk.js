@@ -101,6 +101,8 @@
     panel.innerHTML = `
         <style>
         #balance-talk {background:#fff9eb;color:#312916;border:1px solid #c49b42;border-radius:18px;padding:10px 14px;margin:10px auto;font:15px/1.45 system-ui;max-width:510px}
+        #balance-talk .coach-controls {display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center;margin-bottom:5px}
+        #balance-talk .coach-controls button {touch-action:manipulation}
         #balance-talk [hidden]{display:none!important}
         #balance-talk * {color:inherit;-webkit-text-fill-color:currentColor}
         #balance-talk button {background:transparent;border:1px solid #ac893a;border-radius:24px;padding:10px 14px;font:600 14px system-ui;min-height:44px;cursor:pointer}
@@ -110,10 +112,12 @@
         #balance-talk [data-live=true] {color:#156344}
         @media(prefers-color-scheme:dark){#balance-talk{background:#302a21;color:#fff6dc}#balance-talk [data-live=true]{color:#91ebbf}#balance-talk button:first-of-type{background:#eaca80;color:#231f18}}
         </style>
+        <div class="coach-controls">
+            <button type="button" data-coach-toggle>Voice Coach</button>
+            <button type="button" data-coach-stop hidden>Stop</button>
+        </div>
         <strong role="status">Mic off</strong>
         <p aria-live="polite" hidden></p>
-        <button type="button">Voice Coach</button>
-        <button type="button" hidden>Stop</button>
         <div id="phone-setup" hidden>
             <p>Download local English recognition to use your phone or headset mic. Audio stays on this device.</p>
             <button type="button">Enable mic · 45 MB</button>
@@ -129,18 +133,24 @@
     let localInput = null;
     const nativeInput = () => window.SpeechRecognition || window.webkitSpeechRecognition;
     const defaultInput = () => localInput || nativeInput();
+    // The previous opt-in must never boot a large worker on workout entry.
+    // Keep that fallback out of the Android WebView pending device validation.
+    const embeddedAndroid = !!window.NativePermissions ||
+        window.Capacitor?.getPlatform?.() === 'android' ||
+        /Android.*; wv\)/i.test(navigator.userAgent);
     const micSetting = 'balance.voice.local.en.v1';
     function textInput(message) {
         textMode = true;
         fallback.hidden = false;
-        setup.hidden = !!localInput || !navigator.mediaDevices?.getUserMedia;
+        setup.hidden = embeddedAndroid || !!localInput || !navigator.mediaDevices?.getUserMedia;
         try {
             if (!setup.hidden && localStorage.getItem(micSetting)) install.textContent = 'Use phone mic';
         } catch {}
         show('Text mode · mic off',message);
+        if (embeddedAndroid) fallback.querySelector('input').placeholder = 'Type your set here';
     }
     async function enablePhone() {
-        if (!active || !authorized() || !textMode) return;
+        if (embeddedAndroid || !active || !authorized() || !textMode || setup.hidden) return;
         silence();
         const id = turn;
         setup.hidden = fallback.hidden = true;
@@ -179,7 +189,8 @@
             panel.remove();
         }
     };
-    const [toggle, stop] = panel.querySelectorAll('button');
+    const toggle = panel.querySelector('[data-coach-toggle]');
+    const stop = panel.querySelector('[data-coach-stop]');
     const status = panel.querySelector('strong'), line = panel.querySelector('p');
     const list = view.querySelector('#workout-exercises-list');
     const skipped = new WeakSet();
@@ -347,6 +358,10 @@
         const id = turn;
         if (!restOnly && !valid()) return pause();
         fallback.hidden = !textMode;
+        if (embeddedAndroid && textMode) {
+            if (pauseAfter) return pause(message);
+            return textInput(message);
+        }
         const synth = window.speechSynthesis;
         const voice = synth?.getVoices().find(v => v.localService && /^en[-_]/i.test(v.lang));
         if (!voice) {
@@ -683,11 +698,10 @@
         readBack();
     }
 
-    function begin(mock) {
+    function begin() {
         if (!authorized()) return;
         const R = defaultInput();
-        textMode = !!mock;
-        if (!R || !('processLocally' in R.prototype)) textMode = true;
+        textMode = !R?.prototype || !('processLocally' in R.prototype);
         active = true;
         toggle.textContent = 'Pause';
         stop.hidden = false;
@@ -695,14 +709,24 @@
         if (resting) return say('Still resting. Ask me for form tips any time.',true);
         cue('Yo, yo! Alright, let’s go. ');
     }
-    toggle.onclick = () => {
+    let lastTap = -Infinity;
+    toggle.onclick = event => {
+        event.stopPropagation();
+        const now = performance.now();
+        if (now - lastTap < 400) return;
+        lastTap = now;
         if (active) return pause();
-        begin(false);
-        if (active && textMode && !localInput) {
-            try { if (localStorage.getItem(micSetting)==='enabled' && !speech) enablePhone(); } catch {}
-        }
+        try { begin(); }
+        catch { pause('Coach couldn’t start. Your workout is unchanged.'); }
     };
-    stop.onclick = () => pause('Stopped. Manual logging is available.',true);
+    stop.onclick = event => {
+        event.stopPropagation();
+        if (!event.isTrusted || stop.hidden || !authorized()) return;
+        pause('',true);
+        line.textContent = '';
+        fallback.reset();
+        lastTap = -Infinity;
+    };
     fallback.onsubmit = e => {
         e.preventDefault();
         const input = fallback.querySelector('input');
@@ -745,5 +769,5 @@
         if (active && ((held && !valid()) || !view.getClientRects().length || (target && !valid()) ||
             (resting && !restCard?.matches('.workout-swipe-active')))) interrupt();
     }).observe(view,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
-    window.speechSynthesis?.getVoices();
+    if (!embeddedAndroid) window.speechSynthesis?.getVoices();
 })();

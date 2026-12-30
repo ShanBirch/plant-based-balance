@@ -43,6 +43,9 @@ function renderWorkoutExercises(){
  document.querySelector('#workout-exercises-list').replaceChildren(card);
 }
 """ + part('function getWorkoutRestSeconds(', 'function addWorkoutSet(') + part('let _restTimerInterval =','// Rest timer is started manually') + part('function startPreviousWorkout(', '// Render workout exercises with delete buttons') + """
+if(mode==='webview'){
+ window.NativePermissions={};
+}
 if(mode==='voice'){
  Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{localService:true,lang:'en-US'}],speak:u=>setTimeout(()=>u.onend(),10),cancel(){}}});
  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
@@ -58,8 +61,9 @@ with sync_playwright() as pw:
     audio = os.environ.get('PILOT_AUDIO_TEST')
     args = ['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+audio+'/sample.wav'] if audio else []
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROME'),args=args)
-    p=browser.new_page(viewport={'width':375,'height':812})
+    p=browser.new_page(viewport={'width':412,'height':915},is_mobile=True,has_touch=True)
     errors=[]
+    p.on('crash',lambda *_: errors.append('renderer crash'))
     p.on('pageerror',lambda e: errors.append(str(e)))
     requests=[]
     def route(r):
@@ -80,7 +84,7 @@ with sync_playwright() as pw:
     p.route('**/*',route)
     if audio:
         p.on('console',lambda m: print(m.type,m.text[:170]) if m.type in ['warning','error'] else None)
-    for mode in (['mic'] if audio else ['other','admin','wrong','denied','mismatch','text','voice']):
+    for mode in (['mic'] if audio else ['other','admin','wrong','denied','mismatch','webview','text','voice']):
         requests.clear()
         p.goto('https://plantbased-balance.org/dashboard.html?'+mode)
         p.evaluate('localStorage.clear()')
@@ -89,7 +93,7 @@ with sync_playwright() as pw:
         else: p.click('#start')
         expect(p.locator('.workout-focus-set-done')).to_have_count(2)
         panel=p.locator('#balance-talk')
-        if mode not in ('text','voice','mic'):
+        if mode not in ('text','voice','mic','webview'):
             p.wait_for_timeout(350)
             expect(panel).to_have_count(0)
             assert not any('workout-talk' in x for x in requests)
@@ -98,7 +102,28 @@ with sync_playwright() as pw:
             continue
         expect(panel).to_be_visible()
         p.screenshot(path='/tmp/voice-entry.png')
-        panel.get_by_text('Voice Coach',exact=True).click()
+        if mode=='webview':
+            p.evaluate("localStorage.setItem('balance.voice.local.en.v1','enabled')")
+            start=panel.locator('[data-coach-toggle]')
+            stop=panel.locator('[data-coach-stop]')
+            box=start.bounding_box()
+            x,y=box['x']+.85*box['width'],box['y']+box['height']/2
+            for i in range(6):
+                p.touchscreen.tap(x,y)
+                p.touchscreen.tap(x,y)
+                p.evaluate("document.querySelector('[data-coach-stop]').click()")
+                expect(start).to_have_text('Pause')
+                expect(panel.locator('strong')).to_have_text('Text mode · mic off')
+                expect(panel.locator('#phone-setup')).to_be_hidden()
+                assert not any('workout-phone-mic' in url or 'vosk' in url for url in requests)
+                assert p.evaluate("([x,y])=>document.elementFromPoint(x,y)?.hasAttribute('data-coach-toggle')",[x,y])
+                stop.tap()
+                expect(start).to_have_text('Voice Coach')
+                expect(panel.locator('p').first).to_be_hidden()
+            expect(p.locator('.input-reps').first).to_have_value('')
+            print('WebView with prior mic opt-in, repeated taps, Stop and restart PASS')
+            continue
+        panel.get_by_text('Voice Coach',exact=True).tap()
         expect(panel).to_contain_text('Grab the 20s')
         if mode=='mic':
             p.evaluate('''() => {

@@ -1300,7 +1300,7 @@
             const result = await response.json();
             if (result.adminPreview !== true || result.userId !== pilotId || epoch !== pilotEpoch || !ownWorkout()) return;
             await import('./workout-language.js?v=owner1');
-            await import('./workout-talk.js?v=owner1');
+            await import('./workout-talk.js?v=owner2');
             if (epoch !== pilotEpoch || !ownWorkout()) return;
             verified = true;
             root.BalanceVoicePilot.open(() => verified && epoch === pilotEpoch && ownWorkout());
