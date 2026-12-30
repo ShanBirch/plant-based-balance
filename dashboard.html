@@ -293,7 +293,7 @@ try {
 <!-- Login Loading Overlay -->
 <div id="login-loading-overlay" class="login-loading-overlay">
     <div class="login-loading-content" role="status" aria-label="Opening Balance">
-        <svg id="balance-signal" viewBox="0 65 320 260" aria-hidden="true"></svg>
+        <img id="balance-signal" width="320" height="260" alt="" aria-hidden="true">
         <div id="balance-signal-caption"></div>
         <div class="login-loading-wordmark">Balance</div>
         <div class="login-loading-progress">
@@ -483,7 +483,27 @@ try {
     const scene=scenes[index];
     document.getElementById('balance-signal-caption').textContent=captions[index];
     svg.dataset.scene=scene[0];
-    svg.innerHTML='<g stroke-linejoin="round" stroke-linecap="round">'+scene[1]()+'</g>';
+    // The inline SVG animation clock waits for the main document load in Chromium.
+    // A self-contained SVG image has its own timeline, with no network request.
+    const palette = getComputedStyle(svg);
+    const colors = {};
+    let art = scene[1]().replace(/var\((--[a-z]+)\)/g, (_, key) =>
+        colors[key] ||= palette.getPropertyValue(key).trim());
+    if (!still) {
+        // Move the entire scene forward together so connected signals stay in order.
+        const offset = [0,0,.24,.18,0,.27,.09,1.86,.2,.24][index];
+        const speed = 1.65;
+        art = art.replace(/<animate(?:Motion|Transform)?\b[^>]*>/g, tag => {
+            const scaled = tag.replace(/dur="([.\d]+)s"/, (_, t) => 'dur="'+(Number(t)/speed).toFixed(4)+'s"');
+            const begin = t => 'begin="'+((Number(t)-offset)/speed).toFixed(4)+'s"';
+            return scaled.includes('begin="')
+                ? scaled.replace(/begin="(-?[.\d]+)s"/, (_, t) => begin(t))
+                : scaled.replace(' dur=', ' '+begin(0)+' dur=');
+        });
+    }
+    const image = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 65 320 260">'+
+        '<g stroke-linejoin="round" stroke-linecap="round">'+art+'</g></svg>';
+    svg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(image);
 })();
 </script>
 <!-- Capture startup errors before the app scripts execute. -->

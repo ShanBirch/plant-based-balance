@@ -148,16 +148,19 @@ test('all ten random launch scenes render inline with and without motion', () =>
             const svg={dataset:{}},caption={};
             const math=Object.create(Math);
             math.random=()=>(n+.5)/10;
-            vm.runInNewContext(source,{Math:math,document:{getElementById:id=>id==='balance-signal'?svg:caption},window:{matchMedia:()=>({matches})}});
+            vm.runInNewContext(source,{Math:math,getComputedStyle:()=>({getPropertyValue:()=>'#123456'}),document:{getElementById:id=>id==='balance-signal'?svg:caption},window:{matchMedia:()=>({matches})}});
             scenes.add(svg.dataset.scene);
             if(n===9) assert.match(caption.textContent,/start making a decision up to 10 seconds/);
             assert.ok(caption.textContent?.length);
             if(n===5) assert.equal(caption.textContent,'You cannot isolate a human from their environment.');
             if(n===7) assert.equal(caption.textContent,'Free will is an illusion.');
             if(n===8) assert.ok(caption.textContent.endsWith('what to expect next.'));
-            assert.match(svg.innerHTML,/<(?:path|circle) /);
-            assert.equal(svg.innerHTML.includes('<animate'),!matches);
-            assert.doesNotMatch(svg.innerHTML,/undefined|NaN|https?:/);
+            assert.ok(svg.src.startsWith('data:image/svg+xml;charset=utf-8,'));
+            const markup=decodeURIComponent(svg.src.split(',')[1]);
+            assert.match(markup,/<(?:path|circle) /);
+            assert.equal(markup.includes('<animate'),!matches);
+            assert.doesNotMatch(markup,/undefined|NaN|var\(|href=|<script/);
+            if(!matches) assert.match(markup,/begin="-/);
         }
     }
     assert.equal(scenes.size,10);
