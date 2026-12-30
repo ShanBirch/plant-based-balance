@@ -176,11 +176,11 @@ export function createTweedCheckout(deps: {
         return json({ checkoutUrl: checkout.url }, 201);
     }
 
-    async function writeCalendarEvent(row: Row) {
-        if (row.calendar_event_id) return;
+    async function writeCalendarEvent(row: Row, replacementId?:string) {
+        if (!replacementId && row.calendar_event_id) return;
         const { token, id } = await deps.calendar();
         if (!token) throw Error("Calendar is disconnected");
-        const eventId = "ba1a" + String(row.id).replaceAll("-", "");
+        const eventId = replacementId || "ba1a" + String(row.id).replaceAll("-", "");
         const endpoint = "https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(id) + "/events";
         const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
         const plan = pickOffer(row.metadata?.tweed_offer) || "intro";
@@ -212,7 +212,7 @@ export function createTweedCheckout(deps: {
                 if (response.status !== 409 || !(await fetch(endpoint + "/" + id, { headers })).ok) throw Error("Tweed calendar event failed");
             }
         }
-        await patch("balance_bookings?id=eq." + row.id, { calendar_event_id: eventId });
+        if (!replacementId) await patch("balance_bookings?id=eq." + row.id, { calendar_event_id: eventId });
     }
 
     function paymentMatches(session: Row, batch: string, checkoutId: string, amount: number, weekly: boolean) {
@@ -308,7 +308,7 @@ export function createTweedCheckout(deps: {
                 await rpc("tweed_weekly_patch_signup", { p_batch: batch, p_patch: { tweed_link_sent_at: payment.tweed_link_sent_at } });
             }
         }
-        await Promise.all(bookings.map(writeCalendarEvent));
+        await Promise.all(bookings.map(row=>writeCalendarEvent(row)));
         await sendOwnerNotice(bookings, batch, offer);
         return { status: "booked", sessions: bookings.map(b => dateLabel(b.starts_at)) };
     }

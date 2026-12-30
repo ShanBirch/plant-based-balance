@@ -2901,6 +2901,8 @@ function coachWorkoutNotice() {
 function renderWeeklyCalendar() {
     const grid = document.getElementById('weekly-calendar');
     if(!grid) return;
+    window.SnapPT?.refresh();
+    window.SnapPT?.extras(!!window.BalanceOnboardingProgress?.awaitingWorkout?.());
     if (window.BalanceOnboardingProgress?.awaitingWorkout?.()) {
         grid.replaceChildren(coachWorkoutNotice());
         return;
@@ -3463,6 +3465,8 @@ function renderWeeklyCalendar() {
             isActivityReplacement = replacement.replacement_workout.type === 'activity';
         }
 
+        const canLog = hasReplacement ? !isActivityReplacement && replacement.replacement_workout.type !== 'rest' : !dayWorkout.isRest;
+        if (window.SnapPT?.renderDay(grid, dayDateStr, canLog ? () => window.openCalendarWorkout(i, dayDateStr) : null)) continue;
         const displayWorkoutHtml = escapeCalendarHtml(displayWorkoutName);
         const coachingTime = window.BalanceFreeStarter?.coached?.() && !dayWorkout.isRest ? WEEKLY_SCHEDULE[i]?.time : '';
         const coachingTimeHtml = coachingTime
@@ -3546,6 +3550,7 @@ window.navigateMonth = function(direction) {
 };
 
 function renderMonthlyCalendar() {
+    window.SnapPT?.refresh();
     const container = document.getElementById('monthly-calendar');
     if (!container) return;
 
@@ -3772,6 +3777,12 @@ function renderMonthlyDayCell(date, today, cycleStart, cycleLen, msPerDay, isBas
         isActivityReplacement = replacement.replacement_workout.type === 'activity';
     }
 
+    const bookedPT = window.SnapPT?.booked(dateStr);
+    if (bookedPT) {
+        workoutLabel = 'PT';
+        hasReplacement = false;
+    }
+
     // Phase indicator HTML - only for females
     const phaseIndicatorHtml = showPhaseIndicator
         ? `<div class="monthly-phase-indicator" style="background: ${isOtherMonth ? '#e2e8f0' : phaseColor}"></div>`
@@ -3782,7 +3793,7 @@ function renderMonthlyDayCell(date, today, cycleStart, cycleLen, msPerDay, isBas
              onclick="openMonthlyDayDetail('${dateStr}')"
              style="${hasReplacement && !isOtherMonth ? `border: 1px solid ${isActivityReplacement ? '#0369a1' : '#f59e0b'};` : ''}">
             <div class="monthly-day-num">${dayNum}</div>
-            <div class="monthly-day-workout" style="white-space: normal; overflow-wrap: anywhere; line-height: 1.35; padding-bottom: 8px;" title="${escapeCalendarHtml(replacement?.replacement_workout?.name || workoutLabel)}">${escapeCalendarHtml(workoutLabel)}</div>
+            <div class="monthly-day-workout" style="white-space: normal; overflow-wrap: anywhere; line-height: 1.35; padding-bottom: 8px;" title="${escapeCalendarHtml(bookedPT ? 'PT with Shannon' : replacement?.replacement_workout?.name || workoutLabel)}">${escapeCalendarHtml(workoutLabel)}</div>
             ${phaseIndicatorHtml}
         </div>
     `;
@@ -3790,6 +3801,7 @@ function renderMonthlyDayCell(date, today, cycleStart, cycleLen, msPerDay, isBas
 
 // Open detail for a specific day from monthly calendar
 window.openMonthlyDayDetail = function(dateStr) {
+    if (window.SnapPT?.monthly(dateStr)) return;
     const date = new Date(`${dateStr}T12:00:00`);
     if (Number.isNaN(date.getTime())) return;
     const today = new Date();

@@ -1,3 +1,4 @@
+import { snapSessions } from './_lib/snap-sessions.mts';
 import { paidStart } from './_lib/paid-coaching-start.mts';
 import { createTweedCheckout } from "./_lib/tweed-checkout.mts";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
@@ -654,7 +655,14 @@ const tweedCheckout = createTweedCheckout({
     slots: async (offer, legacyMain) => readTweedSouthAvailability(await getSettings(), legacyMain ? "legacy_main" : offer),
     calendar: async () => ({ token: await getGoogleAccessToken(), id: (await getSettings()).calendar_id || "primary" }),
 });
-export const reconcileTweedCheckouts = tweedCheckout.recover;
+const snap = snapSessions({
+    store:supabaseRequest, auth:serviceConfig, write:tweedCheckout.writeCalendarEvent,
+    calendar:async()=>({token:await getGoogleAccessToken(),id:(await getSettings()).calendar_id||'primary'}),
+    availability:async minutes=>readTweedSouthAvailability(await getSettings(), minutes===65?'first65':minutes===60?'legacy_main':'full')
+});
+export async function reconcileTweedCheckouts() {
+    await Promise.all([tweedCheckout.recover(),snap.sync()]);
+}
 export async function handleTweedCheckout(req: Request) {
     try {
         if (new URL(req.url).searchParams.get("action") === "weekly") return await tweedCheckout.memberBooking(req);
@@ -1326,6 +1334,7 @@ export default async function handler(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname;
     try {
+        if(req.method==='POST'&&url.searchParams.get('mode')==='snap-sessions') return snap.handle(req);
         if(req.method==='POST'&&url.searchParams.get('mode')==='paid-start'){
             try{
                 return await paidStart(req,getEnv('STRIPE_SECRET_KEY'),supabaseRequest,createBooking,json);
