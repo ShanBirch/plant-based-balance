@@ -1,0 +1,704 @@
+(function () {
+    'use strict';
+
+    const words = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+    const tens = 'x x twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+    function number(s) {
+        if (/^\d+(?:\.\d+)?$/.test(s)) return Number(s);
+        if (words.includes(s)) return words.indexOf(s);
+        const [ten, unit, extra] = s.split(' ');
+        const n = tens.indexOf(ten);
+        if (n >= 2 && !extra && (!unit || words.slice(1, 10).includes(unit)))
+            return n * 10 + (unit ? words.indexOf(unit) : 0);
+        return NaN;
+    }
+
+    function parse(text, last, draft) {
+        const s = text.toLowerCase().replace(/([a-z])-([a-z])/g,'$1 $2').replace(/,/g, ' ').replace(/[.!?]$/, '').trim().replace(/\s+/g, ' ');
+        if (['confirm','cancel','pause','stop','repeat','skip this set'].includes(s)) return s;
+        if (/^(?:let['’]?s |can we |i want to )(?:stop|pause)(?: here| the workout)?$/.test(s)) return 'pause';
+        if (/^(?:done|set done|set complete|finished|i['’]?m done|i finished (?:my|the) set|that['’]?s (?:it|done))$/.test(s)) return 'done';
+        if (/^(?:what did i (?:do|get) (?:last time|last week)|last time)$/.test(s)) return 'history';
+        if (/^(?:what['’]?s (?:the|my) target|what am i aiming for|target)$/.test(s)) return 'goal';
+        if (/^how many (?:sets )?(?:are )?left$/.test(s)) return 'left';
+        if (/^(?:what['’]?s next|what comes next)$/.test(s)) return 'next';
+        if (/^that (?:was|felt) (?:tough|hard|heavy)$/.test(s)) return 'tough';
+        const full = s.match(/^(?:(?:set )?done )?(?:got |i got |i did )?(.+?)(?: reps?)? (?:at|@) (.+?)\s*(?:kg|kgs|kilos?|kilograms?)$/);
+        const same = s.match(/^same weight (.+?)(?: reps?)?$/);
+        const edit = s.match(/^actually (.+?)(?: reps?)?$/);
+        if (!full && !same && !edit) return null;
+        const reps = number((full || same || edit)[1]);
+        const kg = full ? number(full[2]) : same ? last : draft?.kg;
+        if (!Number.isInteger(reps) || reps < 1 || reps > 100 || !Number.isFinite(kg) || kg < 0 || kg > 500) return null;
+        return { reps, kg };
+    }
+    function historyFor(summary, index, today = new Date()) {
+        const entry = summary?.sets?.find(item => Number(item.set) === index + 1);
+        if (!entry || !/^[1-9]\d*$/.test(entry.reps) || !/^\d+(\.\d+)?$/.test(entry.kg) || +entry.kg === 0) return null;
+        const date = String(summary.date).slice(0,10);
+        const now = Date.UTC(today.getFullYear(),today.getMonth(),today.getDate());
+        const days = (now - Date.parse(date + 'T00:00:00Z')) / 86400000;
+        const when = days === 7 ? 'Last week' : 'Last time';
+        return {kg:+entry.kg, reps:+entry.reps, line:when + ' you got ' + entry.reps + ' reps at ' + entry.kg + ' kilos.'};
+    }
+
+    function feedback(result, history) {
+        if (history && result.kg === history.kg) {
+            const gain = result.reps - history.reps;
+            if (gain > 0) return gain === 1 ? 'One more rep than last time!' : gain + ' more reps than last time!';
+            if (!gain) return 'Right on your last mark.';
+        }
+        return 'Nice work.';
+    }
+
+    function planFor(card) {
+        const goal = (card.dataset.coachReps || card.dataset.prescribedReps || '').trim();
+        const weight = card.dataset.coachKg;
+        const label = goal && goal !== 'Log each set' ? goal.replace(/(\d)\s*[-–]\s*(\d)/g,'$1 to $2') : '';
+        const reps = label && (/^\d+( to \d+)?$/.test(label) ? label + ' reps' : label);
+        const load = /^\d+(\.\d+)?$/.test(weight) && +weight > 0 ? weight + ' kilos' : '';
+        return [reps,load].filter(Boolean).join(' at ');
+    }
+    function collect(s, pending, last) {
+        const r = s.match(/^(?:i got |got |i did )?([a-z ]+|\d+)(?: reps?)?$/);
+        const w = s.match(/^(?:at |with )?(.+?)\s*(?:kg|kgs|kilos?|kilograms?)$/);
+        const value = number(s.replace(/^(?:i got |got |i did )/,'').replace(/ reps?$/,''));
+        const fields = {...pending};
+        if (w || s === 'same weight') {
+            const kg = w ? number(w[1]) : last;
+            if (kg == null) return {fields, ask:'Which weight did you use, in kilos?'};
+            if (!Number.isFinite(kg) || kg < 0 || kg > 500) return null;
+            fields.kg = kg;
+        } else if (r && Number.isFinite(value)) {
+            if (pending?.reps && !/reps?$/.test(s) && !/^(i got|got|i did) /.test(s)) {
+                if (value < 0 || value > 500) return null;
+                fields.kg = value;
+            } else {
+                if (!Number.isInteger(value) || value < 1 || value > 100) return null;
+                fields.reps = value;
+            }
+        } else return null;
+        if (!fields.reps) return {fields,ask:fields.kg + ' kilos. How many reps did you get?'};
+        if (fields.kg == null) return {fields,ask:fields.reps + ' reps. What weight did you use, in kilos?'};
+        return {fields};
+    }
+
+    function discomfort(text) {
+        const s = text.toLowerCase().replace(/[’']/g,'');
+        if (/\b(chest pain|chest pressure|chest (?:really )?hurts|cant breathe|cannot breathe|going to faint|about to pass out)\b/.test(s)) return 'urgent';
+        if (/\b(no pain|doesnt hurt|didnt hurt|pain free|does not hurt)\b/.test(s) && !/\b(but|except|now|sharp)\b/.test(s)) return null;
+        if (!/\b(hurt(?:s|ing)?|pain(?:ful)?|sore|ache[sd]?|aching|pinch(?:ing|ed)?|twinge|injured|tweaked|numb(?:ness)?|dizzy|dizziness|felt (?:a )?pop|feels? (?:off|wrong))\b/.test(s)) return null;
+        return s.match(/\b((?:lower |upper )?back|shoulders?|knees?|hips?|wrists?|elbows?|neck|ankles?)\b/)?.[0] || 'pain';
+    }
+
+    if (typeof module !== 'undefined') module.exports = { discomfort, number, parse, collect, historyFor, feedback };
+    if (typeof document === 'undefined') return;
+    let authorized = () => false;
+    const view = document.getElementById('view-active-workout');
+    if (!view) return;
+    const panel = document.createElement('section');
+    panel.id = 'balance-talk';
+    panel.innerHTML = `
+        <style>
+        #balance-talk {background:#fff9eb;color:#312916;border:1px solid #c49b42;border-radius:18px;padding:10px 14px;margin:10px auto;font:15px/1.45 system-ui;max-width:510px}
+        #balance-talk [hidden]{display:none!important}
+        #balance-talk * {color:inherit;-webkit-text-fill-color:currentColor}
+        #balance-talk button {background:transparent;border:1px solid #ac893a;border-radius:24px;padding:10px 14px;font:600 14px system-ui;min-height:44px;cursor:pointer}
+        #balance-talk button:first-of-type {background:#362d1d;color:#fff9eb}
+        #balance-talk strong {font-size:12px;letter-spacing:.09em;text-transform:uppercase}
+        #balance-talk p {margin:8px 0}
+        #balance-talk [data-live=true] {color:#156344}
+        @media(prefers-color-scheme:dark){#balance-talk{background:#302a21;color:#fff6dc}#balance-talk [data-live=true]{color:#91ebbf}#balance-talk button:first-of-type{background:#eaca80;color:#231f18}}
+        </style>
+        <strong role="status">Mic off</strong>
+        <p aria-live="polite" hidden></p>
+        <button type="button">Voice Coach</button>
+        <button type="button" hidden>Stop</button>
+        <form hidden>
+            <input aria-label="Set report" autocomplete="off" placeholder="Tell me how it went" style="width:62%;min-width:0;font:16px system-ui;border:1px solid #ac893a;border-radius:12px;padding:10px;background:transparent">
+            <button type="submit">Send</button>
+        </form>`;
+    panel.hidden = true;
+    const fallback = panel.querySelector('form');
+    window.BalanceVoicePilot = {
+        open(check) {
+            authorized = check;
+            if (!authorized()) return;
+            view.querySelector('#workout-content-wrapper').prepend(panel);
+            panel.hidden = false;
+            renderNotes();
+        },
+        close() {
+            authorized = () => false;
+            pause('',true);
+            line.textContent = '';
+            fallback.reset();
+            resting = false;
+            restCard = null;
+            notes.querySelector('ul').replaceChildren();
+            panel.remove();
+        }
+    };
+    const [toggle, stop] = panel.querySelectorAll('button');
+    const status = panel.querySelector('strong'), line = panel.querySelector('p');
+    const list = view.querySelector('#workout-exercises-list');
+    const skipped = new WeakSet();
+    let active = false, turn = 0, recognition, speech, timeout, draft, target, resting = false;
+    let textMode = false, pending = null, reminded = false, waitingSince = 0;
+
+    const audioPlugin = window.Capacitor?.isPluginAvailable?.('WorkoutAudio') ? window.Capacitor.Plugins.WorkoutAudio : null;
+    let lowered = false, releaseTimer;
+    function duck(enabled) {
+        clearTimeout(releaseTimer);
+        if (lowered === enabled) return;
+        lowered = enabled;
+        audioPlugin?.duck({enabled}).catch(() => {
+            if (enabled && lowered && active) pause('Audio focus interrupted. Tap Resume when ready.');
+        });
+    }
+    function restoreSoon() {
+        clearTimeout(releaseTimer);
+        releaseTimer = setTimeout(()=>duck(false),180);
+    }
+    audioPlugin?.addListener('interrupted',interrupt);
+
+    function current() {
+        const card = list.querySelector(':scope > .workout-swipe-active');
+        if (!authorized() || window.isAdminViewing || !card || !view.getClientRects().length) return null;
+        const rows = [...card.querySelectorAll('.set-wrapper')];
+        const index = rows.findIndex(r => !skipped.has(r) && !r.classList.contains('workout-focus-set-complete'));
+        const row = rows[index];
+        const name = card.dataset.exerciseName;
+        const reps = row?.querySelector('.input-reps'), kg = row?.querySelector('.input-kg');
+        if (!name || !row || !reps || !kg || !row.querySelector('.workout-focus-set-done') ||
+            card.matches('.workout-rest-timed') || row.querySelector('.drop-set-toggle.active') ||
+            row.querySelector('.input-time')?.value) return null;
+        const previous = rows.slice(0,index).reverse().find(r => r.matches('.workout-focus-set-complete'));
+        const weight = previous ? previous.querySelector('.input-kg')?.value : kg.value;
+        const last = /^\d+(\.\d+)?$/.test(weight) ? Number(weight) : null;
+        const history = historyFor(window.getPreviousWorkoutSummary?.(name),index);
+        const key = JSON.stringify([window.currentWorkoutKey,history,planFor(card),name,index,rows.length,reps.value,kg.value,last,card.dataset.prescribedReps]);
+        return {card,row,name,index,reps,kg,last,history,key,count:rows.length, previous};
+    }
+
+    function valid() {
+        if (held) return active && !document.hidden && authorized() && held.isConnected && held.matches('.workout-swipe-active');
+        if (resting) return active && !document.hidden && authorized() && restCard?.isConnected &&
+            restCard.matches('.workout-swipe-active');
+        const c = current();
+        return active && !document.hidden && c && c.row === target?.row && c.key === target.key &&
+            c.kg === target.kg && c.reps === target.reps;
+    }
+    function show(state, message) {
+        status.textContent = state;
+        status.dataset.live = state === 'Listening';
+        if (message) {
+            line.hidden = false;
+            line.textContent = message;
+        }
+    }
+    function silence() {
+        turn++;
+        restoreSoon();
+        clearTimeout(timeout);
+        const old = recognition;
+        recognition = null;
+        old?.abort();
+        if (speech) window.speechSynthesis.cancel();
+        speech = null;
+    }
+    function pause(reason = 'Paused. Check the current set before resuming.', end = false) {
+        active = false;
+        held = null;
+        silence();
+        duck(false);
+        pending = draft = target = null;
+        toggle.textContent = end ? 'Voice Coach' : 'Resume';
+        stop.hidden = end;
+        fallback.hidden = true;
+        if (end) line.hidden = true;
+        show('Mic off',reason);
+    }
+    function cue(prefix = '') {
+        pending = draft = null;
+        const cardInView = list.querySelector(':scope > .workout-swipe-active');
+        const prior = renderNotes();
+        if (holds.has(cardInView)) return holdForPain(cardInView,holds.get(cardInView).area);
+        if (cardInView && !seenNotes.has(cardInView) && prior?.length) {
+            seenNotes.add(cardInView);
+            const region = prior[0].split(' · ').at(-2);
+            if (/^(?:back|shoulders?|knees?|hips?|wrists?|elbows?|neck|ankles?|pain|lower back|upper back|urgent symptoms)$/.test(region)) {
+                const row = current();
+                holds.set(cardInView,{area:region,stage:'recall',limit:Number(cardInView.dataset.coachKg)||row?.last});
+                held = cardInView;
+                const symptom = region === 'pain' || region === 'urgent symptoms' ? 'discomfort' : region + ' discomfort';
+                return say('You mentioned ' + symptom + ' on ' + cardInView.dataset.exerciseName +
+                    ' before. How does it feel today? Has it settled?',true);
+            }
+        }
+        if (cardInView) seenNotes.add(cardInView);
+        target = current();
+        if (!target) return pause('Review your sets manually. Swipe to another exercise or finish when ready.');
+        const {name,index,count,card,last,previous,history} = target;
+        const adjustment = adjustments.get(card);
+        if (adjustment) {
+            target.offered = adjustment.kg;
+            return say('Use ' + adjustment.kg + ' kilos for ' + name + '. Slow and controlled. Stop if discomfort comes back. Tell me how that feels.');
+        }
+        const goal = planFor(card);
+        const opener = index === 0 ? name + ', first set of ' + count + '.' : name + '. Set ' + (index+1) + ' of ' + count + '.';
+        const comparison = previous && last !== null ? 'Your last set was at ' + last + ' kilos.' :
+            history?.line || (last > 0 && !card.dataset.coachKg ? 'The logger shows ' + last + ' kilos.' : '');
+        // Only this set's stated load may fill an omitted weight. History alone never can.
+        const kg = Number(card.dataset.coachKg);
+        target.offered = kg > 0 && kg <= 500 && goal.includes(kg + ' kilos') ? kg : null;
+        const dumbbells = target.offered && /dumbbell/i.test(name) && /^\d+$/.test(card.dataset.prescribedReps);
+        const plan = dumbbells ? 'Grab the ' + kg + 's and aim for ' + card.dataset.prescribedReps + ' reps.' : goal ? 'Today, let’s go for ' + goal + '.' : '';
+        say(prefix + [opener,comparison,plan,index === 0 ? 'Tell me when you’re done.' : 'Go when you’re ready.'].filter(Boolean).join(' '));
+    }
+
+    function formAdvice(card,text,adjusting=false) {
+        const name = card.dataset.exerciseName;
+        const prescribed = card.querySelector('.exercise-coach-cue-text')?.textContent.trim();
+        const tip = card.querySelector('.workout-exercise-tip')?.textContent.trim();
+        const instructions = window.getExerciseTechniqueData?.(name);
+        const specific = instructions && instructions.key !== 'general' && !instructions.hidePanel && instructions.family !== 'Whole-body lift';
+        const lists = card.querySelectorAll('.exercise-technique-columns ul');
+        const bullets = index => Array.from(lists[index]?.querySelectorAll('li') || [],li => li.textContent.trim());
+        const setup = specific ? instructions.setup : instructions ? [] : bullets(0);
+        const move = specific ? instructions.move : instructions ? [] : bullets(1);
+        const focus = /set ?up|position|stance|grip/i.test(text) ? setup :
+            /movement|how (do|should) i move/i.test(text) ? move : [setup?.[0],move?.[0],move?.[1]];
+        const cues = adjusting && focus?.some(Boolean) ? focus.slice(0,1) : [prescribed,tip && !/^(added via|added from|user added|custom exercise)/i.test(tip) ? tip : '',...(focus || [])];
+        const selected = [];
+        for (const cue of new Set(cues.filter(Boolean))) {
+            if (selected.length >= 3 || selected.join(' ').length + cue.length > 270) break;
+            selected.push(cue);
+        }
+        if (!selected.length) return 'I don’t have a specific form cue here for ' + name + '.';
+        return 'For ' + name + '. ' + selected.map(c => /[.!?]$/.test(c) ? c : c+'.').join(' ');
+    }
+
+    function isFormRequest(text) {
+        return /\b(?:technique|form (?:tips?|cues?|advice)|any tips|how (?:do|should|can) i (?:do|perform|set up|move|position|hold)|talk me through|walk me through|what should i focus on|check my form|help (?:me )?with (?:my )?form|set ?up cues?)\b/i.test(text);
+    }
+    function question(cmd) {
+        const {card,history,name} = target;
+        const remaining = [...card.querySelectorAll('.set-wrapper')].filter(r => !skipped.has(r) && !r.matches('.workout-focus-set-complete')).length;
+        const next = card.nextElementSibling?.dataset.exerciseName;
+        if (cmd === 'history') return history?.line || 'I don’t have a previous result for this set.';
+        if (cmd === 'goal' && adjustments.has(card)) return 'We adjusted to ' + adjustments.get(card).kg + ' kilos.';
+        if (cmd === 'goal') return planFor(card) ? 'We’re aiming for ' + planFor(card) + '.' : 'There’s no target listed for this set.';
+        if (cmd === 'left') return remaining === 1 ? 'Last set of ' + name + '.' : remaining + ' sets of ' + name + ', including this one.';
+        if (cmd === 'next') return remaining > 1 ? 'Another set of ' + name + ' after this.' :
+            next ? 'After this, we’ve got ' + next + '.' : 'This is the last exercise on the list.';
+        if (cmd === 'done' && target.offered) return 'How many reps did you get?';
+        if (cmd === 'done') return 'How’d that go? Give me your reps and kilos.';
+        if (cmd === 'tough') return 'Take your time. We can pause here. If you’re done, what did you get?';
+    }
+
+    function readBack(prefix = '') {
+        say(prefix + target.name + ', set ' + (target.index+1) + '. ' +
+            (draft.skip ? 'Skip and clear this row?' : draft.reps + ' reps at ' + draft.kg + ' kilos?') +
+            (draft.inferred ? ' Sound right?' : ' Say confirm or cancel.'));
+    }
+    function say(message, restOnly = false, pauseAfter = false) {
+        silence();
+        const id = turn;
+        if (!restOnly && !valid()) return pause();
+        fallback.hidden = !textMode;
+        const synth = window.speechSynthesis;
+        const voice = synth?.getVoices().find(v => v.localService && /^en[-_]/i.test(v.lang));
+        if (!voice) {
+            textMode = true;
+            fallback.hidden = false;
+            if (pauseAfter) return pause(message);
+            return show('Text mode · mic off',message);
+        }
+        if (synth.speaking || synth.pending) return pause('Local English voice unavailable or busy. Try again or log manually.');
+        duck(true);
+        show(restOnly ? 'Resting · mic off' : 'Speaking · mic off',message);
+        speech = new SpeechSynthesisUtterance(message);
+        speech.voice = voice;
+        speech.lang = voice.lang;
+        speech.onend = () => {
+            if (turn !== id) return;
+            speech = null;
+            restoreSoon();
+            clearTimeout(timeout);
+            if (pauseAfter) return pause(message);
+            if (textMode) return show('Text mode · mic off');
+            timeout = setTimeout(() => listen(id), 350);
+        };
+        speech.onerror = () => { if (turn === id) pause('Speech interrupted. Check your audio route.'); };
+        timeout = setTimeout(() => { if (turn === id) pause(); }, 25000);
+        synth.speak(speech);
+    }
+    function listen(id) {
+        if (turn !== id) return;
+        if (!valid() || window.speechSynthesis.speaking) return pause();
+        const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!R || !('processLocally' in R.prototype)) return pause('On-device recognition unavailable.');
+        const r = recognition = new R();
+        r.lang = 'en-US';
+        r.processLocally = true;
+        r.interimResults = false;
+        show('Opening mic');
+        r.onstart = () => { if (id === turn) show(resting ? 'Rest · Listening' : 'Listening'); };
+        // Leave the music up while lifting. Lower it during speech capture.
+        r.onspeechstart = () => { if (id === turn) duck(true); };
+        r.onspeechend = () => { if (id === turn) restoreSoon(); };
+        r.onresult = event => {
+            if (turn !== id || !event.results[0]?.isFinal) return;
+            const text = event.results[0][0].transcript;
+            silence();
+            handle(text);
+        };
+        r.onerror = e => {
+            if (turn !== id) return;
+            if (e.error === 'language-not-supported' || e.error === 'service-not-allowed') {
+                silence();
+                textMode = true;
+                fallback.hidden = false;
+                return show('Text mode · local speech unavailable');
+            }
+            if (e.error === 'no-speech' && !draft) return retry(id);
+            pause(e.error === 'not-allowed' ? 'Microphone denied. Allow access or use manual logging.' : 'Listening interrupted. Check mic and offline English support.');
+        };
+        r.onend = () => { if (turn === id) draft ? pause('Confirmation expired. No changes.') : retry(id); };
+        if (draft) timeout = setTimeout(() => { if (turn === id) pause('Confirmation expired. No changes.'); }, 12000);
+        try { r.start(); } catch { pause('Microphone unavailable. Log manually.'); }
+    }
+    function retry(id) {
+        if (turn !== id) return;
+        if (pending && !reminded && Date.now() - waitingSince >= 8000) {
+            reminded = true;
+            return say(pending.reps ? 'Just the weight when you’re ready.' :
+                pending.kg != null ? 'Just the rep count when you’re ready.' :
+                'When you’re ready, how many reps did you get?');
+        }
+        silence();
+        const next = turn;
+        show('Waiting · mic off');
+        timeout = setTimeout(() => listen(next),600);
+    }
+    function advance(card) {
+        if (!active || !card.matches('.workout-swipe-active') || !card.isConnected) return pause();
+        if (![...card.querySelectorAll('.set-wrapper')].some(r => !skipped.has(r) && !r.matches('.workout-focus-set-complete'))) {
+            if (!card.nextElementSibling?.matches('.exercise-logger-card')) return pause('Review your workout and finish manually.',true);
+            window.PBBWorkoutSwipePlayer.next();
+        }
+        cue('Ready. ');
+    }
+    const holds = new WeakMap(), adjustments = new WeakMap();
+    let held = null;
+    const notes = document.createElement('details');
+    notes.innerHTML = '<summary>Private notes · this device</summary><ul></ul><button type="button">Clear notes</button>';
+    notes.hidden = true;
+    panel.append(notes);
+    const noteKey = () => 'balance.coach.local.v1.' + window.currentUser.id + '.' +
+        list.querySelector('.workout-swipe-active')?.dataset.exerciseName;
+    const seenNotes = new WeakSet();
+    function renderNotes(entry) {
+        if (!authorized()) return;
+        let rows = [];
+        try {
+            const saved = JSON.parse(localStorage.getItem(noteKey()) || '[]');
+            if (Array.isArray(saved)) rows = saved.filter(r => typeof r === 'string').slice(0,20);
+        } catch {}
+        if (entry) {
+            rows.unshift(new Date().toLocaleDateString() + ' · ' + entry);
+            rows = rows.slice(0,20);
+            try { localStorage.setItem(noteKey(),JSON.stringify(rows)); }
+            catch { rows[0] += ' (not saved)'; }
+        }
+        notes.hidden = !rows.length;
+        notes.querySelector('ul').replaceChildren(...rows.map(row=>{
+            const item = document.createElement('li');
+            item.textContent = row;
+            return item;
+        }));
+        return rows;
+    }
+    notes.querySelector('button').onclick = () => {
+        if (!authorized() || !confirm('Clear private Voice Coach notes on this device?')) return;
+        try { localStorage.removeItem(noteKey()); renderNotes(); } catch {}
+    };
+    function record(card,action) {
+        const state = holds.get(card) || adjustments.get(card);
+        const label = state?.area === 'urgent' ? 'urgent symptoms' : state?.area || 'discomfort';
+        renderNotes(card.dataset.exerciseName + ' · ' + label + ' · ' + action);
+    }
+    function spokenPause(message) {
+        say(message,true,true);
+    }
+    function holdForPain(card,area,report='') {
+        silence();
+        const previous = adjustments.get(card);
+        const state = holds.get(card) || {area,stage:'ask',limit:draft?.kg ?? previous?.kg ?? target?.offered ??
+            (resting ? Number([...card.querySelectorAll('.workout-focus-set-complete .input-kg')].at(-1)?.value) : target?.last)};
+        held = card;
+        pending = draft = target = null;
+        holds.set(card,state);
+        if (resting) {
+            resting = false;
+            window.stopRestTimer?.();
+        }
+        if (report) record(card,'Reported discomfort');
+        if (area === 'urgent' || state.area === 'urgent') {
+            state.stage = 'stop';
+            state.area = 'urgent';
+            record(card,'Stopped for urgent symptoms');
+            return spokenPause('Stop exercising and get help now. Call local emergency services.');
+        }
+        if (state.stage === 'stop' || (previous && report) || concerning(report)) return stopForPain();
+        const region = area === 'pain' ? 'that' : 'your ' + area;
+        say('Let’s pause. How bad is ' + region + '? Is it getting worse, or has it settled? Do you want to stop or adjust?',true);
+    }
+    function concerning(s) {
+        return /\b(severe|sharp|really bad|very bad|unbearable|worsening|getting worse|still hurts|swollen|numb|weakness|dizzy|can.t move|[89] out of 10|10 out of 10)\b/i.test(s);
+    }
+    function stopForPain() {
+        holds.get(held).stage = 'stop';
+        record(held,'Stopped after persistent, severe or worsening symptoms');
+        return spokenPause('Let’s stop here, mate. Don’t push through it. Get medical advice promptly, and urgent help for severe symptoms.');
+    }
+    function heldReply(text) {
+        const choice = text.trim().toLowerCase().replace(/[.!?]$/,'');
+        const state = holds.get(held);
+        if (concerning(choice) || /\b(?:worse|worsening)\b/.test(choice) || /^(?:worse|bad|it hurts|not better|still painful|worse and worse)$/.test(choice)) return stopForPain();
+        if (/\b(pause|stop|finish for today|call it|end the workout)\b/.test(choice)) {
+            record(held,'Chose to pause');
+            return spokenPause('All good, mate. Let’s pause it here. Your confirmed sets are still there.');
+        }
+        if (state.stage === 'stop') return stopForPain();
+        if (isFormRequest(text)) return say(formAdvice(held,text) + ' We’re still paused.',true);
+        const settled = /\b(no pain|pain free|pain.free|doesn.t hurt anymore|gone|settled|feels fine|all good now|fine now|no longer hurts)\b/.test(choice) &&
+            !/\b(not|hasn.t|isn.t|still|worse|except|but)\b/.test(choice);
+        if (state.stage === 'recall' && (settled || /^(?:fine|good|great)$/.test(choice))) {
+            state.settled = true;
+            state.stage = 'ask';
+            if (!/adjust|lighter|move on|switch/.test(choice)) {
+                return say(formAdvice(held,'setup',true) + ' Would you like to adjust, move on or pause?',true);
+            }
+        }
+        if (state.stage === 'check') {
+            if (settled || /^(?:good|fine|great)$/.test(choice)) {
+                const card = held;
+                record(card,'Comfortable after adjusted set');
+                held = null;
+                holds.delete(card);
+                if (resting) return say('Good to hear. Take the rest of your break.',true);
+                return advance(card);
+            }
+            if (discomfort(choice) || /same|again|still|worse|not good/.test(choice)) return stopForPain();
+            return say('Are you pain free now, or is it still bothering you?',true);
+        }
+        if (settled) state.settled = true;
+        else if (discomfort(choice)) return stopForPain();
+        if (/\b(adjust|lighter|reduce|drop the weight|lower the weight)\b/.test(choice)) state.choice = 'adjust';
+        if (/\b(move on|next exercise|skip this exercise|do arms|switch exercises)\b/.test(choice)) state.choice = 'move';
+        if (state.stage === 'load' && state.choice !== 'move') {
+            const kg = number(choice.replace(/^(?:try |let.s try |the |go with )/,'').replace(/\s*(?:kg|kilos?|kilograms?)$/,''));
+            if (!(kg > 0 && kg < state.limit) || discomfort(choice)) return say('Choose a lower weight in kilos or say pause.',true);
+            const card = held;
+            record(card,'Chose ' + kg + ' kg and a slower pace');
+            adjustments.set(card,{area:state.area,kg});
+            holds.delete(card);
+            held = null;
+            return cue('Okay, ' + kg + ' kilos. ');
+        }
+        if (!state.settled) return say('Stay paused for now. Is the discomfort completely gone, or is it still there?',true);
+        if (state.choice === 'move') {
+            const cards = [...list.querySelectorAll(':scope > .exercise-logger-card')];
+            const next = cards.slice(cards.indexOf(held)+1).find(c=>!holds.has(c));
+            if (!next) return spokenPause('There’s nothing else lined up. Let’s pause here.');
+            record(held,'Moved on to review ' + next.dataset.exerciseName);
+            pause('Review the next exercise and check any prefilled rows before saving.');
+            window.PBBWorkoutSwipePlayer.goTo(cards.indexOf(next));
+            return;
+        }
+        if (state.choice !== 'adjust') return say('Would you like to adjust, move on, or pause?',true);
+        if (!current() || !(state.limit > 0)) return say('I don’t have a clear starting weight or an open set. Say move on or pause.',true);
+        state.stage = 'load';
+        return say('Let’s slow it down. ' + formAdvice(held,'setup',true) + ' What lighter weight would you choose, in kilos?',true);
+    }
+
+    let restCard;
+    async function handle(text) {
+        if (!active) return;
+        if (!valid()) return pause();
+        const pain = discomfort(text) || (concerning(text) ? 'pain' : null);
+        if (pain && (!held || pain === 'urgent')) return holdForPain(held || (resting ? restCard : target.card),pain,text);
+        if (held) return heldReply(text);
+        if (isFormRequest(text)) {
+            const card = resting ? restCard : target.card;
+            const advice = formAdvice(card,text);
+            if (draft) return readBack(advice + ' ');
+            return say(advice,resting);
+        }
+        if (resting) {
+            const control = text.trim().toLowerCase().replace(/[.!?]$/, '');
+            if (control === 'pause' || control === 'stop') return pause('Coach off.',control === 'stop');
+            if (!textMode) retry(turn);
+            return;
+        }
+        let cmd = parse(text,target.last,draft);
+        if (draft?.inferred && /^(?:yes|yeah|yep|that['’]?s right|correct)[.!]?$/i.test(text.trim())) cmd = 'confirm';
+        const clean = text.toLowerCase().trim().replace(/[.!?]$/, '').replace(/^(?:set )?done,? /,'').replace(/([a-z])-([a-z])/g,'$1 $2');
+        let part = !cmd ? collect(clean,pending,target.last) : null;
+        if (!cmd && !part && clean.startsWith('same weight') && target.last == null && !draft) {
+            const reps = number(clean.slice(11).replace(/^,?\s*/, '').replace(/ reps?$/, ''));
+            pending = Number.isInteger(reps) && reps > 0 && reps <= 100 ? {reps} : {};
+            return say('I don’t have a weight for this exercise. What did you use?');
+        }
+        if (!cmd && !part && window.BalanceCoachAI) {
+            const id = turn;
+            show('Thinking · mic off');
+            const answer = await window.BalanceCoachAI.interpret(text,{
+                exercise:target.name,set:target.index+1,offeredKg:target.offered,
+                pending,draft,coach:line.textContent
+            },number);
+            if (turn !== id || !valid()) return;
+            if (answer?.intent === 'changed') {
+                target.offered = null;
+                const knownReps = draft?.reps || pending?.reps;
+                pending = knownReps ? {reps:knownReps} : {};
+                draft = null;
+                return say('What weight did you switch to?');
+            }
+            if (answer?.reps || answer?.kg != null) {
+                const fields = {...pending};
+                if (answer.reps) fields.reps = answer.reps;
+                if (answer.kg != null) fields.kg = answer.kg;
+                part = {fields,ask:!fields.reps ? 'How many reps did you get?' :
+                    fields.kg == null ? 'What weight did you use?' : null};
+            } else if (answer) cmd = answer.intent;
+        }
+        if (part?.fields.reps && part.fields.kg == null && target.offered && !draft) {
+            part = {fields:{...part.fields,kg:target.offered,inferred:true}};
+        }
+        if (draft && !draft.skip && part?.fields.kg != null) {
+            part = {fields:{...draft,...part.fields,inferred:false}};
+            draft = null;
+        }
+        waitingSince = Date.now();
+        reminded = false;
+        if (cmd === 'stop' || cmd === 'pause') return pause('Voice off. Manual logging is available.',cmd === 'stop');
+        if (cmd === 'cancel') return cue('Cancelled. ');
+        if (cmd === 'repeat') return draft ? readBack() : say(line.textContent);
+        const response = question(cmd);
+        if (response) {
+            if (draft) return readBack(cmd === 'done' ? '' : response + ' ');
+            if (cmd === 'done' || cmd === 'tough') {
+                pending ||= {};
+                if (pending.reps) return say('What weight did you use, in kilos?');
+                if (pending.kg != null) return say('How many reps did you get?');
+            }
+            return say(response);
+        }
+        if (cmd === 'confirm' && draft) {
+            const confirmationTurn = turn;
+            const session = await window.supabaseClient.auth.getSession().catch(() => null);
+            if (!valid() || turn !== confirmationTurn) return;
+            if (session?.data?.session?.user?.id !== window.currentUser?.id) return pause('Please sign in again.',true);
+            const {row,card,reps,kg,history} = target;
+            const result = draft;
+            pending = draft = target = null;
+            silence();
+            if (result.skip) skipped.add(row);
+            reps.value = result.skip ? '' : result.reps;
+            kg.value = result.skip ? '' : result.kg;
+            for (const field of [reps,kg]) field.dispatchEvent(new Event('input',{bubbles:true}));
+            if (result.skip) return advance(card);
+            restCard = card;
+            resting = true;
+            const seconds = window.getWorkoutRestSeconds(card);
+            const message = feedback(result,history) + ' Rest for ' + seconds + ' seconds.';
+            show('Resting · mic off',message);
+            row.querySelector('.workout-focus-set-done').click();
+            const adjusted = adjustments.get(card);
+            if (adjusted) {
+                held = card;
+                holds.set(card,{...adjusted,stage:'check'});
+                const region = adjusted.area === 'pain' ? 'that' : 'your ' + adjusted.area;
+                return say('Set logged. How does ' + region + ' feel after that lighter set? Has the discomfort gone?',true);
+            }
+            if (!textMode) say(message,true);
+            return;
+        }
+        if (cmd === 'skip this set') draft = {skip:true};
+        else if (cmd && typeof cmd === 'object') draft = cmd;
+        else {
+            if (draft) return readBack('I didn’t catch that. ');
+            if (!part && !pending && !textMode && !/^same weight/.test(clean)) return retry(turn);
+            if (!part) return say(pending?.reps ? 'What weight did you use, in kilos?' :
+                pending?.kg != null ? 'How many reps?' : 'Please repeat your reps and kilos.');
+            if (part.ask) {
+                pending = part.fields;
+                return say(part.ask);
+            }
+            draft = part.fields;
+        }
+        pending = null;
+        readBack();
+    }
+
+    function begin(mock) {
+        if (!authorized()) return;
+        const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+        textMode = !!mock;
+        if (!R || !('processLocally' in R.prototype)) textMode = true;
+        active = true;
+        toggle.textContent = 'Pause';
+        stop.hidden = false;
+        if (resting && holds.has(restCard)) { held = restCard; return say('Has the discomfort settled?',true); }
+        if (resting) return say('Still resting. Ask me for form tips any time.',true);
+        cue('Yo, yo! Alright, let’s go. ');
+    }
+    toggle.onclick = () => active ? pause() : begin(textMode && !stop.hidden);
+    stop.onclick = () => pause('Stopped. Manual logging is available.',true);
+    fallback.onsubmit = e => {
+        e.preventDefault();
+        const input = fallback.querySelector('input');
+        if (!active || !authorized()) return;
+        if (input.value && active) {
+            silence();
+            textMode = true;
+            handle(input.value);
+        }
+        input.value = '';
+    };
+    window.addEventListener('balance-rest-end',() => {
+        if (!resting) return;
+        resting = false;
+        if (held) return;
+        if (active) {
+            silence();
+            const ready = turn;
+            timeout = setTimeout(() => { if (ready === turn && active) advance(restCard); },350);
+        }
+    });
+    function interrupt() { if (active) pause('Interrupted. Check your audio and set, then resume.'); }
+    for (const event of ['pagehide','blur','offline']) window.addEventListener(event,interrupt);
+    document.addEventListener('visibilitychange',interrupt);
+    navigator.mediaDevices?.addEventListener('devicechange',interrupt);
+    list.addEventListener('input',event => {
+        if (event.isTrusted) skipped.delete(event.target.closest('.set-wrapper'));
+        if (target || resting) interrupt();
+    });
+    new MutationObserver(() => {
+        if (panel.isConnected && !authorized()) { if (active) interrupt(); panel.hidden = true; return; }
+        if (authorized()) {
+            const card = list.querySelector('.workout-swipe-active');
+            if (card && notes.dataset.exercise !== card.dataset.exerciseName) {
+                notes.dataset.exercise = card?.dataset.exerciseName || '';
+                notes.open = false;
+                renderNotes();
+            }
+        }
+        if (active && ((held && !valid()) || !view.getClientRects().length || (target && !valid()) ||
+            (resting && !restCard?.matches('.workout-swipe-active')))) interrupt();
+    }).observe(view,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
+    window.speechSynthesis?.getVoices();
+})();

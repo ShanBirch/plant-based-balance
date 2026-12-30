@@ -1,0 +1,157 @@
+"""Isolated synthetic dashboard test. All requests intercepted, no backend writes."""
+from pathlib import Path
+import os
+from playwright.sync_api import sync_playwright,expect
+base = Path(__file__).resolve().parents[1]
+owner = "00a6605e-8edb-4917-85ba-24a23f179059"
+scripts = base/'js/dashboard'
+source = next(scripts.glob('dashboard-script-5-*.js')).read_text()
+def part(a,b):
+    return source[source.index(a):source.index(b,source.index(a))]
+dashboard = (base/'dashboard.html').read_text()
+header = dashboard[dashboard.index('<div id="view-active-workout"'):dashboard.index('<!-- Total Workout Volume Bar -->',dashboard.index('<div id="view-active-workout"'))]
+page = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>.drop-set-container{display:none}*{box-sizing:border-box}body{font:15px system-ui;margin:0}</style>""" + header + """
+<div id="workout-content-wrapper"><h1 id="workout-player-title"></h1><p id="workout-player-goal"></p>
+<div id="workout-exercises-list"></div></div>
+<div id="rest-timer-overlay" style="display:none"><div id="rest-timer-card"><span id="rest-timer-display"></span></div></div></div>
+<div class="bottom-nav"></div>
+<button id="start" onclick="startPreviousWorkout('Practice',[],()=>{})">Repeat workout</button>
+<script>
+const owner='""" + owner + """';
+const mode=location.search.slice(1);
+window.currentUser={id:mode==='other'?'other':owner};
+window.isAdminViewing=mode==='admin';
+window.supabaseClient={auth:{
+ onAuthStateChange(cb){window.authEvent=cb},
+ async getSession(){return {data:{session:{user:{id:mode==='wrong'?'other':owner},access_token:'mock'}}}}
+}};
+window.workoutHistoryCache=[];
+function escapeHtml(v){return v}
+function getExerciseRestSeconds(){return 2}
+let workoutStartTime=null,returnToPreviousWorkout;
+function getWorkoutBackup(){return null}
+function hideAllAppViews(){}
+function ensureWorkoutAddExerciseVideoButton(){}
+function startWorkoutTimer(){}
+function pushNavigationState(){}
+function renderWorkoutExercises(){
+ const card=document.createElement('section');
+ card.className='exercise-logger-card';
+ Object.assign(card.dataset,{exerciseName:'Dumbbell press',coachKg:'20',prescribedSets:'2',prescribedReps:'8',restSeconds:'2'});
+ card.innerHTML='<div><h2>Dumbbell press</h2><div class="exercise-coach-cue-text">Synthetic press cue</div></div><div class="sets-list-container">'+[1,2].map(i=>getSetRowHtml('Dumbbell press',i,false,null)).join('')+'</div>';
+ document.querySelector('#workout-exercises-list').replaceChildren(card);
+}
+""" + part('function getWorkoutRestSeconds(', 'function addWorkoutSet(') + part('let _restTimerInterval =','// Rest timer is started manually') + part('function startPreviousWorkout(', '// Render workout exercises with delete buttons') + """
+if(mode==='voice'){
+ Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{localService:true,lang:'en-US'}],speak:u=>setTimeout(()=>u.onend(),10),cancel(){}}});
+ window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+ window.SpeechRecognition=class{get processLocally(){return true} set processLocally(value){}
+ start(){window.rec=this;this.onstart()} abort(){}};
+ window.answer=text=>{const old=rec;const e={results:[Object.assign([{transcript:text}],{isFinal:true})]};old.onresult(e);old.onresult(e)};
+}else{
+ window.SpeechRecognition=window.webkitSpeechRecognition=undefined;
+ Object.defineProperty(window,'speechSynthesis',{value:undefined});
+}
+</script><script src="/js/dashboard/pbb-workout-swipe-player.js"></script>"""
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.environ.get('CHROME'))
+    p=browser.new_page(viewport={'width':375,'height':812})
+    errors=[]
+    p.on('pageerror',lambda e: errors.append(str(e)))
+    requests=[]
+    def route(r):
+        path = r.request.url.split('?')[0].split('.org')[-1]
+        requests.append(path)
+        if path=='/dashboard.html':
+            return r.fulfill(body=page,content_type='text/html')
+        if path.startswith('/js/dashboard/'):
+            return r.fulfill(path=scripts/Path(path).name,content_type='application/javascript')
+        if path=='/.netlify/functions/coaching-support-preview':
+            assert r.request.headers.get('authorization')=='Bearer mock'
+            return r.fulfill(status=403 if mode=='denied' else 200,json={'userId':'other' if mode=='mismatch' else owner,'adminPreview':True})
+        r.abort()
+    p.route('**/*',route)
+    for mode in ['other','admin','wrong','denied','mismatch','text','voice']:
+        requests.clear()
+        p.goto('https://plantbased-balance.org/dashboard.html?'+mode)
+        p.evaluate('localStorage.clear()')
+        if mode=='admin':
+            p.evaluate("renderWorkoutExercises();document.querySelector('#view-active-workout').style.display='block'")
+        else: p.click('#start')
+        expect(p.locator('.workout-focus-set-done')).to_have_count(2)
+        panel=p.locator('#balance-talk')
+        if mode not in ('text','voice'):
+            p.wait_for_timeout(350)
+            expect(panel).to_have_count(0)
+            assert not any('workout-talk' in x for x in requests)
+            if mode in ('admin','other','wrong'): assert not any('netlify' in x for x in requests)
+            print(mode,'hidden')
+            continue
+        expect(panel).to_be_visible()
+        p.screenshot(path='/tmp/voice-entry.png')
+        panel.get_by_text('Voice Coach',exact=True).click()
+        expect(panel).to_contain_text('Grab the 20s')
+        def say(text):
+            if mode=='voice':
+                expect(panel.locator('strong')).to_have_text('Listening')
+                p.evaluate('text=>answer(text)',text)
+            else:
+                panel.locator('input').fill(text)
+                panel.locator('form button').click()
+        say('How do I do this exercise?')
+        expect(panel).to_contain_text('Synthetic press cue')
+        say('Yep, I did nine reps')
+        expect(panel).to_contain_text('9 reps at 20')
+        expect(p.locator('.input-reps').first).to_have_value('')
+        say('Any technique tips?')
+        expect(panel).to_contain_text('Synthetic press cue')
+        expect(panel).to_contain_text('9 reps at 20')
+        say('yes')
+        expect(p.locator('.input-reps').first).to_have_value('9')
+        expect(p.locator('.input-kg').first).to_have_value('20')
+        expect(p.locator('.workout-focus-set-complete')).to_have_count(1)
+        if mode=='voice':
+            expect(panel.locator('strong')).to_have_text('Rest · Listening')
+            p.evaluate("answer('talk me through this')")
+            expect(panel).to_contain_text('Synthetic press cue')
+        expect(panel).to_contain_text('Set 2')
+        say('same weight, eight')
+        expect(panel).to_contain_text('8 reps at 20')
+        say('That one hurt my shoulder')
+        expect(panel).to_contain_text('shoulder')
+        say('confirm')
+        expect(p.locator('.input-reps').nth(1)).to_have_value('')
+        expect(panel).to_contain_text('completely gone')
+        say('It has settled, let’s adjust')
+        expect(panel).to_contain_text('lighter weight')
+        say('twenty kilos')
+        expect(panel).to_contain_text('lower weight')
+        say('sixteen kilos')
+        expect(panel).to_contain_text('Slow and controlled')
+        say('I got seven')
+        expect(panel).to_contain_text('7 reps at 16')
+        say('yes')
+        expect(panel).to_contain_text('How does your shoulder')
+        expect(p.locator('.input-kg').nth(1)).to_have_value('16')
+        if mode=='text':
+            say('It is getting worse')
+            expect(panel).to_contain_text('medical advice')
+        else:
+            expect(panel.locator('strong')).to_contain_text('Listening')
+            p.evaluate("answer('lets stop')")
+            expect(panel).to_contain_text('All good, mate')
+        expect(panel.locator('details')).to_contain_text('16 kg')
+        p.evaluate("authEvent('SIGNED_OUT',null)")
+        expect(panel).to_have_count(0)
+        expect(p.locator('.input-reps').nth(1)).to_have_value('7')
+        p.reload()
+        p.click('#start')
+        panel.get_by_text('Voice Coach',exact=True).click()
+        expect(panel).to_contain_text('shoulder discomfort')
+        say('It feels fine now')
+        expect(panel).to_contain_text('Synthetic press cue')
+        expect(p.locator('.workout-focus-set-complete')).to_have_count(0)
+        print(mode,'PASS')
+    assert not errors,errors
+    browser.close()

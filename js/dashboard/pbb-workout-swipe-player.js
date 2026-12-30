@@ -1257,11 +1257,64 @@
         return mode;
     }
 
+    // The pilot follows the signed-in owner, never the viewed client or a cached profile.
+    const pilotId = '00a6605e-8edb-4917-85ba-24a23f179059';
+    let pilotEpoch = 0, checking = false, verified = false, watching = false;
+    const ownWorkout = () => root.currentUser?.id === pilotId && !root.isAdminViewing &&
+        !root.guestMode && !root._pbbAuthGuardPending && !/[?&](view_as|onboarding_replay|onboarding_source)=/.test(root.location.search) &&
+        !!getView()?.getClientRects().length && getCards().length > 0;
+
+    function hidePilot() {
+        pilotEpoch++;
+        checking = verified = false;
+        root.BalanceVoicePilot?.close();
+    }
+    async function checkPilot() {
+        if (!ownWorkout()) {
+            if (verified || checking) hidePilot();
+            return;
+        }
+        if (verified) {
+            const panel = document.getElementById('balance-talk');
+            if (panel) panel.hidden = false;
+            return;
+        }
+        if (checking) return;
+        const auth = root.supabaseClient?.auth;
+        if (!auth) return;
+        const epoch = ++pilotEpoch;
+        checking = true;
+        try {
+            if (!watching) {
+                auth.onAuthStateChange((event,session) => {
+                    if (event === 'SIGNED_OUT' || session?.user?.id !== pilotId) hidePilot();
+                });
+                watching = true;
+            }
+            const session = (await auth.getSession()).data?.session;
+            if (epoch !== pilotEpoch || !ownWorkout() || session?.user?.id !== pilotId || !session.access_token) return;
+            const response = await root.fetch('/.netlify/functions/coaching-support-preview?replay=1',{
+                headers:{Authorization:'Bearer ' + session.access_token}, cache:'no-store',signal:AbortSignal.timeout(8000)
+            });
+            if (!response.ok) return;
+            const result = await response.json();
+            if (result.adminPreview !== true || result.userId !== pilotId || epoch !== pilotEpoch || !ownWorkout()) return;
+            await import('./workout-language.js?v=owner1');
+            await import('./workout-talk.js?v=owner1');
+            if (epoch !== pilotEpoch || !ownWorkout()) return;
+            verified = true;
+            root.BalanceVoicePilot.open(() => verified && epoch === pilotEpoch && ownWorkout());
+        } catch { /* A failed pilot check must never interrupt a manual workout. */ }
+        finally { if (epoch === pilotEpoch) checking = false; }
+    }
+
     function sync(options) {
         addStyles();
         ensureControls();
         ensureFocusShell();
-        return applyMode(options || {});
+        const mode = applyMode(options || {});
+        checkPilot();
+        return mode;
     }
 
     function queueSync(options) {
@@ -1323,6 +1376,10 @@
 
     function init() {
         sync();
+        const workout = getView();
+        if (workout && typeof root.MutationObserver === 'function') {
+            new root.MutationObserver(checkPilot).observe(workout,{attributes:true,attributeFilter:['style','hidden']});
+        }
         bindInteractions();
         const container = getContainer();
         if (container && typeof root.MutationObserver === 'function') {

@@ -19169,6 +19169,7 @@ function startRestTimer(manual, exerciseDuration, exerciseTimer) {
 }
 
 function stopRestTimer() {
+    globalThis.window?.dispatchEvent?.(new Event('balance-rest-end'));
     _clearRestTimerInterval();
     _hideRestTimerOverlay();
 }
@@ -19230,6 +19231,7 @@ function _updateRestTimerDisplay() {
 }
 
 function _onRestTimerDone() {
+    globalThis.window?.dispatchEvent?.(new Event('balance-rest-end'));
     playWorkoutTimerSound();
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     const display = document.getElementById('rest-timer-display');
@@ -23435,6 +23437,10 @@ function createWorkoutExerciseCard(ex, { sessionSwap = !!ex.isProgramSwap } = {}
     const numSets = historySets?.length ?? ((sessionSwap || ex.prescriptionOverridesHistory || ex.durationBudgeted || hasWeekSpecificPlan) ? prescribedSets : (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets));
     const isTimeBased = historySets ? historySets.some(set => Number(set.time_duration) > 0) : isTimeBasedExercise(ex);
     const prescribedSet = getPrescribedSetPrefill(ex, isTimeBased);
+    if (!sessionSwap && !historySets && !isTimeBased) {
+        card.dataset.coachReps = String(getCurrentWeeklyPlanItem(ex)?.reps ?? ex.reps ?? '');
+        if (prescribedSet?.explicitLoad) card.dataset.coachKg = prescribedSet.kg;
+    }
     const setsHtml = Array.from({length: numSets}, (_, setIdx) => {
         const selected = historySets?.[setIdx];
         const prevSet = previousSummary?.sets[setIdx];
