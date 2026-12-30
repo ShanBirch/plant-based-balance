@@ -140,16 +140,17 @@ test('each real dashboard app view has a static analytics label and the report i
     assert.match(migration,/u.is_test_account is not true/);
 });
 
-test('all ten random launch scenes render inline with and without motion', () => {
+test('all eleven random launch scenes render inline with and without motion', () => {
     const source=html.match(/<script id="balance-signal-motion">([\s\S]*?)<\/script>/)[1];
     const scenes=new Set();
     for(const matches of [true,false]){
-        for(let n=0;n<10;n++){
+        for(let n=0;n<11;n++){
             const svg={dataset:{}},caption={};
             const math=Object.create(Math);
-            math.random=()=>(n+.5)/10;
+            math.random=()=>(n+.5)/11;
             vm.runInNewContext(source,{Math:math,getComputedStyle:()=>({getPropertyValue:()=>'#123456'}),document:{getElementById:id=>id==='balance-signal'?svg:caption},window:{matchMedia:()=>({matches})}});
             scenes.add(svg.dataset.scene);
+            if(n===10) assert.equal(caption.textContent,"Your brain is always doing its best with what it’s learnt.");
             if(n===9) assert.match(caption.textContent,/start making a decision up to 10 seconds/);
             assert.ok(caption.textContent?.length);
             if(n===5) assert.equal(caption.textContent,'You cannot isolate a human from their environment.');
@@ -163,6 +164,6 @@ test('all ten random launch scenes render inline with and without motion', () =>
             if(!matches) assert.match(markup,/begin="-/);
         }
     }
-    assert.equal(scenes.size,10);
+    assert.equal(scenes.size,11);
     assert.match(html,/id="login-loading-bar"/);
 });
