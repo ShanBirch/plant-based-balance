@@ -92,6 +92,9 @@ test('timer changes at Brisbane midnight and clears on close', () => {
 
 test('the joined action switches from preview to live rankings and preserves the guide', () => {
     const html = fs.readFileSync('dashboard.html', 'utf8');
+    const preview=html.slice(html.indexOf('id="january-overview"'),html.indexOf('<!-- Challenge XP Guide Page'));
+    assert.match(preview,/level-podium[\s\S]*?silver[\s\S]*?gold[\s\S]*?bronze[\s\S]*?january-roster/);
+    assert.doesNotMatch(preview,/How it works|<ol>/i);
     assert.match(html, /id="january-title">Level Up leaderboard<\/h2>/);
     assert.match(html, /id="level-up-countdown" role="timer"/);
     assert.match(html, /id="january-overview"[\s\S]*?openXpGuidePage\(event, JANUARY_LEVEL_UP_ID\)/);

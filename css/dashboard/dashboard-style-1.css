@@ -12127,14 +12127,22 @@ html[data-pbb-theme="light"] :is(#home-challenge-announcement,#january-overview)
 #january-overview .level-hero strong {font:750 16px/1.35 system-ui,sans-serif; margin:7px 0}
 #january-overview .level-hero .level-landscape { width:32% }
 #january-overview h3 { font-size:18px; margin:22px 0 14px; color:var(--ink); -webkit-text-fill-color:var(--ink) }
-#january-overview ol { list-style:none; padding:0; margin:0; counter-reset:level }
-#january-overview li { position:relative; padding:0 0 17px 40px; color:var(--sub); -webkit-text-fill-color:var(--sub); line-height:1.5; }
-#january-overview li::before {
-    counter-increment:level; content:counter(level); position:absolute; left:0; top:0; width:27px; height:27px;
-    display:grid; place-items:center; border:1px solid var(--edge); border-radius:50%;
-    color:var(--accent); -webkit-text-fill-color:var(--accent); font-weight:800;
+#january-overview .level-podium {
+    display:flex; align-items:end; justify-content:center; gap:6px; margin:16px auto 0;
+    max-width:310px; border-bottom:1px solid var(--edge); text-align:center;
 }
-#january-overview li b { display:block; margin-bottom:2px; color:var(--ink); -webkit-text-fill-color:var(--ink); }
+#january-overview .level-podium div {flex:1; font-size:22px; line-height:1.2}
+#january-overview .level-podium b {
+    display:block; margin-top:5px; padding-top:7px; box-sizing:border-box;
+    border-radius:10px 10px 0 0; font:800 21px/1.2 system-ui;
+    color:white; -webkit-text-fill-color:currentColor;
+}
+#january-overview .silver b {height:46px; background:linear-gradient(#68798e,#445469)}
+#january-overview .gold {flex:1.1; font-size:27px}
+#january-overview .gold b {height:64px; background:linear-gradient(#ffdf8e,#d9a038); color:#372508}
+#january-overview .bronze b {height:37px; background:linear-gradient(#af6034,#854221)}
+#january-roster {margin-bottom:14px}
+#january-preview h3 {margin-bottom:0}
 #january-overview .level-overview-body button { width:100%; margin:6px 0; font-size:15px; min-height:48px; }
 #challenge-leaderboard-modal[data-january="true"] #challenge-info-actions { grid-template-columns:1fr!important; }
 #challenge-leaderboard-modal[data-january="true"] :is(#challenge-info-actions button:last-child,#challenge-effort-prize-watch,#challenge-claim-reward-btn) { display:none!important; }
