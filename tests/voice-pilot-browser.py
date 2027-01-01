@@ -31,7 +31,7 @@ function escapeHtml(v){return v}
 function getExerciseRestSeconds(){return 2}
 let workoutStartTime=null,returnToPreviousWorkout;
 function getWorkoutBackup(){return null}
-function hideAllAppViews(){}
+function hideAllAppViews(){document.querySelectorAll('.app-view').forEach(el=>el.style.display='none')}
 function ensureWorkoutAddExerciseVideoButton(){}
 function startWorkoutTimer(){}
 function pushNavigationState(){}
@@ -57,7 +57,7 @@ if(mode==='tapAndroid'||mode==='webview'||mode==='mic'){
    Object.defineProperty(window,name,{get(){throw Error('Unexpected speech API access')}});
  }
 }
-if(mode==='voice'||mode==='quick'){
+if(mode==='builder'||mode==='voice'||mode==='quick'){
  Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{localService:true,lang:'en-US'}],speak:u=>setTimeout(()=>u.onend(),10),cancel(){}}});
  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
  window.SpeechRecognition=class{get processLocally(){return true} set processLocally(value){}
@@ -68,6 +68,22 @@ if(mode==='voice'||mode==='quick'){
  Object.defineProperty(window,'speechSynthesis',{value:undefined});
 }
 </script><script src="/js/dashboard/pbb-workout-swipe-player.js"></script>"""
+builder=dashboard[dashboard.index('<style>\n#view-workout-builder {'):dashboard.index('async function saveCustomBuilderWorkout(')]
+builder=builder[:builder.rindex('<script>')]
+page+=builder+'''</div><script>
+window.EXERCISE_VIDEOS={'Barbell Bench Press':'','Dumbbell Bench Press':''};
+window.pbbEnsureWorkoutRuntimeReady=async()=>{};
+window.dbHelpers={workouts:{saveCustomWorkout:async()=>({id:1}),getCustomWorkouts:async()=>[]},personalBests:{getForExercises:async()=>({})}};
+function preloadExerciseNotes(){}
+function preloadWorkoutHistoryForExercises(){}
+function findVideoMatch(){return ''}
+function getExerciseNotesHtml(){return ''}
+function formatPreviousWorkoutSummary(){return ''}
+function getPreviousWorkoutSummary(){return {setCount:1,sets:[{reps:6,kg:100}]}}
+function setupVolumeTracking(){}
+function showLastVolumePopup(){}
+function scoreExerciseMatch(){return 1}
+</script><script src="/js/dashboard/pbb-deferred-workoutbuilder.js"></script>'''
 with sync_playwright() as pw:
     audio = os.environ.get('PILOT_AUDIO_TEST')
     args = ['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+audio+'/sample.wav'] if audio else []
@@ -107,10 +123,54 @@ export async function loadPhoneSpeech(){ return class {
     p.route('**/*',route)
     if audio:
         p.on('console',lambda m: print(m.type,m.text[:170]) if m.type in ['warning','error'] else None)
-    for mode in (['mic'] if audio else ['other','admin','wrong','denied','mismatch','tapAndroid','quick','webview','text','voice']):
+    for mode in (['mic'] if audio else ['builder','other','admin','wrong','denied','mismatch','tapAndroid','quick','webview','text','voice']):
         requests.clear()
         p.goto('https://plantbased-balance.org/dashboard.html?'+mode)
         p.evaluate('localStorage.clear()')
+        if mode=='builder':
+            p.evaluate('openWorkoutBuilder()')
+            talk=p.locator('#builder-talk')
+            expect(talk).to_be_visible()
+            for w,h in [(320,568),(640,360)]:
+                p.set_viewport_size(dict(width=w,height=h))
+                for theme in ['light','dark']:
+                    p.emulate_media(color_scheme=theme)
+                    for inset in [0,52]:
+                        p.evaluate("""top=>{
+                            const el=document.querySelector('#view-workout-builder').previousElementSibling;
+                            el.dataset.orig ||= el.innerHTML;
+                            el.innerHTML=el.dataset.orig.replaceAll('env(safe-area-inset-top,0px)',top+'px')
+                              .replaceAll('env(safe-area-inset-bottom,0px)',top?'34px':'0px');
+                            document.querySelector('#view-workout-builder').scrollTop=0;
+                        }""",inset)
+                        assert p.locator('#view-workout-builder > div:first-child > div').bounding_box()['y']>=max(42,inset)
+                        p.screenshot(path=str(Path(tempfile.gettempdir())/f'builder-{w}-{theme}-{inset}.png'))
+                        p.evaluate("document.querySelector('#view-workout-builder').scrollTop=9999")
+                        assert p.locator('#builder-library-list').bounding_box()['y']<h
+            p.set_viewport_size(dict(width=390,height=820))
+            p.evaluate("document.querySelector('#view-workout-builder').style.display='none'")
+            expect(talk).to_have_count(0)
+            p.evaluate('openWorkoutBuilder()')
+            p.fill('#builder-workout-name','Practice')
+            talk.locator('button').first.tap()
+            p.evaluate("answer('I did five sets of ten with bench')")
+            expect(talk).to_contain_text('Barbell Bench Press')
+            expect(talk).to_contain_text('5 × 10')
+            expect(p.locator('#builder-count')).to_have_text('1')
+            assert p.locator('#builder-floating-action button').last.bounding_box()['y']+p.locator('#builder-floating-action button').last.bounding_box()['height']<=820-34
+            p.locator('#builder-floating-action button').last.tap()
+            expect(p.locator('.workout-focus-set-complete')).to_have_count(5)
+            assert p.locator('.input-reps').evaluate_all('els=>els.map(e=>e.value)')==['10']*5
+            assert p.locator('.input-kg').evaluate_all('els=>els.map(e=>e.value)')==['']*5
+            expect(p.locator('#balance-talk')).to_be_visible()
+            p.locator('[data-talk]').tap()
+            p.evaluate("answer('five sets of ten with bench')")
+            expect(p.locator('#balance-talk')).to_contain_text('already has entries')
+            p.locator('[data-talk]').tap()
+            p.evaluate("answer('cancel')")
+            expect(p.locator('.workout-focus-set-complete')).to_have_count(5)
+            print('Builder report PASS')
+            continue
         if mode=='admin':
             p.evaluate("renderWorkoutExercises();document.querySelector('#view-active-workout').style.display='block'")
         else: p.click('#start')
@@ -185,6 +245,13 @@ export async function loadPhoneSpeech(){ return class {
             p.evaluate("answer('Build me a new work out please.')")
             assert p.evaluate("destinations")==['workout-builder']*2
             assert not p.evaluate("directWorkoutCommand('do not build a workout')")
+            tap.tap()
+            p.evaluate("answer('five sets of dumbbell press')")
+            expect(panel).to_contain_text('How many reps per set?')
+            tap.tap()
+            p.evaluate("answer('ten')")
+            expect(p.locator('.workout-focus-set-complete')).to_have_count(5)
+            expect(p.locator('.input-reps').last).to_have_value('10')
             print('Tap to talk PASS')
             continue
         if mode=='webview':

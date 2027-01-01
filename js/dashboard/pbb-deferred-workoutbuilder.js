@@ -1,4 +1,20 @@
 let customWorkoutSelection = [];
+const reportedSets = new WeakMap();
+function builderReport(name) {
+    if (window.isAdminViewing || window.currentUser?.id !== '00a6605e-8edb-4917-85ba-24a23f179059') return;
+    return reportedSets.get(customWorkoutSelection)?.get(name);
+}
+function addBuilderReport(fields) {
+    const {name,sets,reps,kg} = fields;
+    if (!reportedSets.has(customWorkoutSelection)) reportedSets.set(customWorkoutSelection,new Map());
+    const records = reportedSets.get(customWorkoutSelection);
+    if (!records.has(name)) records.set(name,[]);
+    const rows = records.get(name);
+    rows.push(...Array.from({length:sets},()=>({reps,kg})));
+    addCustomExerciseToBuilderSelection(name);
+    return name + ' · ' + sets + ' × ' + reps + (kg == null ? '' : ' at ' + kg + ' kg') +
+        ' added. Tap Start to review all ' + rows.length + ' sets.';
+}
 
 if (typeof window.pbbEnsureWorkoutRuntimeReady !== 'function') {
     window.pbbEnsureWorkoutRuntimeReady = function(requiredFunctions, options = {}) {
@@ -214,6 +230,10 @@ async function openWorkoutBuilder() {
 
     if (await ensureWorkoutBuilderExerciseLibrary()) {
         filterExerciseLibrary('');
+        if (window.currentUser?.id === '00a6605e-8edb-4917-85ba-24a23f179059' && !window.isAdminViewing) {
+            import('./workout-report.js?v=1').then(()=>window.BalanceReports.mountBuilderTalk(builderView,addBuilderReport))
+                .catch(()=>{}); // Manual builder remains available without the private pilot.
+        }
     }
 }
 
@@ -317,6 +337,7 @@ function toggleBuilderItem(btn, key) {
     const parent = btn.parentElement;
     
     if (index > -1) {
+        reportedSets.get(customWorkoutSelection)?.delete(key);
         customWorkoutSelection.splice(index, 1);
         parent.style.borderColor = '#f1f5f9';
         parent.style.background = 'white';
@@ -439,7 +460,7 @@ async function startCustomBuilderWorkout() {
             description: 'Your personalized session',
             exercises: customWorkoutSelection.map(key => ({
                 name: key,
-                sets: (window._coachExerciseSetCounts && window._coachExerciseSetCounts[key]) || 3,
+                sets: builderReport(key)?.length || (window._coachExerciseSetCounts && window._coachExerciseSetCounts[key]) || 3,
                 reps: '12',
                 videoUrl: '', // Will be looked up
                 desc: ''
@@ -506,14 +527,15 @@ async function startCustomBuilderWorkout() {
 
             <div class="sets-list-container">
                 ${(() => {
-                    const numSets = previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : ex.sets;
+                    const spoken = builderReport(ex.name);
+                    const numSets = spoken?.length || (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : ex.sets);
                     return Array.from({length: numSets}, (_, setIdx) => {
-                        const prevSet = previousSummary && previousSummary.sets[setIdx] ? previousSummary.sets[setIdx] : null;
+                        const prevSet = spoken?.[setIdx] || previousSummary?.sets?.[setIdx];
                         const prefillKg = prevSet && prevSet.kg && prevSet.kg !== '0' && prevSet.kg !== '' ? prevSet.kg : '';
                         const prefillReps = prevSet && prevSet.reps ? prevSet.reps : '';
                         const hasPrefill = prefillKg || prefillReps;
                         return `
-                        <div class="set-wrapper"${hasPrefill ? ' data-prefilled="true"' : ''}>
+                        <div class="set-wrapper${spoken ? ' workout-focus-set-complete' : ''}"${!spoken && hasPrefill ? ' data-prefilled="true"' : ''}>
                             <div class="workout-set-row" style="display: grid; grid-template-columns: 40px 1fr 1fr 1fr 32px 32px; gap: 8px; align-items: center; padding: 10px 15px; border-top: 1px solid #f8fafc;">
                                 <div class="set-number" style="font-weight: 800; color: #94a3b8; font-size: 0.85rem; text-align: center;">${setIdx + 1}</div>
                                 <input type="text" class="input-time" placeholder="-" data-exercise="${ex.name}" data-set="${setIdx + 1}" data-field="time" style="width:100%; border: none; background: #f8fafc; border-radius: 8px; padding: 10px 5px; text-align: center; font-weight: 700; color: var(--text-main); font-size: 0.9rem;">
@@ -553,6 +575,7 @@ async function startCustomBuilderWorkout() {
             ensureWorkoutAddExerciseVideoButton();
         }
         startWorkoutTimer();
+        if (customWorkoutSelection.some(builderReport)) window.backupWorkoutData?.();
 
         // Push navigation state for Android back button
         pushNavigationState('view-active-workout', () => quitWorkout());

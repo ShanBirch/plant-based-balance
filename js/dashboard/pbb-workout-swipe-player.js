@@ -1074,7 +1074,7 @@
             button.dataset.restSeconds = String(seconds);
             button.textContent = '▶';
             button.setAttribute('aria-label', 'Start ' + seconds + ' second rest for set ' + wrapper.querySelector('.set-number')?.textContent.trim());
-            button.setAttribute('aria-pressed', 'false');
+            button.setAttribute('aria-pressed', String(wrapper.classList.contains('workout-focus-set-complete')));
             button.addEventListener('click', () => {
                 const completed = toggleSetDone(wrapper, true);
                 if (completed && typeof root.startRestTimer === 'function') root.startRestTimer(true, root.getWorkoutRestSeconds(card));
@@ -1300,7 +1300,8 @@
             const result = await response.json();
             if (result.adminPreview !== true || result.userId !== pilotId || epoch !== pilotEpoch || !ownWorkout()) return;
             await import('./workout-language.js?v=owner1');
-            await import('./workout-talk.js?v=owner5');
+            await import('./workout-report.js?v=1');
+            await import('./workout-talk.js?v=owner6');
             if (epoch !== pilotEpoch || !ownWorkout()) return;
             verified = true;
             root.BalanceVoicePilot.open(() => verified && epoch === pilotEpoch && ownWorkout());

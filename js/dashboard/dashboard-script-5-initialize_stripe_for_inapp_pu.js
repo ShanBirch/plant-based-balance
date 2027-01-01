@@ -16032,7 +16032,7 @@ function loadWorkoutBuilderScript() {
         };
         const appendScript = () => {
             const script = document.createElement('script');
-            script.src = `js/dashboard/pbb-deferred-workoutbuilder.js?v=10&builder_safe_load=${Date.now()}`;
+            script.src = `js/dashboard/pbb-deferred-workoutbuilder.js?v=16&builder_safe_load=${Date.now()}`;
             script.onload = finish;
             script.onerror = () => reject(new Error('Workout builder script failed to load'));
             document.head.appendChild(script);

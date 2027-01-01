@@ -320,6 +320,7 @@
     }
 
     function valid() {
+        if (openCard) return active && !document.hidden && authorized() && openCard.isConnected && openCard.matches('.workout-swipe-active');
         if (held) return active && !document.hidden && authorized() && held.isConnected && held.matches('.workout-swipe-active');
         if (resting) return active && !document.hidden && authorized() && restCard?.isConnected &&
             restCard.matches('.workout-swipe-active');
@@ -351,6 +352,7 @@
         finishTrace();
         sample.hidden = false;
         stopExample();
+        report = openCard = null;
         active = single = false;
         held = null;
         silence();
@@ -382,6 +384,11 @@
         }
         if (cardInView) seenNotes.add(cardInView);
         target = current();
+        if (!target && single && cardInView && !cardInView.matches('.workout-rest-timed') &&
+            [...cardInView.querySelectorAll('.set-wrapper')].every(row=>row.matches('.workout-focus-set-complete'))) {
+            openCard = cardInView;
+            return show('Mic off','Tell me the next exercise, sets and reps.');
+        }
         if (!target) return pause('Review your sets manually. Swipe to another exercise or finish when ready.');
         const {name,index,count,card,last,previous,history} = target;
         const adjustment = adjustments.get(card);
@@ -691,18 +698,82 @@
         return say('Let’s slow it down. ' + formAdvice(held,'setup',true) + ' What lighter weight would you choose, in kilos?',true);
     }
 
+    let report = null, openCard = null;
+    function logReport(text) {
+        const cards = [...list.querySelectorAll('.exercise-logger-card')];
+        const currentName = (target?.card || openCard)?.dataset.exerciseName || '';
+        const library = typeof EXERCISE_VIDEOS === 'undefined' ? [] : Object.keys(EXERCISE_VIDEOS);
+        const names = [...new Set([...cards.map(c=>c.dataset.exerciseName), ...library])];
+        if (report?.append && !/^(?:cancel|never mind|start over|add more)[.!]?$/i.test(text.trim()))
+            return say('Say “add more” or “cancel”.');
+        const result = report?.append && /^add more[.!]?$/i.test(text.trim()) ? {fields:report} :
+            window.BalanceReports.readWorkoutReport(text, names, report || {}, currentName);
+        if (result.cancel) {
+            report = null;
+            return say('Cancelled. Nothing added.');
+        }
+        report = result.fields;
+        if (result.ask) return say(result.ask);
+        const {name,sets,reps,kg} = report;
+        let card = cards.find(c=>c.dataset.exerciseName===name);
+        if (card && (holds.has(card) || adjustments.has(card) || card.matches('.workout-rest-timed') ||
+            card.querySelector('.drop-set-toggle.active'))) return pause('Please review this exercise manually.');
+        const rows = card ? [...card.querySelectorAll('.set-wrapper')] : [];
+        const completed = rows.filter(row=>row.matches('.workout-focus-set-complete'));
+        const available = rows.filter(row=>!completed.includes(row) && !skipped.has(row) &&
+            (row.dataset.prefilled==='true' || [...row.querySelectorAll('input')].every(input=>!input.value)));
+        if (available.length < rows.length && !report.append) {
+            report.append = true;
+            return say(name + ' already has entries. Say “add more” to append ' + sets + ' sets or “cancel”.');
+        }
+        if (!card) {
+            if (!window.addExerciseToUI || !library.includes(name)) return pause('Add the exercise from the library first.');
+            window.addExerciseToUI({name,sets,reps});
+            card = list.lastElementChild;
+            if (card?.dataset.exerciseName !== name) return pause();
+            card.querySelector('.sets-list-container').replaceChildren();
+        }
+        const container = card.querySelector('.sets-list-container');
+        for (let i=0;i<sets;i++) {
+            let row = available[i];
+            if (!row) {
+                container.insertAdjacentHTML('beforeend',window.getSetRowHtml(name,container.children.length+1,false));
+                row = container.lastElementChild;
+                row.addEventListener('input', () => {
+                    window.updateVolumeDisplay?.(card);
+                    window.updateTotalWorkoutVolume?.();
+                });
+            }
+            row.querySelector('.input-time').value = '';
+            row.querySelector('.input-reps').value = reps;
+            row.querySelector('.input-kg').value = kg ?? '';
+            row.removeAttribute('data-prefilled');
+            row.classList.add('workout-focus-set-complete');
+            row.querySelector('.workout-focus-set-done')?.setAttribute('aria-pressed','true');
+        }
+        pause(name + ' · ' + sets + ' × ' + reps + (kg == null ? '' : ' at ' + kg + ' kg') + ' logged. Review or edit below.',false);
+        window.PBBWorkoutSwipePlayer.sync({focusName:name});
+        window.updateVolumeDisplay?.(card);
+        window.updateTotalWorkoutVolume?.();
+        window.backupWorkoutData?.();
+    }
     let restCard;
     async function handle(text) {
         if (!active) return;
         if (!valid()) return pause();
         const pain = discomfort(text) || (concerning(text) ? 'pain' : null);
-        if (pain && (!held || pain === 'urgent')) return holdForPain(held || (resting ? restCard : target.card),pain,text);
+        if (pain && (!held || pain === 'urgent')) return holdForPain(held || openCard || (resting ? restCard : target.card),pain,text);
         const destination = window.directWorkoutCommand?.(text);
         if (destination) {
             pause('No pending set saved.');
             return window.handleBalanceShortcutAction(destination);
         }
         if (held) return heldReply(text);
+        if (/^(stop|pause)[.!]?$/i.test(text.trim())) return pause('Coach off.',/^stop/i.test(text));
+        if (report || openCard || (!isFormRequest(text) && /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s*(?:sets?\b|x\s*\d)|\bsets of\b/i.test(text))) {
+            pending = draft = null;
+            return logReport(text);
+        }
         if (isFormRequest(text)) {
             const card = resting ? restCard : target.card;
             const advice = formAdvice(card,text);
@@ -803,7 +874,8 @@
         else if (cmd && typeof cmd === 'object') draft = cmd;
         else {
             if (draft) return readBack('I didn’t catch that. ');
-            if (!part && !pending && !textMode && !/^same weight/.test(clean)) return retry(turn);
+            if (!part && !pending && single) return say('Did you want to log reps, get form tips or build a workout?');
+            if (!part && !pending && !textMode && !single && !/^same weight/.test(clean)) return retry(turn);
             if (!part) return say(pending?.reps ? 'What weight did you use, in kilos?' :
                 pending?.kg != null ? 'How many reps?' : 'Please repeat your reps and kilos.');
             if (part.ask) {
@@ -929,7 +1001,7 @@
     });
     list.addEventListener('input',event => {
         if (event.isTrusted) skipped.delete(event.target.closest('.set-wrapper'));
-        if (target || resting) interrupt();
+        if (target || openCard || resting) interrupt();
     });
     let scheduled = false;
     function refresh() {
@@ -944,7 +1016,7 @@
                 renderNotes();
             }
         }
-        if (active && ((held && !valid()) || !view.getClientRects().length || (target && !valid()) ||
+        if (active && (((held || openCard) && !valid()) || !view.getClientRects().length || (target && !valid()) ||
             (resting && !restCard?.matches('.workout-swipe-active')))) interrupt();
     }
     // Workout timers and videos can mutate on every frame. Do not re-scan

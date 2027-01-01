@@ -8148,10 +8148,10 @@ if (window._pbbIsIOSSafari) {
 
 <script>
 if(!window._pbbIsIOSSafari) {
-    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=15-parallel-schedule"><\/script>');
+    document.write('<script src="js/dashboard/pbb-deferred-workoutbuilder.js?v=16-set-reports"><\/script>');
 } else {
     window._pbbDeferredQueue = window._pbbDeferredQueue || [];
-    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=15-parallel-schedule');
+    window._pbbDeferredQueue.push('js/dashboard/pbb-deferred-workoutbuilder.js?v=16-set-reports');
 }
 </script>
 
@@ -13442,7 +13442,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=9&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=10&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13484,7 +13484,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=9&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=10&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13503,12 +13503,12 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=9"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20261226-dated-workouts&coach=10"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
 <script src="js/dashboard/pbb-workout-exercise-switch.js?v=3"></script>
-<script src="js/dashboard/pbb-workout-swipe-player.js?v=28-tap-talk"></script>
+<script src="js/dashboard/pbb-workout-swipe-player.js?v=29-set-reports"></script>
 <script src="js/dashboard/pbb-onboarding-test-navigator.js?v=8-hidden-phone-safe"></script>
 
 <!-- Image Modal HTML -->
@@ -19868,6 +19868,22 @@ if (window._pbbIsIOSSafari) {
 
 <script src="js/dashboard/script_part_26.js"></script>
 <!-- WORKOUT BUILDER VIEW -->
+<style>
+#view-workout-builder {box-sizing:border-box;padding-bottom:calc(120px + max(22px,env(safe-area-inset-bottom,0px)))!important}
+#view-workout-builder > div:first-child {padding-top:calc(10px + max(42px,env(safe-area-inset-top,0px)))!important}
+#builder-floating-action {box-sizing:border-box;padding-bottom:max(22px,env(safe-area-inset-bottom,0px))!important}
+#builder-search + svg {top:auto!important;bottom:15px}
+@media(prefers-color-scheme:dark){
+    #view-workout-builder #builder-talk {background:#302a21;color:#fff6dc}
+    #view-workout-builder #builder-talk button:first-child {background:#eaca80;color:#231f18}
+}
+#builder-talk {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 16px;padding:12px;border:1px solid #bd9845;border-radius:18px;background:var(--bg-card,#fff9eb);color:var(--text-primary,#312916)}
+#builder-talk button,#builder-talk input {min-width:0;min-height:44px;padding:8px 12px;border:1px solid #ac893a;border-radius:14px;background:transparent;color:inherit;font:16px system-ui}
+#builder-talk button:first-child,#builder-talk [role=status] {grid-column:1/-1}
+#builder-talk button:first-child {background:#362d1d;color:#fff9eb;font-weight:bold}
+#builder-talk [role=status] {font:14px/1.4 system-ui}
+@media(max-height:440px){#view-workout-builder > div:first-child {position:relative!important}}
+</style>
 <div id="view-workout-builder" class="app-view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:white; z-index:500; overflow-y:auto; padding-bottom: 100px;">
     <div style="position: sticky; top: 0; z-index: 100; background: white; padding: calc(15px + env(safe-area-inset-top, 0px)) 20px 15px 20px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: center;">
         <div style="font-weight: 700; font-size: 1.2rem;">Build Workout</div>
