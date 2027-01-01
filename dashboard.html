@@ -996,8 +996,7 @@ if (window._pbbIsIOSSafari) {
             'data/balance-diet-recipes.js?v=4-six-weeks',
             'lib/prepared-diet-engine.js?v=4-six-weeks',
             'lib/meal-plan-photo-resolver.js?v=1',
-            'lib/meal-plan-populator.js?v=6-saved-challenge-diets',
-            'lib/weekly-wrapped.js?v=monthly-wrapped-layout-v3'
+            'lib/meal-plan-populator.js?v=6-saved-challenge-diets'
         ];
         deferredLibs.forEach(function(src, i) {
             setTimeout(function() {
@@ -1023,7 +1022,6 @@ if (window._pbbIsIOSSafari) {
     document.write('<script src="lib/prepared-diet-engine.js?v=4-six-weeks"><\/script>');
     document.write('<script src="lib/meal-plan-photo-resolver.js?v=1"><\/script>');
     document.write('<script src="lib/meal-plan-populator.js?v=6-saved-challenge-diets"><\/script>');
-    document.write('<script src="lib/weekly-wrapped.js?v=monthly-wrapped-layout-v3"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/level-up-today.css?v=1">
@@ -1825,23 +1823,6 @@ window.addEventListener('load', function() {
 
     <div id="year-review"></div>
     <script defer src="lib/year-review.js?v=1"></script>
-
-    <!-- Month Wrapped Card (Home). Visible from 09:00 on day 1 through 12:00 on day 3
-         Brisbane time while the completed month's recap is unseen. Tapping plays the slideshow;
-         dismissing or finishing marks that month seen. -->
-    <div id="monthly-wrapped-card" style="display: none; margin: 0 25px 14px; cursor: pointer; border-radius: 20px; overflow: hidden; box-shadow: 0 6px 20px rgba(76,29,149,0.35); background: linear-gradient(135deg, #1a1033 0%, #2d1b69 55%, #4c1d95 100%); position: relative; color: white; -webkit-text-fill-color: white;" onclick="openWeeklyWrappedFromCard()">
-        <button type="button" aria-label="Dismiss" onclick="event.stopPropagation(); dismissWeeklyWrappedCard()" style="position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; background: rgba(255,255,255,0.18); border: none; border-radius: 50%; color: white; -webkit-text-fill-color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; line-height: 1; padding: 0; z-index: 2;">×</button>
-        <div style="position: absolute; inset: 0; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 14px); pointer-events: none;"></div>
-        <div style="padding: 18px 20px; display: flex; align-items: center; gap: 14px; position: relative; z-index: 1;">
-            <div style="width: 56px; height: 56px; background: linear-gradient(135deg, #fbbf24, #f59e0b); border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.6rem; box-shadow: 0 2px 10px rgba(245,158,11,0.45); transform: rotate(-4deg);">🎞️</div>
-            <div style="flex: 1; min-width: 0;">
-                <div style="font-size: 0.62rem; color: rgba(255,255,255,0.72); font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; margin-bottom: 3px;">Your Month</div>
-                <div style="font-weight: 800; font-size: 1.3rem; color: white; margin-bottom: 3px; letter-spacing: -0.5px;">WRAPPED</div>
-                <div style="font-size: 0.78rem; color: rgba(255,255,255,0.9);">A full month of progress. Tap to play.</div>
-            </div>
-            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: rgba(255,255,255,0.78); flex-shrink: 0;"><path d="M8 5v14l11-7z"/></svg>
-        </div>
-    </div>
 
     <!-- Weekly Goals Card (Home) -->
     <div id="weekly-goals-card" style="display: none; margin: 0 25px 14px; background: white; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 18px rgba(15,23,42,0.08); border: 1px solid #e2e8f0;"></div>
@@ -3385,7 +3366,7 @@ if (window._pbbIsIOSSafari) {
     function _doLoadScript3() {
         if(window._crumb)window._crumb('script3_loading');
         var s = document.createElement('script');
-    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=74-loading-signals';
+    s.src = 'js/dashboard/dashboard-script-3-1_get_user_data.js?v=75-retire-month-recap';
         document.head.appendChild(s);
     }
     if (window._pbbAuthIsReady) {
@@ -3396,7 +3377,7 @@ if (window._pbbIsIOSSafari) {
         }, { once: true });
     }
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=74-loading-signals"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-3-1_get_user_data.js?v=75-retire-month-recap"><\/script>');
 }
 </script>
 
@@ -13049,10 +13030,9 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
                 </section>
 
                 <details class="settings-v2-more">
-                    <summary><span>Guides, replays &amp; app refresh</span><small>Less-used support tools</small></summary>
+                    <summary><span>Guides &amp; app refresh</span><small>Less-used support tools</small></summary>
                     <div class="settings-v2-tools">
                         <button id="settings-onboarding-review" type="button" onclick="openOnboardingReview()"><span>🌸</span>Restart onboarding setup</button>
-                        <button id="btn-replay-weekly-wrapped" type="button" onclick="replayWeeklyWrapped()"><span>🎞️</span>Replay month wrapped</button>
                         <button type="button" onclick="openRareRewardsModal()"><span>🏆</span>View rare collection</button>
                         <button id="settings-clear-cache-btn" type="button" onclick="refreshAppCache()"><span>↻</span>Refresh app files</button>
                         <button id="settings-allocate-stats-btn" type="button" onclick="showStatAllocationModal()" style="display:none;"><span>⚔️</span>Allocate battle stats</button>
@@ -14694,7 +14674,6 @@ if (window.__PBB_ONBOARDING_REPLAY__) window.BalanceOnboardingReplay?.open?.();
         await new Promise(function(r){ setTimeout(r, 260); });
       } },
     { tab:'dashboard', sel:'#tamagotchi-widget-container', title:'Meet your FitGotchi', body:"Your character comes ready with standard colours. Earn XP and watch it level up with you, without a design step or the old character battle mode.", quick: true, condition: function(){ return !(typeof window.isFitGotchiHidden === 'function' && window.isFitGotchiHidden()); } },
-    { tab:'dashboard', sel:'#monthly-wrapped-card', title:'Your Month, Wrapped', body:"At the start of each month, tap this card for your workouts, PBs, mood, streaks, weekly goals, and next-month forecast.", quick: true, condition: function(){ var c = document.getElementById('monthly-wrapped-card'); return c && c.style.display !== 'none'; } },
     { tab:'dashboard', sel:'#weekly-goals-card', title:'Your Weekly Goals', body:"Pick up to three goals across body, training, food, recovery, or community. Try Challenge a friend or track 10 Feed actions through posts, comments and reactions.", quick: true, condition: function(){ var c = document.getElementById('weekly-goals-card'); return c && c.style.display !== 'none'; } },
     { tab:'dashboard', sel:'#next-obvious-steps-card', fallbackSel:'#social-journey-card', title:'Your Next Step', body:'Once you finish your first Balance Learn lesson, use To do next near the top of Home to see exactly what to do next.', quick: true, condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && c && c.style.display !== 'none'); } },
     { tab:'dashboard', sel:'#next-obvious-steps-card', fallbackSel:'#social-journey-card', title:'Build Your Fitness Instagram', body:'Balance Become now teaches you how your inputs shape your output, then helps you plan an Instagram that reinforces the person you want to become.', quick: true, condition: function(){ var c = document.getElementById('next-obvious-steps-card'); return !!(window.socialJourney && window.socialJourney.isEligibleUser() && window.socialJourney.getCurrentWeek() >= 7 && c && c.style.display !== 'none'); } },
@@ -17490,21 +17469,6 @@ window.endFeatureTour = function(skipped){
       action: async function(){ try { if (typeof openInsightsView === 'function') openInsightsView(); } catch(e){} await new Promise(function(resolve){ setTimeout(resolve, 450); }); }
     },
     {
-      id: 'monthly-wrapped-v1',
-      tab: 'dashboard',
-      sel: '#monthly-wrapped-card',
-      fallbackSel: '.profile-icon[onclick*="profile"]',
-      title: 'Your Month, Wrapped',
-      fallbackTitle: 'Replay Month Wrapped',
-      body: "On the first morning of each month, a Wrapped card lands on Home. Tap it for workouts, PBs, mood, streaks, weekly goals, and a forecast for the month ahead. It stays until midday on the third. Replay it any time from Profile, then Health Tools.",
-      fallbackBody: "Month Wrapped arrives on Home at the start of each month. Open Profile, then Health Tools to replay your latest month any time.",
-      action: async function(){
-        // Opening Wrapped from the celebration splash → spotlight would show
-        // behind the takeover, so we just leave the splash to do the intro
-        // and the spotlight bubble to point at the home card for discovery.
-      }
-    },
-    {
       id: 'weekly-goals-community-challenge-v2',
       tab: 'dashboard',
       sel: '#weekly-goals-card',
@@ -18894,102 +18858,6 @@ window.endFeatureTour = function(skipped){
 </dialog>
 <script src="/js/dashboard/meal-camera-guide.js?v=4" defer></script>
 
-<!-- ========== WEEKLY WRAPPED HOOKS ========== -->
-<script>
-/**
- * Month Wrapped dashboard hooks.
- *
- * The recap engine keeps its legacy weeklyWrapped API name for compatibility.
- * The home card is visible from 09:00 on day 1 through 12:00 on day 3 Brisbane
- * time while the completed calendar month's recap is unseen.
- */
-(function(){
-  // Wait for the library to be ready. It loads deferred on iOS Safari, so we
-  // may be called before it defines window.weeklyWrapped.
-  function whenReady(cb, tries){
-    tries = tries || 0;
-    if (window.weeklyWrapped && typeof window.weeklyWrapped.open === 'function') {
-      cb(); return;
-    }
-    if (tries > 40) return; // ~10s then give up
-    setTimeout(function(){ whenReady(cb, tries + 1); }, 250);
-  }
-
-  window.openWeeklyWrapped = function(){
-    whenReady(function(){
-      try { window.weeklyWrapped.open(); } catch(e){ console.warn('[ww] open failed', e); }
-    });
-  };
-
-  window.replayWeeklyWrapped = function(){
-    whenReady(function(){
-      try {
-        // Clear this month's flag so the replay path can fire again
-        var key = 'pbb_wrapped_seen_' + (window.weeklyWrapped.getCurrentPeriodKey ? window.weeklyWrapped.getCurrentPeriodKey() : window.weeklyWrapped.getCurrentISOWeek());
-        localStorage.removeItem(key);
-      } catch(e){}
-      window.weeklyWrapped.open();
-    });
-  };
-
-  function shouldShowCard(){
-    try {
-      if (window.guestMode) return false;
-      if (window._onboardingWizardPending) return false;
-      if (localStorage.getItem('onboardingComplete') !== 'true') return false;
-      if (!window.weeklyWrapped || typeof window.weeklyWrapped.getCurrentISOWeek !== 'function') return false;
-      var periodKey = window.weeklyWrapped.getCurrentPeriodKey ? window.weeklyWrapped.getCurrentPeriodKey() : window.weeklyWrapped.getCurrentISOWeek();
-      if (window.weeklyWrapped.hasSeen(periodKey)) return false;
-      var now = new Date(Date.now() + (10 * 60 * 60 * 1000));
-      var day = now.getUTCDate();
-      var hour = now.getUTCHours();
-      if (day === 1) return hour >= 9;
-      if (day === 2) return true;
-      if (day === 3) return hour < 12;
-      return false;
-    } catch(_) { return false; }
-  }
-
-  window.refreshWeeklyWrappedCard = function(){
-    var card = document.getElementById('monthly-wrapped-card');
-    if (!card) return;
-    function attempt(tries){
-      tries = tries || 0;
-      if (!window.weeklyWrapped || typeof window.weeklyWrapped.hasSeen !== 'function') {
-        if (tries > 40) { card.style.display = 'none'; return; }
-        setTimeout(function(){ attempt(tries + 1); }, 250);
-        return;
-      }
-      card.style.display = shouldShowCard() ? 'block' : 'none';
-    }
-    attempt(0);
-  };
-
-  window.openWeeklyWrappedFromCard = function(){
-    var card = document.getElementById('monthly-wrapped-card');
-    if (card) card.style.display = 'none';
-    window.openWeeklyWrapped();
-  };
-
-  window.dismissWeeklyWrappedCard = function(){
-    try {
-      if (window.weeklyWrapped && typeof window.weeklyWrapped.markSeen === 'function') {
-        window.weeklyWrapped.markSeen(window.weeklyWrapped.getCurrentPeriodKey ? window.weeklyWrapped.getCurrentPeriodKey() : window.weeklyWrapped.getCurrentISOWeek());
-      }
-    } catch(_){}
-    var card = document.getElementById('monthly-wrapped-card');
-    if (card) card.style.display = 'none';
-  };
-
-  // Back-compat: existing callers (e.g. dashboard-script-3-1_get_user_data.js)
-  // still call this. Keep the symbol but redirect to the home-card refresh
-  // so the slideshow no longer auto-pops.
-  window.checkWeeklyWrappedAutoOpen = function(){
-    window.refreshWeeklyWrappedCard();
-  };
-})();
-</script>
-<!-- ========== END WEEKLY WRAPPED HOOKS ========== -->
 
 <!-- LP Welcome (shown once for fresh signups before the onboarding wizard) -->
 <div id="lp-welcome-overlay" style="display:none; position:fixed; inset:0; background: radial-gradient(circle at 20% 10%, rgba(245,217,138,0.16), transparent 34%), linear-gradient(160deg, #171717 0%, #050505 62%, #000000 100%); z-index:12100; overflow-y:auto; -webkit-overflow-scrolling:touch;">

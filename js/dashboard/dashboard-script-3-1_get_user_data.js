@@ -633,9 +633,6 @@
             // The overlay is shown on every app open (see dashboard.html). Fill the
             // bar to 100%, show any quiz score, and fire the critical-content-ready signals.
             (function dismissLoginOverlay() {
-                // Capture "was returning user" BEFORE we set dashboardInitialized below
-                // so we can still gate feature reveals / Month Wrapped to returning users.
-                const wasReturningUser = localStorage.getItem('dashboardInitialized') === 'true';
                 const overlay = document.getElementById('login-loading-overlay');
 
                 window.BalanceStartupShell.reveal();
@@ -655,10 +652,6 @@
                             });
                         }
                     } catch(e) {}
-                }
-                if (wasReturningUser) {
-                    // Month Wrapped - show home card on days 1-3 if the completed month is unseen
-                    setTimeout(function(){ try { if (typeof checkWeeklyWrappedAutoOpen === 'function') checkWeeklyWrappedAutoOpen(); } catch(e){} }, 4500);
                 }
             })();
 
