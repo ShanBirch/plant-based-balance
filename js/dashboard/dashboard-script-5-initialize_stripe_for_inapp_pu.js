@@ -23513,7 +23513,7 @@ function createWorkoutExerciseCard(ex, { sessionSwap = !!ex.isProgramSwap } = {}
     card.dataset.prescribedSets = String(prescribedSets || '');
     card.dataset.prescribedReps = String(ex.reps || ex.time || '');
     const hasWeekSpecificPlan = !!getCurrentWeeklyPlanItem(ex);
-    const numSets = historySets?.length ?? ((sessionSwap || ex.prescriptionOverridesHistory || ex.durationBudgeted || hasWeekSpecificPlan) ? prescribedSets : (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets));
+    const numSets = historySets?.length ?? ((!isUserAdded || sessionSwap || ex.prescriptionOverridesHistory || ex.durationBudgeted || hasWeekSpecificPlan) ? prescribedSets : (previousSummary && previousSummary.setCount > 0 ? previousSummary.setCount : prescribedSets));
     const isTimeBased = historySets ? historySets.some(set => Number(set.time_duration) > 0) : isTimeBasedExercise(ex);
     const prescribedSet = getPrescribedSetPrefill(ex, isTimeBased);
     if (!sessionSwap && !historySets && !isTimeBased) {
