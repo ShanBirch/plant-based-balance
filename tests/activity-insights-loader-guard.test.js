@@ -19,7 +19,7 @@ test('summary values render before any deferred graph dependency', () => {
 
 test('Android and iPhone open Activity Insights without racing the analytics script', () => {
   assert.match(insights, /function ensureInsightsAnalyticsRenderers\(\)/);
-  assert.match(insights, /dashboard-script-8-progress_analytics_view\.js\?v=4-insights-charts/);
+  assert.match(insights, /dashboard-script-8-progress_analytics_view\.js\?v=5-recording-points/);
   assert.match(dashboard, /querySelector\('script\[src\*="dashboard-script-8-progress_analytics_view\.js"\]'\)/);
   assert.match(dashboard, /data-pbb-progress-analytics|dataset\.pbbProgressAnalytics/);
 });
@@ -72,4 +72,31 @@ test('calorie intake excludes empty days from totals and counts calendar gaps in
   assert.match(container.innerHTML, /20%/);
   assert.match(container.innerHTML, /Latest logged/);
   assert.doesNotMatch(container.innerHTML, /NaN|4,100/);
+});
+
+test('sparse weight dots retain original dates, precision and preferred units', () => {
+  const container = {};
+  let describe;
+  let unit = 'kg';
+  const browser = {
+    document: { getElementById: () => container },
+    localStorage: { getItem: () => unit },
+    bindRecordingPoints: (_, callback) => { describe = callback; }
+  };
+  vm.runInNewContext(analytics.slice(analytics.indexOf('function getProgressChartTimeline'),
+    analytics.indexOf('function updateIntakeGraphTimeframe')), browser);
+  const rows = Array.from({ length: 60 }, (_, i) => ({
+    weigh_in_date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+    weight_kg: 80.35 - i / 10
+  }));
+  browser.renderBodyWeightGraph([...rows].reverse());
+  const indices = Array.from(container.innerHTML.matchAll(/data-record="(\d+)"/g), m => Number(m[1]));
+  assert.equal(indices.at(-1), 59);
+  assert.ok(indices.length < rows.length);
+  for (const i of indices) {
+    assert.equal(describe(i, d => d), rows[i].weigh_in_date + ' · ' + rows[i].weight_kg + ' kg');
+  }
+  unit = 'lbs';
+  browser.renderBodyWeightGraph(rows);
+  assert.equal(describe(0, d => d), '2026-01-01 · 177.1 lbs');
 });

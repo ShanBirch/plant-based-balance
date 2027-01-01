@@ -2333,6 +2333,7 @@ if(!window._pbbIsIOSSafari) {
 </script>
 
 
+    <script defer src="js/dashboard/recording-points.js?v=1"></script>
     <script>
     // On iOS Safari, defer dashboard-script-2 (activity insights, 78KB) to reduce
     // memory pressure during init. This script handles the activity view which
@@ -2341,12 +2342,12 @@ if(!window._pbbIsIOSSafari) {
         window.addEventListener('pbbInitComplete', function() {
             setTimeout(function() {
                 var s = document.createElement('script');
-                s.src = 'js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-steps-v15';
+                s.src = 'js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-points-v16';
                 document.head.appendChild(s);
             }, 4000);
         }, { once: true });
     } else {
-        document.write('<script src="js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-steps-v15"><\/script>');
+        document.write('<script src="js/dashboard/dashboard-script-2-activity_insights_view.js?v=insights-points-v16"><\/script>');
     }
     </script>
 
@@ -21116,13 +21117,13 @@ if (window._pbbIsIOSSafari) {
         setTimeout(function() {
             if (document.querySelector('script[src*="dashboard-script-8-progress_analytics_view.js"]')) return;
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=4-insights-charts';
+            s.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=5-recording-points';
             s.dataset.pbbProgressAnalytics = '1';
             document.head.appendChild(s);
         }, 1500);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-8-progress_analytics_view.js?v=4-insights-charts"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-8-progress_analytics_view.js?v=5-recording-points"><\/script>');
 }
 </script>
 

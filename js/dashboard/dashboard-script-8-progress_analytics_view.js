@@ -335,7 +335,7 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
         const isFirst = i === 0;
         const isLast = i === points.length - 1;
         const r = (isFirst || isLast) ? 5 : 3.5;
-        svg += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isLast ? '#7BA883' : 'white'}" stroke="#7BA883" stroke-width="2"/>`;
+        svg += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isLast ? '#7BA883' : 'white'}" stroke="#7BA883" stroke-width="2" data-record="${i}"/>`;
     });
 
     timeline.ticks.forEach(tick => {
@@ -369,6 +369,8 @@ function renderBodyWeightGraph(weighIns, containerId = 'bodyweight-graph') {
     `;
 
     container.innerHTML = svg + stats;
+    globalThis.bindRecordingPoints?.(container, (i, date) =>
+        `${date(sorted[i].weigh_in_date)} · ${preferLbs ? weights[i] : parseFloat(sorted[i].weight_kg)} ${unitLabel}`);
 }
 
 // Render Daily Calorie Intake Graph
@@ -473,7 +475,7 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
         if (pointCount > 30 && !labelIndices.has(i)) return;
         const isLast = i === points.length - 1;
         const r = isLast ? 5 : 3;
-        svg += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isLast ? '#6366f1' : 'white'}" stroke="#6366f1" stroke-width="2.5"/>`;
+        svg += `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${isLast ? '#6366f1' : 'white'}" stroke="#6366f1" stroke-width="2.5" data-record="${i}"/>`;
     });
 
     timeline.ticks.forEach(tick => {
@@ -538,6 +540,8 @@ function renderTotalIntakeGraph(nutritionDays, containerId = 'total-intake-graph
     `;
 
     container.innerHTML = svg + stats + (containerId === 'insights-daily-calories-container' ? periodSummary : '');
+    globalThis.bindRecordingPoints?.(container, (i, date) =>
+        `${date(sorted[i].nutrition_date)} · ${calories[i].toLocaleString()} kcal`);
 }
 
 // Update the intake graph timeframe and re-render
@@ -1344,7 +1348,7 @@ function renderExerciseChart(progress) {
             weightPath += ` ${x},${y}`;
 
             // Add point
-            svg += `<circle cx="${x}" cy="${y}" r="4" fill="#7BA883" stroke="white" stroke-width="2"/>`;
+            svg += `<circle cx="${x}" cy="${y}" r="4" fill="#7BA883" stroke="white" stroke-width="2" data-record="${i}"/>`;
         });
         svg += `<path d="${weightPath}" fill="none" stroke="#7BA883" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
 
@@ -1365,7 +1369,7 @@ function renderExerciseChart(progress) {
             repsPath += ` ${x},${y}`;
 
             // Add point
-            svg += `<circle cx="${x}" cy="${y}" r="4" fill="#E8D68E" stroke="white" stroke-width="2"/>`;
+            svg += `<circle cx="${x}" cy="${y}" r="4" fill="#E8D68E" stroke="white" stroke-width="2" data-record="${i}"/>`;
         });
         svg += `<path d="${repsPath}" fill="none" stroke="#E8D68E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
 
@@ -1426,4 +1430,6 @@ function renderExerciseChart(progress) {
             ${stats}
         </div>
     `;
+    globalThis.bindRecordingPoints?.(container, (i, date) =>
+        [date(progress[i].workout_date), hasWeight && weights[i] + ' kg', hasReps && reps[i] + ' reps'].filter(Boolean).join(' · '));
 }

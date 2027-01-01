@@ -1,5 +1,5 @@
 importScripts('./offline-shell.js');
-const CACHE_NAME = 'pbb-app-v609-fast-start' + (self.PBB_SHELL_VERSION ? '-' + self.PBB_SHELL_VERSION : '');
+const CACHE_NAME = 'pbb-app-v610-recording-points' + (self.PBB_SHELL_VERSION ? '-' + self.PBB_SHELL_VERSION : '');
 const MODEL_CACHE_NAME = 'pbb-models-v21'; // v21: force fresh versioned GLB keys on phone; v20: network-first model fetch
 const WORKOUT_VIDEO_CACHE_NAME = 'pbb-workout-videos-v2';
 

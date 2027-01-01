@@ -82,7 +82,7 @@
             : 'dashboard-script-8-progress_analytics_view.js';
         const scriptSrc = wantsHistory
             ? 'js/dashboard/pbb-deferred-performance.js?v=2'
-            : 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=2';
+            : 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=5-recording-points';
         const promiseKey = wantsHistory
             ? '_pbbInsightsHistoryEntryPromise'
             : '_pbbInsightsCaptureEntryPromise';
@@ -811,7 +811,7 @@
             }
 
             const script = document.createElement('script');
-            script.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=4-insights-charts';
+            script.src = 'js/dashboard/dashboard-script-8-progress_analytics_view.js?v=5-recording-points';
             script.dataset.pbbProgressAnalytics = '1';
             script.onload = finish;
             script.onerror = finish;
@@ -1608,16 +1608,16 @@
         chartData.forEach((d, i) => {
             if (n > 30 && !sleepTickIndices.has(i)) return;
             const x = toX(i), yT = toY(d.totalHrs), isLast = i === n - 1;
-            svg += '<circle cx="' + x + '" cy="' + yT + '" r="' + (isLast ? 5 : 3.5) + '" fill="var(--pbb-insights-card-bg)" stroke="var(--pbb-sleep-total)" stroke-width="2"/>';
+            svg += '<circle cx="' + x + '" cy="' + yT + '" r="' + (isLast ? 5 : 3.5) + '" fill="var(--pbb-insights-card-bg)" stroke="var(--pbb-sleep-total)" stroke-width="2" data-record="' + i + '"/>';
             if (sleepTickIndices.has(i)) {
                 const labelAnchor = n === 1 ? 'middle' : i === 0 ? 'start' : isLast ? 'end' : 'middle';
                 svg += '<text x="' + x + '" y="' + (yT - 9) + '" text-anchor="' + labelAnchor + '" font-size="9.5" font-weight="700" fill="var(--pbb-sleep-total)">' + d.totalHrs.toFixed(1) + 'h</text>';
             }
             if (d.deepHrs > 0) {
-                svg += '<circle cx="' + x + '" cy="' + toY(d.deepHrs) + '" r="2.8" fill="var(--pbb-sleep-deep)"/>';
+                svg += '<circle cx="' + x + '" cy="' + toY(d.deepHrs) + '" r="2.8" fill="var(--pbb-sleep-deep)" data-record="' + i + '"/>';
             }
             if (d.remHrs > 0) {
-                svg += '<circle cx="' + x + '" cy="' + toY(d.remHrs)  + '" r="2.8" fill="var(--pbb-sleep-rem)"/>';
+                svg += '<circle cx="' + x + '" cy="' + toY(d.remHrs)  + '" r="2.8" fill="var(--pbb-sleep-rem)" data-record="' + i + '"/>';
             }
         });
 
@@ -1679,6 +1679,11 @@
             + '<ol class="insights-sleep-history-list" hidden>' + historyRows + '</ol></section>';
 
         container.innerHTML = header + legend + svg + statsGrid + averages + history;
+        globalThis.bindRecordingPoints?.(container, i => {
+            const d = chartData[i];
+            return [d.dateLabel, 'Total ' + fmt(d.totalHrs), d.deepHrs && 'Deep ' + fmt(d.deepHrs),
+                d.remHrs && 'REM ' + fmt(d.remHrs)].filter(Boolean).join(' · ');
+        });
     }
 
     function toggleInsightsSleepHistory(button) {
@@ -2115,7 +2120,7 @@
             if (n > 30 && !volTickIndices.has(i)) return;
             const x = toX(i), y = toY(v);
             const isLast = i === n - 1;
-            svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? '#3b82f6' : 'white') + '" stroke="#3b82f6" stroke-width="2"/>';
+            svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? '#3b82f6' : 'white') + '" stroke="#3b82f6" stroke-width="2" data-record="' + i + '"/>';
             if (volTickIndices.has(i)) {
                 const displayVal = preferLbs ? (v * 2.20462) : v;
                 const valLabel = displayVal >= 1000 ? (displayVal / 1000).toFixed(1) + 'k' : Math.round(displayVal).toString();
@@ -2154,6 +2159,10 @@
 
         container.innerHTML = '<div style="font-size:0.7rem;color:var(--text-muted);font-weight:600;margin-bottom:10px;">Last ' + n + ' weeks &nbsp;·&nbsp; weight × reps per set</div>'
             + svg + statsHtml;
+        globalThis.bindRecordingPoints?.(container, (i, date) => {
+            const volume = preferLbs ? volumeKg[i] * 2.20462 : volumeKg[i];
+            return `Week of ${date(displayWeeks[i])} · ${volume.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${preferLbs ? 'lbs' : 'kg'}`;
+        });
     }
 
     function _renderVolumeGraphFromRows(rows, customMuscleMap) {
@@ -2274,7 +2283,7 @@
             if (n > 30 && !volTickIndices.has(i)) return;
             const x = toX(i), y = toY(v);
             const isLast = i === n - 1;
-            svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? areaMeta.color : 'white') + '" stroke="' + areaMeta.color + '" stroke-width="2"/>';
+            svg += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? areaMeta.color : 'white') + '" stroke="' + areaMeta.color + '" stroke-width="2" data-record="' + i + '"/>';
             if (volTickIndices.has(i)) {
                 const displayVal = preferLbs ? (v * 2.20462) : v;
                 const labelAnchor = n === 1 ? 'middle' : i === 0 ? 'start' : isLast ? 'end' : 'middle';
@@ -2313,6 +2322,10 @@
             + '<div style="font-size:0.7rem;color:var(--text-muted);font-weight:600;margin-bottom:10px;">Last ' + selectedMonths + ' month' + (selectedMonths === 1 ? '' : 's') + ' &middot; ' + (selectedArea === 'all' ? 'all exercises' : areaMeta.label.toLowerCase() + ' volume') + ' &middot; ' + (preferLbs ? 'lb' : 'kg') + ' × reps per set</div>'
             + svg + statsHtml + _renderVolumeSplit(byAreaWeek, splitWeek, preferLbs)
             + _renderRecentStrengthPbs(rows, cutoffDate, preferLbs);
+        globalThis.bindRecordingPoints?.(container, (i, date) => {
+            const volume = preferLbs ? volumeKg[i] * 2.20462 : volumeKg[i];
+            return `Week of ${date(displayWeeks[i])} · ${volume.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${preferLbs ? 'lbs' : 'kg'}`;
+        });
     }
 
     async function renderVolumeGraphWithBodyPartSplit(userId) {
@@ -3074,7 +3087,7 @@
             const x = toX(i), y = toY(d.steps), isLast = i === n - 1;
             const metGoal = d.steps >= STEP_GOAL;
             const dotColor = metGoal ? '#10b981' : '#94a3b8';
-            svg += '<circle cx="' + x + '" cy="' + y + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? '#10b981' : 'white') + '" stroke="' + dotColor + '" stroke-width="2"/>';
+            svg += '<circle cx="' + x + '" cy="' + y + '" r="' + (isLast ? 5 : 3.5) + '" fill="' + (isLast ? '#10b981' : 'white') + '" stroke="' + dotColor + '" stroke-width="2" data-record="' + i + '"/>';
             if (tickIndices.has(i)) {
                 const labelAnchor = n === 1 ? 'middle' : i === 0 ? 'start' : isLast ? 'end' : 'middle';
                 const stepsLabel = d.steps >= 1000 ? (d.steps / 1000).toFixed(1) + 'k' : d.steps;
@@ -3113,6 +3126,8 @@
             + '</div>';
 
         container.innerHTML = '<div class="insights-chart-key"><span class="insights-chart-key--steps">Daily steps</span><span class="insights-chart-key--goal">10,000-step goal</span></div>' + svg + statsGrid;
+        globalThis.bindRecordingPoints?.(container, (i, date) =>
+            `${date(chartData[i].date)} · ${chartData[i].steps.toLocaleString()} steps`);
         if (history) {
             history.innerHTML = '<h3>Daily totals</h3>' + chartData.slice().reverse().map(function(day) {
                 return '<div class="insights-dated-history-row"><span>' + _formatInsightsDate(day.date) + '</span><strong>' + _formatInsightsNumber(day.steps) + ' steps</strong></div>';
