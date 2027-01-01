@@ -18871,7 +18871,22 @@ function collectWorkoutData() {
 }
 
 // Save workout data to localStorage
+// Capture the previous dashboard account before startup can change it.
+const legacyBackupOwner = (() => {
+    try {
+        if (!localStorage.getItem(WORKOUT_BACKUP_KEY)) return null;
+        const key = WORKOUT_BACKUP_KEY + '_legacy_owner';
+        const owner = localStorage.getItem(key) || localStorage.getItem('pbb_last_user_id');
+        if (owner) localStorage.setItem(key, owner);
+        return owner;
+    } catch { return null; }
+})();
+function workoutBackupKey() {
+    return WORKOUT_BACKUP_KEY + ':' + window.currentUser?.id;
+}
+
 function backupWorkoutData() {
+    if (!window.currentUser?.id || window.isAdminViewing) return;
     if (!workoutStartTime) return; // No active workout
 
     const setsData = collectWorkoutData();
@@ -18887,7 +18902,7 @@ function backupWorkoutData() {
     };
 
     try {
-        localStorage.setItem(WORKOUT_BACKUP_KEY, JSON.stringify(backup));
+        localStorage.setItem(workoutBackupKey(), JSON.stringify(backup));
         console.log('💾 Workout auto-saved:', setsData.length, 'sets');
     } catch (e) {
         console.error('Failed to backup workout:', e);
@@ -18897,7 +18912,7 @@ function backupWorkoutData() {
 // Clear backup after successful save
 function clearWorkoutBackup() {
     try {
-        localStorage.removeItem(WORKOUT_BACKUP_KEY);
+        localStorage.removeItem(workoutBackupKey());
         console.log('🗑️ Workout backup cleared');
     } catch (e) {
         console.error('Failed to clear workout backup:', e);
@@ -18907,7 +18922,17 @@ function clearWorkoutBackup() {
 // Get any stored backup
 function getWorkoutBackup() {
     try {
-        const backup = localStorage.getItem(WORKOUT_BACKUP_KEY);
+        if (!window.currentUser?.id || window.isAdminViewing) return null;
+        const key = workoutBackupKey();
+        let backup = localStorage.getItem(key);
+        if (!backup && legacyBackupOwner === window.currentUser.id) {
+            backup = localStorage.getItem(WORKOUT_BACKUP_KEY);
+            if (backup) {
+                localStorage.setItem(key, backup);
+                localStorage.removeItem(WORKOUT_BACKUP_KEY);
+                localStorage.removeItem(WORKOUT_BACKUP_KEY + '_legacy_owner');
+            }
+        }
         if (!backup) return null;
         return JSON.parse(backup);
     } catch (e) {
@@ -18938,7 +18963,8 @@ function queuePendingWorkoutSave(sets, metadata) {
     if (!sets || sets.length === 0) return null;
     const pending = getPendingWorkoutSaves();
     const item = {
-        id: 'offline_workout_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+        userId: window.currentUser?.id,
+        id: metadata?.recoveryId || 'offline_workout_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
         createdAt: new Date().toISOString(),
         workoutName: metadata?.workoutName || window.currentWorkoutName || 'Workout',
         duration: metadata?.duration || document.getElementById('workout-timer')?.innerText || '00:00',
@@ -18950,8 +18976,10 @@ function queuePendingWorkoutSave(sets, metadata) {
             ? metadata.alreadySavedSetCount
             : 0
     };
+    if (pending.some(row => row.id === item.id)) return item;
     pending.push(item);
     setPendingWorkoutSaves(pending);
+    if (!getPendingWorkoutSaves().some(row => row.id === item.id)) return null;
     return item;
 }
 
@@ -19008,36 +19036,49 @@ async function processSyncedWorkoutProgress(userId, sets) {
     };
 }
 
-async function flushPendingWorkoutSaves() {
+let workoutSync = null;
+function flushPendingWorkoutSaves() {
+    if (workoutSync) return workoutSync;
+    const run = () => syncWorkoutQueue();
+    workoutSync = (navigator.locks ? navigator.locks.request(PENDING_WORKOUT_SAVES_KEY, run) : run())
+        .finally(() => { workoutSync = null; });
+    return workoutSync;
+}
+
+async function syncWorkoutQueue() {
     const user = window.currentUser;
-    if (!user || !navigator.onLine) return;
-
-    const pending = getPendingWorkoutSaves();
-    if (!pending.length) return;
-
-    const remaining = [];
-    for (const item of pending) {
+    if (!user?.id || window.isAdminViewing || !navigator.onLine) return;
+    let synced = false;
+    for (const item of getPendingWorkoutSaves()) {
+        if (window.currentUser?.id !== user.id || window.isAdminViewing) break;
+        if (item.userId && item.userId !== user.id) continue;
+        let savedRows;
         try {
-            const savedRows = await saveWorkoutWithRetry(item.sets || [], user.id);
+            savedRows = await saveWorkoutWithRetry(item.sets, user.id);
+        } catch (e) {
+            if (e.failedSets?.length) {
+                setPendingWorkoutSaves(getPendingWorkoutSaves().map(row => row.id === item.id
+                    ? {...row, sets:e.failedSets, progressSets:row.progressSets || row.sets}
+                    : row));
+            }
+            console.error('Failed to sync pending workout:', item.id, e);
+            continue;
+        }
+        // Remove only the committed session. Other workouts may arrive during the request.
+        setPendingWorkoutSaves(getPendingWorkoutSaves().filter(row => row.id !== item.id));
+        if (window.currentUser?.id !== user.id || window.isAdminViewing) break;
+        synced = true;
+        try {
             await awardWorkoutCompletionPoints(user.id, savedRows);
             const progressSets = Array.isArray(item.progressSets) && item.progressSets.length
-                ? item.progressSets
-                : (item.sets || []);
+                ? item.progressSets : item.sets;
             const progress = await processSyncedWorkoutProgress(user.id, progressSets);
-            if (progress.newPBs.length) {
-                console.log('Synced offline workout PBs:', progress.newPBs);
-            }
-            console.log('Synced offline workout:', item.id);
+            if (progress.newPBs.length) console.log('Synced offline workout PBs:', progress.newPBs);
         } catch (e) {
-            console.error('Failed to sync pending workout:', item.id, e);
-            remaining.push(item);
+            console.error('Workout saved but progress refresh failed:', e);
         }
     }
-
-    setPendingWorkoutSaves(remaining);
-    if (pending.length !== remaining.length && typeof showToast === 'function') {
-        showToast('Offline workout synced', 'success');
-    }
+    if (synced && typeof showToast === 'function') showToast('Workout saved', 'success');
 }
 
 // Start auto-save interval when workout begins
@@ -19345,8 +19386,33 @@ async function awardWorkoutCompletionPoints(userId, savedRows) {
     }
 }
 
+// Finalize an interrupted session before starting another. Only release the
+// local backup after reading its replacement back from the offline queue.
+function finalizeInterruptedWorkout() {
+    if (workoutStartTime || window.isAdminViewing || !window.currentUser?.id) return false;
+    const backup = getWorkoutBackup();
+    if (!backup?.sets?.length) return true;
+    const recoveryId = 'recovered_' + window.currentUser.id + '_' + backup.timestamp;
+    const order = new Map();
+    const sets = backup.sets.map(set => {
+        if (!order.has(set.exercise)) order.set(set.exercise, order.size);
+        return {...set, workoutName:backup.workoutName || 'Workout',
+            workoutSessionId:recoveryId, exerciseOrder:order.get(set.exercise)};
+    });
+    if (!queuePendingWorkoutSave(sets, {...backup, recoveryId})) {
+        window.showToast?.('Could not save the workout. Your backup is still on this device.', 'error');
+        return false;
+    }
+    clearWorkoutBackup();
+    if (!navigator.onLine) window.showToast?.('Workout saved offline', 'success');
+    return true;
+}
+
 // Check for unsaved workout on page load
 function checkForUnsavedWorkout() {
+    if (window.currentUser?.id === '00a6605e-8edb-4917-85ba-24a23f179059' && !window.isAdminViewing) {
+        return finalizeInterruptedWorkout();
+    }
     const backup = getWorkoutBackup();
     if (!backup || !backup.sets || backup.sets.length === 0) return;
 
@@ -19354,7 +19420,7 @@ function checkForUnsavedWorkout() {
     const hoursSinceBackup = (Date.now() - backup.timestamp) / (1000 * 60 * 60);
     if (hoursSinceBackup > 24) {
         clearWorkoutBackup();
-        return;
+        return true;
     }
 
     // Show recovery dialog
@@ -19924,12 +19990,16 @@ async function finishWorkout() {
             const alreadySavedSetCount = Array.isArray(e?.savedSets)
                 ? e.savedSets.length
                 : (Array.isArray(e?.savedRows) ? e.savedRows.length : 0);
-            queuePendingWorkoutSave(failedSets, {
+            const queuedWorkout = queuePendingWorkoutSave(failedSets, {
                 workoutName: window.currentWorkoutName || 'Workout',
                 duration,
                 progressSets: setsToSave,
                 alreadySavedSetCount
             });
+            if (!queuedWorkout) {
+                window.showToast?.("Could not save offline. Keep this workout open and retry.", "error");
+                return;
+            }
             if (window.workoutHistoryCache) {
                 window.workoutHistoryCache.push(...setsToSave);
             }
@@ -23379,10 +23449,9 @@ function startPreviousWorkout(name, exercises, onCancel) {
         showToast('Finish or discard your current workout before starting another.', 'info');
         return;
     }
-    const backup = getWorkoutBackup();
-    if (backup?.sets?.length && Date.now() - backup.timestamp < 86400000) {
-        if (!document.getElementById('workout-recovery-dialog')) checkForUnsavedWorkout();
-        return;
+    if (getWorkoutBackup()?.sets?.length) {
+        if (document.getElementById('workout-recovery-dialog') || !checkForUnsavedWorkout()) return;
+        flushPendingWorkoutSaves();
     }
 
     window.currentCustomWorkoutId = null;
