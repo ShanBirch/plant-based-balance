@@ -101,7 +101,7 @@
     panel.innerHTML = `
         <style>
         #balance-talk {background:#fff9eb;color:#312916;border:1px solid #c49b42;border-radius:18px;padding:10px 14px;margin:10px auto;font:15px/1.45 system-ui;max-width:510px}
-        #balance-talk .coach-controls {display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center;margin-bottom:5px}
+        #balance-talk .coach-controls {display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:10px;align-items:center;margin-bottom:5px}
         #balance-talk .coach-controls button {touch-action:manipulation}
         #balance-talk [hidden]{display:none!important}
         #balance-talk * {color:inherit;-webkit-text-fill-color:currentColor}
@@ -114,7 +114,8 @@
         </style>
         <div class="coach-controls">
             <button type="button" data-coach-toggle>Voice Coach</button>
-            <button type="button" data-coach-stop hidden>Stop</button>
+            <button type="button" data-talk style="padding:8px">Tap to talk</button>
+            <button type="button" style="grid-column:1/-1" data-coach-stop hidden>Stop</button>
         </div>
         <strong role="status">Mic off</strong>
         <p aria-live="polite" hidden></p>
@@ -133,6 +134,8 @@
             <span role="status"></span>
         </details>`;
     panel.hidden = true;
+    const talk = panel.querySelector('[data-talk]');
+    let single = false, preparing = false;
     const fallback = panel.querySelector('form');
     const setup = panel.querySelector('#phone-setup');
     const install = setup.querySelector('button');
@@ -244,7 +247,7 @@
             try { localStorage.setItem(micSetting,'enabled'); } catch {}
             textMode = false;
             if (!valid()) return pause();
-            if (embeddedAndroid && prompt) say(prompt,!!resting);
+            if (!single && embeddedAndroid && prompt) say(prompt,!!resting);
             else listen(id);
         } catch {
             if (id === turn) {
@@ -325,6 +328,7 @@
             c.kg === target.kg && c.reps === target.reps;
     }
     function show(state, message) {
+        talk.textContent = single && recognition ? 'Cancel mic' : 'Tap to talk';
         status.textContent = state;
         status.dataset.live = state === 'Listening';
         if (message) {
@@ -347,7 +351,7 @@
         finishTrace();
         sample.hidden = false;
         stopExample();
-        active = false;
+        active = single = false;
         held = null;
         silence();
         duck(false);
@@ -446,6 +450,11 @@
         silence();
         const id = turn;
         if (!restOnly && !valid()) return pause();
+        if (preparing && !pauseAfter) return show('Mic off', message);
+        if (single && !textMode) {
+            if (pauseAfter) return pause(message);
+            return show('Mic off', message);
+        }
         fallback.hidden = !textMode;
         if (embeddedAndroid && textMode) {
             if (pauseAfter) return pause(message);
@@ -519,11 +528,16 @@
             pause(e.error === 'not-allowed' ? 'Microphone denied. Allow access or use manual logging.' : 'Listening interrupted. Check mic and offline English support.');
         };
         r.onend = () => { if (turn === id) draft ? pause('Confirmation expired. No changes.') : retry(id); };
-        if (draft) timeout = setTimeout(() => { if (turn === id) pause('Confirmation expired. No changes.'); }, 12000);
+        if (single) timeout = setTimeout(() => retry(id), 12000);
+        else if (draft) timeout = setTimeout(() => { if (turn === id) pause('Confirmation expired. No changes.'); }, 12000);
         try { r.start(); } catch { pause('Microphone unavailable. Log manually.'); }
     }
     function retry(id) {
         if (turn !== id) return;
+        if (single) {
+            silence();
+            return show('Mic off · tap to retry');
+        }
         if (pending && !reminded && Date.now() - waitingSince >= 8000) {
             reminded = true;
             return say(pending.reps ? 'Just the weight when you’re ready.' :
@@ -683,6 +697,11 @@
         if (!valid()) return pause();
         const pain = discomfort(text) || (concerning(text) ? 'pain' : null);
         if (pain && (!held || pain === 'urgent')) return holdForPain(held || (resting ? restCard : target.card),pain,text);
+        const destination = window.directWorkoutCommand?.(text);
+        if (destination) {
+            pause('No pending set saved.');
+            return window.handleBalanceShortcutAction(destination);
+        }
         if (held) return heldReply(text);
         if (isFormRequest(text)) {
             const card = resting ? restCard : target.card;
@@ -810,8 +829,34 @@
         if (resting && holds.has(restCard)) { held = restCard; return say('Has the discomfort settled?',true); }
         if (resting) return say('Still resting. Ask me for form tips any time.',true);
         stage('cue');
-        cue('Yo, yo! Alright, let’s go. ');
+        cue(single ? '' : 'Yo, yo! Alright, let’s go. ');
     }
+    talk.onclick = event => {
+        event.stopPropagation();
+        if (!event.isTrusted || !authorized()) return;
+        const cancel = single && recognition;
+        silence();
+        single = true;
+        if (cancel) return show('Mic off');
+        if (!active) {
+            preparing = true;
+            try { begin(); }
+            finally { preparing = false; }
+        }
+        if (!active || !valid()) return;
+        if (textMode) {
+            textInput();
+            try {
+                if (localStorage.getItem(micSetting) === 'enabled') return enablePhone(event);
+            } catch {}
+            return;
+        }
+        const id = turn;
+        if (window.speechSynthesis?.speaking) {
+            show('Opening mic');
+            timeout = setTimeout(() => listen(id), 250);
+        } else listen(id);
+    };
     let lastTap = -Infinity;
     toggle.onclick = event => {
         event.stopPropagation();

@@ -1,14 +1,14 @@
 """Isolated synthetic dashboard test. All requests intercepted, no backend writes."""
 from pathlib import Path
-import os
+import os,tempfile
 from playwright.sync_api import sync_playwright,expect
 base = Path(__file__).resolve().parents[1]
 owner = "00a6605e-8edb-4917-85ba-24a23f179059"
 scripts = base/'js/dashboard'
-source = next(scripts.glob('dashboard-script-5-*.js')).read_text()
+source = next(scripts.glob('dashboard-script-5-*.js')).read_text(encoding='utf8')
 def part(a,b):
     return source[source.index(a):source.index(b,source.index(a))]
-dashboard = (base/'dashboard.html').read_text()
+dashboard = (base/'dashboard.html').read_text(encoding='utf8')
 header = dashboard[dashboard.index('<div id="view-active-workout"'):dashboard.index('<!-- Total Workout Volume Bar -->',dashboard.index('<div id="view-active-workout"'))]
 page = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>.drop-set-container{display:none}*{box-sizing:border-box}body{font:15px system-ui;margin:0}</style>""" + header + """
@@ -42,8 +42,14 @@ function renderWorkoutExercises(){
  card.innerHTML='<div><h2>Dumbbell press</h2><div class="exercise-coach-cue-text">Synthetic press cue</div></div><div class="sets-list-container">'+[1,2].map(i=>getSetRowHtml('Dumbbell press',i,false,null)).join('')+'</div>';
  document.querySelector('#workout-exercises-list').replaceChildren(card);
 }
-""" + part('function getWorkoutRestSeconds(', 'function addWorkoutSet(') + part('let _restTimerInterval =','// Rest timer is started manually') + part('function startPreviousWorkout(', '// Render workout exercises with delete buttons') + """
-if(mode==='webview'||mode==='mic'){
+""" + part('window.directWorkoutCommand =','if (window._pendingBalanceShortcutAction)') + '''
+window.destinations=[];
+function _clearBalanceShortcutLaunchState(){}
+function _balanceShortcutNavButton(){}
+function switchAppTab(){}
+function openWorkoutBuilderSafe(){destinations.push('workout-builder')}
+''' + part('function getWorkoutRestSeconds(', 'function addWorkoutSet(') + part('let _restTimerInterval =','// Rest timer is started manually') + part('function startPreviousWorkout(', '// Render workout exercises with delete buttons') + """
+if(mode==='tapAndroid'||mode==='webview'||mode==='mic'){
  window.NativePermissions={};
  window.stages=[];
  window.trackBalanceActivity=(type,data)=>stages.push([type,data]);
@@ -51,7 +57,7 @@ if(mode==='webview'||mode==='mic'){
    Object.defineProperty(window,name,{get(){throw Error('Unexpected speech API access')}});
  }
 }
-if(mode==='voice'){
+if(mode==='voice'||mode==='quick'){
  Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[{localService:true,lang:'en-US'}],speak:u=>setTimeout(()=>u.onend(),10),cancel(){}}});
  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
  window.SpeechRecognition=class{get processLocally(){return true} set processLocally(value){}
@@ -80,6 +86,15 @@ with sync_playwright() as pw:
         requests.append(path)
         if path=='/dashboard.html':
             return r.fulfill(body=page,content_type='text/html')
+        if mode=='tapAndroid' and path.endswith('/workout-phone-mic.js'):
+            return r.fulfill(content_type='application/javascript',body='''
+export async function loadPhoneSpeech(){ return class {
+    get processLocally(){return true}
+    set processLocally(v){}
+    start(){window.capture=this;this.onstart()}
+    abort(){window.capture=null}
+}}
+''')
         if path.startswith('/js/dashboard/'):
             return r.fulfill(path=scripts/Path(path).name,content_type='application/javascript')
         if path=='/.netlify/functions/workout-voice-preview':
@@ -92,7 +107,7 @@ with sync_playwright() as pw:
     p.route('**/*',route)
     if audio:
         p.on('console',lambda m: print(m.type,m.text[:170]) if m.type in ['warning','error'] else None)
-    for mode in (['mic'] if audio else ['other','admin','wrong','denied','mismatch','webview','text','voice']):
+    for mode in (['mic'] if audio else ['other','admin','wrong','denied','mismatch','tapAndroid','quick','webview','text','voice']):
         requests.clear()
         p.goto('https://plantbased-balance.org/dashboard.html?'+mode)
         p.evaluate('localStorage.clear()')
@@ -101,7 +116,7 @@ with sync_playwright() as pw:
         else: p.click('#start')
         expect(p.locator('.workout-focus-set-done')).to_have_count(2)
         panel=p.locator('#balance-talk')
-        if mode not in ('text','voice','mic','webview'):
+        if mode not in ('tapAndroid','quick','text','voice','mic','webview'):
             p.wait_for_timeout(350)
             expect(panel).to_have_count(0)
             assert not any('workout-talk' in x for x in requests)
@@ -109,7 +124,69 @@ with sync_playwright() as pw:
             print(mode,'hidden')
             continue
         expect(panel).to_be_visible()
-        p.screenshot(path='/tmp/voice-entry.png')
+        p.screenshot(path=str(Path(tempfile.gettempdir())/'voice-entry.png'))
+        if mode=='tapAndroid':
+            tap=panel.locator('[data-talk]')
+            tap.tap()
+            expect(panel.locator('#phone-setup')).to_be_visible()
+            panel.locator('#phone-setup button').tap()
+            expect(panel.locator('strong')).to_have_text('Listening')
+            p.evaluate("capture.onresult({results:[Object.assign([{transcript:'nine reps'}],{isFinal:true})]})")
+            expect(panel).to_contain_text('9 reps at 20')
+            assert p.evaluate('capture===null')
+            panel.locator('[data-coach-stop]').tap()
+            tap.tap()
+            expect(panel.locator('strong')).to_have_text('Listening')
+            p.evaluate("capture.onresult({results:[Object.assign([{transcript:'build workout'}],{isFinal:true})]})")
+            assert p.evaluate("capture===null && destinations.length===1")
+            print('Android tap PASS')
+            continue
+        if mode=='quick':
+            tap=panel.locator('[data-talk]')
+            state=panel.locator('strong')
+            for width,height in [(320,568),(640,360)]:
+                p.set_viewport_size(dict(width=width,height=height))
+                for theme in ['light','dark']:
+                    p.emulate_media(color_scheme=theme)
+                    p.evaluate("dark=>document.body.classList.toggle('dark-mode',dark)",theme=='dark')
+                    for inset in [0,52]:
+                        p.evaluate("""top=>{for(const el of document.querySelectorAll('style')){
+                            if(!el.dataset.orig && !el.innerHTML.includes('safe-area-inset-top'))continue;
+                            el.dataset.orig ||= el.innerHTML;
+                            el.innerHTML=el.dataset.orig.replaceAll('env(safe-area-inset-top, 0px)',top+'px')
+                            .replaceAll('env(safe-area-inset-bottom, 0px)',top?'34px':'0px')
+                        }}""",inset)
+                        assert p.locator('#workout-cancel-action').bounding_box()['y']>=max(42,inset)
+                        box=tap.bounding_box()
+                        assert box['x']+box['width']<=width and box['y']>=max(42,inset)
+                        p.screenshot(path=str(Path(tempfile.gettempdir())/f'coach-{width}-{theme}-{inset}.png'))
+                        p.evaluate("document.querySelector('#view-active-workout').scrollTop=9999")
+                        p.evaluate("document.querySelector('#view-active-workout').scrollTop=0")
+            p.set_viewport_size(dict(width=390,height=820))
+            tap.tap()
+            expect(state).to_have_text('Listening')
+            p.evaluate("answer('nine reps')")
+            expect(panel).to_contain_text('9 reps at 20')
+            p.wait_for_timeout(800)
+            expect(state).to_have_text('Mic off')
+            tap.tap()
+            p.evaluate("answer('build workout')")
+            assert p.evaluate("destinations")==['workout-builder']
+            expect(p.locator('.input-reps').first).to_have_value('')
+            tap.tap()
+            tap.tap()
+            p.evaluate("answer('build workout')")
+            expect(state).to_have_text('Mic off')
+            tap.tap()
+            p.evaluate("rec.onerror({error:'no-speech'})")
+            p.wait_for_timeout(750)
+            expect(state).to_contain_text('Mic off')
+            tap.tap()
+            p.evaluate("answer('Build me a new work out please.')")
+            assert p.evaluate("destinations")==['workout-builder']*2
+            assert not p.evaluate("directWorkoutCommand('do not build a workout')")
+            print('Tap to talk PASS')
+            continue
         if mode=='webview':
             p.evaluate("localStorage.setItem('balance.voice.local.en.v1','enabled')")
             panel.locator('[data-sample] summary').tap()

@@ -1661,6 +1661,18 @@ function _runMealShortcut(label, fnName, args, options) {
     return true;
 }
 
+// Only explicit navigation requests can interrupt a pending coach question.
+window.directWorkoutCommand = function(text) {
+    const command = text.toLowerCase().trim().replace(/[.!?]+$/, '')
+        .replace(/\bwork out\b/g,'workout').replace(/\s+/g,' ')
+        .replace(/^(?:(?:hey |okay )?balance[ ,]+)?(?:please |can you |could you |i want to |let['’]s )?/, '')
+        .replace(/,? please$/, '');
+    if (/^(?:(?:build|make|create|plan) (?:me )?(?:(?:a|my|the|another) )?(?:new |custom )?workout|(?:(?:open|show|go to) (?:the )?)?workout builder)$/.test(command)) return 'workout-builder';
+    if (/^(?:(?:open|show|go to) (?:the )?workout library|browse workouts|workout library)$/.test(command)) return 'workout-library';
+    if (/^(?:open|show|go to) (?:the )?(?:movement|training)(?: tab)?$/.test(command)) return 'movement';
+    return null;
+};
+
 function _handleBalanceShortcutAction(action) {
     if (!action) return false;
     _clearBalanceShortcutLaunchState(action);
@@ -1777,9 +1789,7 @@ function _handleBalanceShortcutAction(action) {
 
     if (action === 'workout-builder') {
         switchAppTab('movement-tab', _balanceShortcutNavButton('movement'));
-        _waitForBalanceShortcut('workout builder', function() {
-            return (typeof openWorkoutBuilder === 'function') ? openWorkoutBuilder : null;
-        }, function(fn) { fn(); });
+        openWorkoutBuilderSafe();
         return true;
     }
 

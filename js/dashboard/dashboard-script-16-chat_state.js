@@ -548,9 +548,13 @@
     }
 
     async function tryHandleInstantCommand(text) {
-        if (await tryHandleAskBalanceMealFlow(text)) return true;
-        if (await tryHandleWorkoutEditCommand(text)) return true;
-        const shortcut = resolveShortcutTarget(text);
+        const direct = window.directWorkoutCommand?.(text);
+        if (direct) askBalanceConversationMode = null;
+        else {
+            if (await tryHandleAskBalanceMealFlow(text)) return true;
+            if (await tryHandleWorkoutEditCommand(text)) return true;
+        }
+        const shortcut = direct ? ASK_BALANCE_SHORTCUTS.find(item => item.target === direct) : resolveShortcutTarget(text);
         if (!shortcut) return false;
         const handled = typeof window.handleBalanceShortcutAction === 'function'
             ? window.handleBalanceShortcutAction(shortcut.target)
