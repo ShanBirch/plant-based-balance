@@ -101,3 +101,23 @@ test('the joined action switches from preview to live rankings and preserves the
     assert.match(card, /ranking \? \(\) => openChallengeLeaderboard\(data.id\)\s*: data.joined \? openJanuaryOverview/);
     assert.doesNotMatch(html+source, /Balance Level Up/);
 });
+
+test('January results show standings without opening prizes or offering a claim', () => {
+    const elements = {};
+    const context = {
+        currentUser: {id: 'fixture'},
+        document: {getElementById: id => elements[id] ||= {style:{}}}
+    };
+    context.window = context;
+    vm.runInNewContext(card + '\nlet currentChallengeId = JANUARY_LEVEL_UP_ID;\n' +
+        source.slice(source.indexOf('function openChallengePrizesPage('), source.indexOf('function _managePendingChallengePoller(')) +
+        source.slice(source.indexOf('function updateCompletionBanner('), source.indexOf('function updatePodium(')), context);
+    context.openChallengePrizesPage();
+    assert.equal(elements['challenge-prizes-page'], undefined);
+    for (const progress of [{winner:true}, {review_required:true}, {}]) {
+        context.updateCompletionBanner([{user_id:'fixture', milestone_progress:progress}]);
+        assert.equal(elements['challenge-claim-reward-btn'].style.display, 'none');
+        assert.match(elements['challenge-complete-subtitle'].textContent, /active days/);
+        assert.doesNotMatch(elements['challenge-complete-subtitle'].textContent, /reward|prize|session/i);
+    }
+});

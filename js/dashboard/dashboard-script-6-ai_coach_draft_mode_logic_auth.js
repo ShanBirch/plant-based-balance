@@ -4495,7 +4495,7 @@ async function refreshJanuaryLevelUp(action = 'read') {
             button.textContent = 'View results';
             button.disabled = false;
             button.onclick = () => openChallengeLeaderboard(data.id);
-            document.getElementById('january-prize-teaser').textContent = 'Final rankings';
+            document.getElementById('january-summary').textContent = 'Final rankings';
             return;
         }
         if (!data.open || Date.now() >= januaryClose) {
@@ -5519,11 +5519,7 @@ function renderChallengePrizesPage() {
 
     if (titleEl) titleEl.textContent = 'Prizes';
 
-    if (challenge?.id === JANUARY_LEVEL_UP_ID) {
-        if (topLabelEl) topLabelEl.textContent = 'Four PT sessions';
-        if (summaryEl) summaryEl.textContent = document.getElementById('january-prize').lastChild.textContent.trim();
-        if (listEl) listEl.replaceChildren();
-    } else if (isCashCohort) {
+    if (isCashCohort) {
         if (topLabelEl) topLabelEl.textContent = 'Level Up Challenge · 18 January 2027';
         if (summaryEl) summaryEl.textContent = '';
         if (listEl) listEl.replaceChildren();
@@ -5571,6 +5567,7 @@ function openChallengePrizesPage(event) {
         event.preventDefault();
         event.stopPropagation();
     }
+    if (currentChallengeId === JANUARY_LEVEL_UP_ID) return;
     const page = document.getElementById('challenge-prizes-page');
     if (!page) return;
     renderChallengePrizesPage();
@@ -6578,11 +6575,6 @@ async function openChallengeLeaderboard(challengeId) {
     if (!modal) return;
 
     modal.dataset.january = String(challengeId === JANUARY_LEVEL_UP_ID);
-    const prize = document.getElementById('january-prize');
-    if (prize) {
-        prize.hidden = challengeId !== JANUARY_LEVEL_UP_ID;
-        prize.open = false;
-    }
     modal.scrollTop = 0;
     modal.style.display = 'block';
     pushNavigationState('challenge-leaderboard-modal', closeChallengeLeaderboard);
@@ -6600,7 +6592,7 @@ async function openChallengeLeaderboard(challengeId) {
             window._currentChallengeType = challenge.challenge_type || 'xp';
             window._currentChallengeDetails = challenge;
             // Store rare reward id so the "Claim Reward" button can use it
-            window._currentChallengeRareRewardId = challenge.rare_reward_id || null;
+            window._currentChallengeRareRewardId = challengeId === JANUARY_LEVEL_UP_ID ? null : challenge.rare_reward_id || null;
 
             const cType = CHALLENGE_TYPES[challenge.challenge_type] || CHALLENGE_TYPES.xp;
             document.getElementById('challenge-leaderboard-title').textContent = `${cType.emoji} ${challenge.name}`;
@@ -6619,7 +6611,7 @@ async function openChallengeLeaderboard(challengeId) {
             }
 
             // Show rare reward preview so participants know what they're competing for
-            renderChallengeRarePreview(challenge.rare_reward_id);
+            renderChallengeRarePreview(window._currentChallengeRareRewardId);
 
             const isLevelUp = challenge.challenge_type === 'xp' && challenge.xp_scoring_version === 2;
             const endDate = isLevelUp
@@ -6950,8 +6942,8 @@ function updateCompletionBanner(leaderboard) {
             ? (winner.user_id === window.currentUser?.id ? 'You won!' : winner.user_name + ' won!')
             : review ? 'First place under review' : 'Verifying results';
         document.getElementById('challenge-complete-subtitle').textContent = winner
-            ? 'Four free one-on-one sessions with Shannon · Zoom or Snap Fitness Tweed South'
-            : 'No prize has been awarded yet.';
+            ? 'First place by challenge XP and active days.'
+            : 'Equal XP and active days share the same rank.';
         return;
     }
 

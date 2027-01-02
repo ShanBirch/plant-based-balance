@@ -15,7 +15,12 @@ test('public Level Up is discoverable and checks coaching eligibility before dow
   assert.match(page, /id="download" hidden/);
   assert.match(page, /Current paying Balance clients join at no extra cost/);
   assert.doesNotMatch(page, /\bfree (entry|to join)|join for free|snap-fitness-logo/i);
-  assert.match(page, /four free one-on-one coaching sessions with Shannon/);
+  assert.doesNotMatch(page, /prize|reward|win four|four free one-on-one/i);
+  for (const file of ['dashboard.html', 'xp-guide.html', 'js/dashboard/dashboard-script-6-ai_coach_draft_mode_logic_auth.js']) {
+    const source = read(file);
+    assert.doesNotMatch(source, /january-prize|January 2027 prize|win four|four PT sessions|four free one-on-one|No prize has been awarded/i);
+    if (file.endsWith('.html')) assert.match(source, /January 2027 standings.*active days.*share the rank/);
+  }
   assert.doesNotMatch(page, /Social activity is capped|If XP is tied|most active days wins/i);
 });
 
