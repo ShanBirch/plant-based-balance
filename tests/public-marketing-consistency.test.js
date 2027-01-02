@@ -67,29 +67,33 @@ test('primary entries and menus lead to current packages while campaign evidence
     for (const file of pages) assert.doesNotMatch(read(file), /href="\/plant-based-challenge"[^>]*>Summer Ready Shred/);
 });
 
-test('PT includes a flexible 12-week example before the separate Learn upgrade', () => {
-    const html = read('coaching.html');
-    const section = html.match(/<section id="foundation"[^>]*>([\s\S]*?)<\/section>/)[1];
-    assert.ok(html.indexOf('id="foundation"') > html.lastIndexOf('</article>'));
-    assert.ok(html.indexOf('id="foundation"') < html.indexOf('class="pt-learn"'));
-    assert.deepEqual([...section.matchAll(/<dt>Weeks (.*?)<\/dt>/g)].map(m => m[1]),
-        ['1–2','3–4','5–6','7–8','9–10','11–12']);
-    assert.match(section, /Included in A\$125\/week PT/);
-    assert.match(section, /One with me and two on your own/);
-    assert.match(section, /one day a week[\s\S]*three days a week[\s\S]*five days a week/);
-    assert.match(section, /20 minutes checking in and 45 minutes training/);
-    assert.doesNotMatch(section, /<form|<select|<input|coaching-agreement/);
+test('coaching uses the goal sheets and preserves legacy Foundation deep links', () => {
+    const html=read('coaching.html'), js=read('public-coaching.js');
+    assert.doesNotMatch(html,/id="foundation"|12-week Foundation Program|class="tracks"/);
+    assert.match(js,/See how we do it/);
+    assert.match(js,/My goal for the week/);
+    assert.match(js,/'online-foundation': 'online'/);
+    assert.match(js,/Pick your program/);
+    assert.match(js,/programIds\[picks\[mode\]\[k\].program\]/);
 });
 
-test('online Foundation uses independent workouts and voice reviews without PT sessions', () => {
-    const html = read('coaching.html');
-    const section = html.match(/<section id="foundation"[^>]*>([\s\S]*?)<\/section>/)[1];
-    const online = section.replace(/<(\w+)[^>]*data-foundation="pt"[^>]*>[\s\S]*?<\/\1>/g, '');
-    assert.match(online, /Included in A\$75\/week online coaching/);
-    assert.match(online, /one workout a week[\s\S]*second workout[\s\S]*three workouts a week/);
-    assert.match(online, /independently[\s\S]*voice note in Balance/);
-    assert.doesNotMatch(online.replace(/<[^>]*>/g, ''), /session|with me|A\$125|45 minutes|20 minutes/i);
-    assert.match(read('online-coaching.html'), /href="\/coaching#online-foundation"/);
+test('Learn outline matches every lesson in the twelve-week course in order',()=>{
+    const window={BalanceCourseAccess:{twelve:()=>true}};
+    for(const source of ['learn-curriculum','balance-curriculum','learn-predictive-content','learn-brain-foundations']) {
+        require('node:vm').runInNewContext(read('lib/'+source+'.js'),{window});
+    }
+    const html=read('coaching.html');
+    const weeks=window.BalanceLearnCurriculum.weeks('twelve_v1');
+    const titles=[...html.matchAll(/<li data-lesson="([^"]+)"><strong>(.*?)<\/strong><p>(.*?)<\/p>/g)];
+    assert.equal(titles.length,54);
+    assert.equal(new Set(titles.map(t=>t[1])).size,54);
+    assert.equal((html.match(/name="learn-week"/g)||[]).length,12);
+    const ids=weeks.flatMap(w=>w.lessonIds);
+    titles.forEach(([,id,title,description],i)=>{
+        assert.equal(id,ids[i]);
+        assert.equal(title.replaceAll('&amp;','&'),window.BalanceCurriculum.owner(id).title);
+        assert(description.length>25);
+    });
 });
 
 test('public coaching separates Zoom consultations, online signup and Tweed South sessions', () => {
@@ -104,11 +108,12 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
     const pt = cards['face-to-face'];
     assert.match(pt, /Snap Fitness Tweed South[\s\S]*?Keen to Get Started\?[\s\S]*?Claim your first two sessions for <strong>\$75 AUD<\/strong>[\s\S]*?Two 45-minute sessions from 4 January 2027[\s\S]*?href="\/book-now#intro"/);
     assert.equal(pt.match(/\$75/g).length, 1);
-    assert.match(html,/Women’s Glutes &amp; Core[\s\S]*Men’s Strength &amp; Muscle/);
+    assert.match(js,/Women’s Glutes & Core[\s\S]*Men’s Strength & Muscle/);
     for(const goal of ['Your First Five','Your Last Five','Add Five','Balance & Stability']) assert.ok(js.includes(goal));
     const learn = html.slice(html.indexOf('class="pt-learn"'));
-    assert.match(learn, /Optional 12-week upgrade[\s\S]*?Balance Learn[\s\S]*?AUD \$30\/week[\s\S]*?\$249 upfront[\s\S]*?AUD \$90\/week[\s\S]*?A weekly one-hour call with your coach for a guided lesson/);
-    assert.match(learn, /Weekly check-in support[\s\S]*Talk them through with me during our weekly check-in/);
+    assert.match(learn, /Optional 12-week upgrade[\s\S]*?Balance Learn[\s\S]*?Explore all 54 lessons/);
+    assert.doesNotMatch(learn, /Weekly check-in support|\$249|\$90|\$30/);
+    assert.match(js,/A\$30\/week[\s\S]*A\$249 upfront[\s\S]*A\$90\/week[\s\S]*A weekly one-hour call with your coach for a guided lesson/);
     assert.match(learn, /<video controls muted loop playsinline[^>]*brain-mri-slices\.webp[\s\S]*brain-mri-slices\.mp4[\s\S]*Christian R. Linder/);
     assert.doesNotMatch(html, /In-session support|\$60\/week|30-minute coaching call/);
     assert.match(js,/20-minute accountability check-in followed by 45 minutes of PT/);

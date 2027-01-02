@@ -69,7 +69,9 @@
         `<button id="${fragments[i]}" data-mode="${i}" data-track="cta_click" data-cta="coaching_select_${fragments[i]}">${m}</button>`,
     )
     .join('');
-  const picks = Array.from({ length: 3 }, () => goals.map(() => ({ extra: 0, learn: 0 })));
+  const picks = Array.from({ length: 3 }, () => goals.map(() => ({ extra: 0, learn: 0, program: 0 })));
+  const programIds = ['', 'glutes', 'strength'];
+  const programs = ['Match at onboarding', 'Women’s Glutes & Core', 'Men’s Strength & Muscle'];
   const plansLearn = [
     'No Learn upgrade',
     'A$30/week · Check-in',
@@ -93,12 +95,18 @@
   }
   function options(k, key) {
     const list =
-      key === 'learn'
-        ? plansLearn
-        : ['None · 1 included', ...[1, 2, 3, 4].map((n) => '+' + n + ' · ' + (n + 1) + ' sessions/week')];
+      key === 'program'
+        ? programs
+        : key === 'learn'
+          ? plansLearn
+          : ['None · 1 included', ...[1, 2, 3, 4].map((n) => '+' + n + ' · ' + (n + 1) + ' sessions/week')];
     return (
       '<select aria-label="' +
-      (key === 'learn' ? 'Balance Learn option' : 'Extra weekly sessions') +
+      (key === 'program'
+        ? 'Training program'
+        : key === 'learn'
+          ? 'Balance Learn option'
+          : 'Extra weekly sessions') +
       '" data-key="' +
       key +
       '" data-card="' +
@@ -124,6 +132,7 @@
   }
   function caption(k, key) {
     const n = picks[mode][k][key];
+    if (key === 'program') return n ? programs[n] : 'Pick your program';
     if (key === 'extra') return n ? n + 1 + ' sessions/week · +A$' + n * 90 : 'Add a session';
     return n ? 'Balance Learn · ' + ['', 'A$30/wk', 'A$249 once', 'A$90/wk'][n] : 'Add Balance Learn';
   }
@@ -140,9 +149,11 @@
       key +
       k +
       '">' +
-      (key === 'extra'
-        ? 'One included. Add up to four 45-minute sessions at A$90 each per week.'
-        : 'Explore how habits form, why motivation changes, and how to restart after a busy week.') +
+      (key === 'program'
+        ? 'Choose your training focus or we’ll match you during onboarding.'
+        : key === 'extra'
+          ? 'One included. Add up to four 45-minute sessions at A$90 each per week.'
+          : 'Explore how habits form, why motivation changes, and how to restart after a busy week.') +
       options(k, key) +
       '</div></div>'
     );
@@ -156,7 +167,12 @@
   function update(k, el) {
     const key = el.dataset.key,
       card = cards.children[k];
-    picks[mode][k][key] = Number(el.value);
+    if (key === 'program') {
+      // A goal's training focus can follow the client between delivery formats.
+      for (const format of picks) format[k].program = Number(el.value);
+    } else {
+      picks[mode][k][key] = Number(el.value);
+    }
     card.querySelector('.' + key + ' button').textContent = caption(k, key);
     card.querySelector('.' + key + ' select').value = el.value;
     card.querySelector('.pt-rate').innerHTML = prices(k);
@@ -168,10 +184,6 @@
     document
       .querySelectorAll('.offer-panel')
       .forEach((panel) => (panel.hidden = panel.dataset.format !== fragments[i]));
-    document
-      .querySelectorAll('[data-foundation]')
-      .forEach((part) => (part.hidden = part.dataset.foundation !== (i === 1 ? 'online' : 'pt')));
-
     Array.from(nav.children).forEach((b, k) => b.setAttribute('aria-pressed', i === k));
     terms.textContent =
       (i === 0 ? 'Snap Fitness Tweed South' : i === 1 ? 'Train on your schedule' : 'Live PT on Zoom') +
@@ -186,7 +198,7 @@
 <button class=sample data-sample="${k}">See how we do it ↗</button>
 <div class=pt-rate aria-live=polite>${prices(k)}</div>
 <details><summary>What’s included each week</summary><ul>${i === 1 ? '' : '<li>One 65-minute session with a 20-minute accountability check-in followed by 45 minutes of PT</li>'}<li>${i ? 'Weekly personalised training program and meal plan' : 'Training program'}</li>${i === 1 ? '' : '<li>Calorie-tracking support</li>'}<li>Voice-note review from Shannon</li><li>Balance app access</li></ul></details>
-${i === 1 ? '' : chooser(k, 'extra')}${chooser(k, 'learn')}
+${i === 1 ? '' : chooser(k, 'extra')}${k === 3 ? '<div class="addon program"><button data-chooser aria-expanded="false" aria-controls="program3">Balance &amp; Stability</button><div hidden id="program3">This goal includes its own program for strength, steadiness and confidence.</div></div>' : chooser(k, 'program')}${chooser(k, 'learn')}
 <a class=pt-sign data-book="${k}">Review &amp; Sign</a></section>`,
       )
       .join('');
@@ -285,13 +297,6 @@ Revisit the first step and compare|Both sides felt steadier.`,
   // One validated identifier travels through the existing calendar, agreement and checkout.
   const [incomingGoal, incomingTrack] = (incoming.get('style') || '').split('_');
   const editIndex = styles.indexOf(incomingGoal);
-  const trackButtons = [...ui.querySelectorAll('[data-track-id]')];
-  let track;
-  function selectTrack(value) {
-    track = trackButtons.find((b) => b.dataset.trackId === value) || trackButtons.at(-1);
-    for (const b of trackButtons) b.setAttribute('aria-pressed', b === track);
-  }
-  selectTrack(incomingTrack || incomingGoal);
   const editMode = tiers.indexOf(incoming.get('tier'));
   // Legacy links carry a training track, so let the client choose a goal without losing their extras.
   const legacyTrack = ['glutes', 'strength'].includes(incoming.get('style'));
@@ -302,7 +307,7 @@ Revisit the first step and compare|Both sides felt steadier.`,
     const url = new URL('/coaching-agreement.html', location.origin);
     const editing = matchesEdit(mode, k);
     url.searchParams.set('tier', tiers[mode]);
-    const trackId = k === 3 ? '' : track.dataset.trackId;
+    const trackId = k === 3 ? '' : programIds[picks[mode][k].program];
     url.searchParams.set('style', styles[k] + (trackId ? '_' + trackId : ''));
     if (extra) url.searchParams.set('extras', extra);
     if (learn) url.searchParams.set('learn', learnKeys[learn]);
@@ -326,6 +331,7 @@ Revisit the first step and compare|Both sides felt steadier.`,
       const editing = matchesEdit(i, k);
       const n = incoming.get(editing ? 'extras' : tier + '_extras');
       if (i !== 1 && /^[1-4]$/.test(n)) pick.extra = Number(n);
+      if ((legacyTrack || k === editIndex) && k !== 3) pick.program = Math.max(0, programIds.indexOf(incomingTrack || incomingGoal));
       if (editing) pick.learn = Math.max(0, learnKeys.indexOf(incoming.get('learn')));
     }),
   );
@@ -333,15 +339,12 @@ Revisit the first step and compare|Both sides felt steadier.`,
     const hash = location.hash.slice(1);
     const index = fragments.indexOf(Object.hasOwn(aliases, hash) ? aliases[hash] : hash);
     render(index < 0 ? Math.max(0, editMode) : index);
-    if (hash === 'online-foundation') document.getElementById(hash).scrollIntoView();
+    if (hash === 'online-foundation' || hash === 'foundation')
+      cards.querySelector('.sample').scrollIntoView({ block: 'center' });
   }
   ui.addEventListener('click', (event) => {
     const b = event.target.closest('button');
     if (!b) return;
-    if (b.hasAttribute('data-track-id')) {
-      selectTrack(b.dataset.trackId);
-      styles.forEach((_, k) => agreementLink(k));
-    }
     if (b.closest('.theme')) setTheme(b.value);
     if (b.hasAttribute('data-mode')) {
       const hash = '#' + fragments[b.dataset.mode];
@@ -355,6 +358,11 @@ Revisit the first step and compare|Both sides felt steadier.`,
   ui.addEventListener('change', (event) => {
     if (event.target.matches('select[data-card]')) update(Number(event.target.dataset.card), event.target);
   });
+  for (const week of document.querySelectorAll('.learn-outline details')) {
+    week.addEventListener('toggle', () => {
+      if (week.open) week.querySelector('summary').scrollIntoView({ block: 'start' });
+    });
+  }
   window.addEventListener('popstate', selectFromUrl);
   window.addEventListener('hashchange', selectFromUrl);
   selectFromUrl();

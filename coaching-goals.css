@@ -393,13 +393,30 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
   }
   .theme {
     display: flex;
+    position: relative;
+    isolation: isolate;
+    padding-inline: 2px;
+  }
+  .theme::before {
+    content: '';
+    position: absolute;
+    inset: 7px 0;
     border: 1px solid var(--secondary);
-    padding: 3px;
-    border-radius: 32px;
     background: var(--surface);
+    border-radius: 20px;
+    z-index: -1;
   }
   .theme button {
-    min-width: 76px;
+    width: 46px;
+    height: 44px;
+    font-size: 12px;
+    padding: 0;
+  }
+  .theme button[aria-pressed='true'] {
+    border-block: 9px solid transparent;
+    background-clip: padding-box;
+    box-shadow: none;
+    border-radius: 24px;
   }
   .theme button:hover,
   nav button:hover {
@@ -422,13 +439,6 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
   :focus-visible {
     outline-offset: 2px;
     outline: 3px solid var(--secondary);
-  }
-
-  @media (max-width: 520px) {
-    .theme button {
-      min-width: 54px;
-      font-size: 13px;
-    }
   }
 }
 
@@ -458,38 +468,6 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
 }
 .public-coaching .goal-ui #cards:has(details[open], button[aria-expanded='true']) {
   align-items: start;
-}
-
-.goal-ui .tracks {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 auto 18px;
-  font-size: 14px;
-}
-.goal-ui .tracks button {
-  padding-inline: 16px;
-  border: 1px solid var(--secondary);
-}
-.goal-ui .tracks button:hover {
-  text-decoration: underline;
-}
-@media (max-width: 760px) {
-  .goal-ui .tracks {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .goal-ui .tracks strong,
-  .goal-ui .tracks button:last-child {
-    grid-column: 1/-1;
-    text-align: center;
-  }
-  .goal-ui .tracks button {
-    padding: 6px 8px;
-    font-size: 13px;
-  }
 }
 
 .goal-ui .offer-panel {
@@ -535,4 +513,54 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
   .goal-ui .pt-intro a {
     width: 100%;
   }
+}
+
+.goal-ui .program button {
+  justify-content: flex-start;
+  gap: 8px;
+  line-height: 1.25;
+}
+.goal-ui .program button:after {
+  order: -1;
+  flex: none;
+}
+.goal-ui .program [hidden] {
+  display: none;
+}
+.goal-ui .program div {
+  padding-bottom: 8px;
+}
+#starting-packages .pt-learn {
+  margin-top: 24px;
+}
+.pt-learn .learn-outline summary {
+  color: var(--secondary);
+  font-weight: 700;
+  cursor: pointer;
+  padding-block: 13px;
+  min-height: 48px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: max(0px, calc(var(--t) - 54px));
+}
+.pt-learn .learn-outline details {
+  padding-inline: clamp(2px, 1vw, 14px);
+}
+.pt-learn .learn-outline ol {
+  margin: 0 0 14px;
+  padding-left: 2em;
+}
+.pt-learn .learn-outline li {
+  padding: 7px 0;
+}
+.pt-learn .learn-outline li::marker {
+  color: var(--secondary);
+  font-weight: 700;
+}
+#starting-packages .learn-outline strong {
+  color: var(--text-main);
+  white-space: normal;
+}
+.pt-learn .learn-outline p {
+  color: var(--text-muted);
+  font-size: 15px;
 }
