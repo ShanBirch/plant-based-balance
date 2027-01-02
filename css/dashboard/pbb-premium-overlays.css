@@ -14735,3 +14735,89 @@ html[data-pbb-theme] #quiz-battle-invite-overlay.free-game-picker .battle-invite
  color:var(--pbb-readable-muted,#575d51) !important;
  -webkit-text-fill-color:var(--pbb-readable-muted,#575d51) !important;
 }
+
+#view-prebuilt-programs > .secondary-header { background: var(--surface) !important; }
+
+/* Secondary views share the same return action as an edge swipe. */
+:is(.app-view, .weekly-trends-page) .secondary-header {
+    --back-inset: env(safe-area-inset-top, 0px);
+    background-color: var(--surface);
+    box-sizing: border-box;
+    display: grid !important;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    text-align: center;
+    padding: calc(6px + var(--back-inset)) max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px)) !important;
+}
+.movement-tool-shell .secondary-header.movement-tool-header {
+    padding-inline: 0 !important;
+}
+.secondary-header > :last-child {
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+}
+.secondary-header .secondary-back {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 24px;
+    background: transparent;
+    color: #f1cf86 !important;
+    -webkit-text-fill-color: currentColor !important;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+html[data-pbb-theme="light"] .secondary-header .secondary-back {
+    color: #78520c !important;
+}
+.secondary-back::before {
+    content: "";
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.secondary-back::after {
+    content: "";
+    position: absolute;
+    left: 19px;
+    width: 9px;
+    height: 9px;
+    border-left: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+}
+.secondary-back:focus-visible { outline: 2px solid currentColor; }
+.secondary-back:active { background: color-mix(in srgb, currentColor 14%, transparent); }
+.insights-metric-detail-header.secondary-header {
+    grid-template-columns: auto 1fr;
+}
+.insights-metric-detail-header .secondary-back {
+    width: auto;
+    gap: 8px;
+    padding: 0 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+#view-insights-metric-detail .insights-metric-detail-content {
+    padding-top: 12px;
+}
+@media (max-width: 950px), (max-height: 500px) {
+    :is(.app-view, .weekly-trends-page) .secondary-header {
+        --back-inset: max(42px, env(safe-area-inset-top, 0px));
+    }
+    .secondary-header.movement-tool-header h2 {
+        font-size: clamp(1.1rem, 5.5vw, 1.45rem) !important;
+    }
+    :is(#view-progress, #view-prebuilt-programs, #view-workout-library, #view-workout-subcategories, #view-workout-list, #view-your-workouts) {
+        box-sizing: border-box;
+        min-height: 0 !important;
+        height: 100dvh !important;
+        padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}

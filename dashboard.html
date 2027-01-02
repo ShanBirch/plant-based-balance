@@ -3294,7 +3294,8 @@ if(!window._pbbIsIOSSafari) {
 
     <!-- Meal History Page (full-screen overlay) -->
     <div class="weekly-trends-page" id="weekly-trends-page">
-        <div class="weekly-trends-page-header">
+        <div class="secondary-header weekly-trends-page-header">
+            <button type="button" class="secondary-back" aria-label="Back from Meal history" onclick="runSwipeBackHandler('weekly-trends-page', closeWeeklyTrendsPage)"></button>
             <span class="weekly-trends-page-title">Meal history</span>
         </div>
         <main class="weekly-trends-page-content meal-history-content">
@@ -7918,7 +7919,8 @@ if (window._pbbIsIOSSafari) {
 
 <!-- Movement Weekly Trends Page (full-screen overlay) -->
 <div class="weekly-trends-page" id="movement-weekly-trends-page">
-    <div class="weekly-trends-page-header">
+    <div class="secondary-header weekly-trends-page-header">
+        <button type="button" class="secondary-back" aria-label="Back from Movement Trends" onclick="runSwipeBackHandler('movement-weekly-trends-page', closeMovementWeeklyTrendsPage)"></button>
         <span class="weekly-trends-page-title">Movement Trends</span>
     </div>
     <div class="weekly-trends-page-content">
@@ -8057,7 +8059,8 @@ if (window._pbbIsIOSSafari) {
 
 <!-- RECOVERY TRENDS PAGE -->
 <div class="weekly-trends-page" id="recovery-trends-page" style="z-index: 200000;">
-    <div class="weekly-trends-page-header">
+    <div class="secondary-header weekly-trends-page-header">
+        <button type="button" class="secondary-back" aria-label="Back from Recovery and Wellbeing" onclick="runSwipeBackHandler('recovery-trends-page', closeRecoveryTrendsPage)"></button>
         <span class="weekly-trends-page-title">Recovery & Wellbeing</span>
     </div>
     <div class="weekly-trends-page-content">
@@ -8142,7 +8145,10 @@ if(!window._pbbIsIOSSafari) {
 <!-- YOUR WORKOUTS VIEW -->
 <div id="view-your-workouts" class="app-view balance-workout-history-view movement-tool-view" style="display:none; min-height:100vh; height:auto; z-index:100000; position:fixed; inset:0; width:100%; overflow-y:auto; overflow-x:hidden;">
     <div class="movement-tool-shell balance-workout-history-content">
-        <div class="movement-tool-header"><h2>Previous Workouts</h2></div>
+        <div class="secondary-header movement-tool-header">
+            <button type="button" class="secondary-back" aria-label="Back from Previous Workouts" onclick="runSwipeBackHandler('view-your-workouts', closeYourWorkouts)"></button>
+            <h2>Previous Workouts</h2>
+        </div>
         <div class="movement-tool-kicker">Your training history</div>
         <h3 class="movement-tool-question">What have you completed?</h3>
         <p class="movement-tool-helper balance-workout-history-intro">Tap a past workout to open it with the sets, reps and weights you logged.</p>
@@ -8191,7 +8197,8 @@ if(!window._pbbIsIOSSafari) {
 
 <!-- WORKOUT JOURNAL DETAIL VIEW -->
 <div id="view-workout-journal-detail" class="app-view" style="display:none; background: #f8fafc; z-index: 200100; position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;">
-    <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #e2e8f0;">
+    <div class="secondary-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #e2e8f0;">
+        <button type="button" class="secondary-back" aria-label="Back from Workout Details" onclick="runSwipeBackHandler('view-workout-journal-detail', closeWorkoutJournalDetail)"></button>
         <div id="journal-detail-title" style="font-weight: 800; color: var(--text-main); font-size: 1.05rem;">Workout Details</div>
     </div>
     <div id="journal-detail-body" style="padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));"></div>
@@ -9475,7 +9482,10 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
 <!-- WORKOUT LIBRARY CATEGORIES VIEW -->
 <div id="view-workout-library" class="app-view movement-tool-view" style="display:none; height: 100vh; z-index: 500; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
     <div class="movement-tool-shell">
-        <div class="movement-tool-header"><h2>Workout Library</h2></div>
+        <div class="secondary-header movement-tool-header">
+            <button type="button" class="secondary-back" aria-label="Back from Workout Library" onclick="runSwipeBackHandler('view-workout-library', () => switchAppTab('movement-tab'))"></button>
+            <h2>Workout Library</h2>
+        </div>
         <div class="movement-tool-kicker">Choose a workout</div>
         <h3 class="movement-tool-question">What do you want to train?</h3>
         <p class="movement-tool-helper">Pick a style, then choose the session that fits your day.</p>
@@ -9489,10 +9499,9 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
 
 <!-- PRE-BUILT PROGRAMS VIEW -->
 <div id="view-prebuilt-programs" class="app-view" style="display:none; height: 100vh; background: white; z-index: 500; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
-    <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-        <div style="width: 40px;"></div>
+    <div class="secondary-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+        <button type="button" class="secondary-back" aria-label="Back from Pre-built Programs" onclick="runSwipeBackHandler('view-prebuilt-programs', () => switchAppTab('movement-tab'))"></button>
         <div style="font-weight: 700; color: var(--text-main); font-size: 1.1rem;">Pre-built Programs</div>
-        <div style="width: 40px;"></div>
     </div>
 
     <div style="padding: 25px; padding-bottom: 100px;">
@@ -9509,7 +9518,10 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
 <!-- WORKOUT LIBRARY SUBCATEGORIES VIEW -->
 <div id="view-workout-subcategories" class="app-view movement-tool-view" style="display:none; height: 100vh; z-index: 501; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
     <div class="movement-tool-shell">
-        <div class="movement-tool-header"><h2 id="subcategory-header-title">Category</h2></div>
+        <div class="secondary-header movement-tool-header">
+            <button type="button" class="secondary-back" aria-label="Back from workout category" onclick="runSwipeBackHandler('view-workout-subcategories', closeWorkoutSubcategories)"></button>
+            <h2 id="subcategory-header-title">Category</h2>
+        </div>
         <div class="movement-tool-kicker">Choose a focus</div>
         <h3 class="movement-tool-question">Find your session</h3>
         <p id="subcategory-description" class="movement-tool-helper"></p>
@@ -9523,7 +9535,10 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
 <!-- WORKOUT LIBRARY WORKOUTS LIST VIEW -->
 <div id="view-workout-list" class="app-view movement-tool-view" style="display:none; height: 100vh; z-index: 502; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
     <div class="movement-tool-shell">
-        <div class="movement-tool-header"><h2 id="workout-list-header-title">Workouts</h2></div>
+        <div class="secondary-header movement-tool-header">
+            <button type="button" class="secondary-back" aria-label="Back from workout list" onclick="runSwipeBackHandler('view-workout-list', closeWorkoutList)"></button>
+            <h2 id="workout-list-header-title">Workouts</h2>
+        </div>
         <div class="movement-tool-kicker">Choose a workout</div>
         <h3 class="movement-tool-question">Ready when you are</h3>
         <p id="workout-list-description" class="movement-tool-helper"></p>
@@ -12115,10 +12130,9 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     <!-- ===== ACTIVITY INSIGHTS VIEW ===== -->
     <div id="view-insights" class="app-view activity-insights-view" style="display:none; min-height: 100vh; height: auto; background: #f8fafc; z-index: 100000; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; overflow-y: auto; overflow-x: hidden;">
         <!-- Header -->
-        <div class="insights-hub-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
-            <div style="width: 30px;"></div>
+        <div class="secondary-header insights-hub-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+            <button type="button" class="secondary-back" aria-label="Back from Activity Insights" onclick="runSwipeBackHandler('view-insights', closeInsightsView)"></button>
             <div style="font-weight: 700; color: var(--text-main); font-size: 1.1rem;">Activity Insights</div>
-            <div style="width: 30px;"></div>
         </div>
 
         <!-- Insights content -->
@@ -12348,10 +12362,9 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     </div>
 
     <div id="view-insights-metric-detail" class="app-view insights-metric-detail-view" style="display:none; min-height:100vh; height:auto; z-index:100120; position:fixed; inset:0; width:100%; overflow-y:auto; overflow-x:hidden;" aria-hidden="true">
-        <div class="insights-metric-detail-header">
-            <div style="width:30px;"></div>
-            <div id="insights-metric-detail-title">Your history</div>
-            <div style="width:30px;"></div>
+        <div class="secondary-header insights-metric-detail-header">
+            <button type="button" class="secondary-back" aria-label="Back to Activity Insights" onclick="runSwipeBackHandler('view-insights-metric-detail', closeInsightsMetricDetail)">Activity Insights</button>
+            <div hidden id="insights-metric-detail-title">Your history</div>
         </div>
         <main id="insights-metric-detail-content" class="insights-metric-detail-content"></main>
     </div>
@@ -12415,10 +12428,9 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
 
     <div id="view-progress" class="app-view" style="display:none; min-height: 100vh; height: auto; background: #f8fafc; z-index: 100000; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100%; overflow-y: auto; overflow-x: hidden;">
         <!-- Header with back button -->
-        <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
-            <div style="width: 40px;"></div>
+        <div class="secondary-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+            <button type="button" class="secondary-back" aria-label="Back from Your Progress" onclick="runSwipeBackHandler('view-progress', closeProgressView)"></button>
             <div style="font-weight: 700; color: var(--text-main); font-size: 1.1rem;">Your Progress</div>
-            <div style="width: 40px;"></div>
         </div>
 
         <!-- Progress Content Container -->
@@ -19588,7 +19600,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 
-<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20261217-journal-notes">
+<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20270102-secondary-back">
 <link rel="stylesheet" href="css/dashboard/pbb-quiz-theme.css?v=5-shared-player">
 <link rel="stylesheet" href="css/dashboard/pbb-weighin-theme.css?v=1-balance-gold">
 <link rel="stylesheet" href="css/dashboard/pbb-meal-plan.css?v=20260918-compact-3-six-weeks">
