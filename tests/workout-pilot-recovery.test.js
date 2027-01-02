@@ -74,3 +74,37 @@ test('partial failure only retries missing rows',async()=>{
     await ctx.flushPendingWorkoutSaves();
     assert.deepEqual(saved.map(s=>s.set),[1,2]);
 });
+test('lost acknowledgements and interrupted voice sync reuse the original row ID and verify values',async()=>{
+    const {ctx,saved}=fixture();
+    const rows=new Map();
+    let mismatch=false;
+    ctx.window.supabaseClient={auth:{getSession:async()=>({data:{session:{user:{id:owner}}}})},
+        from(table){
+            assert.equal(table,'workouts');
+            const filters={};
+            return {
+                async insert(record){
+                    if(rows.has(record.id))return {error:{code:'23505'}};
+                    rows.set(record.id,record);
+                    throw Error('Response lost');
+                },
+                select(){return this},eq(k,v){filters[k]=v;return this},
+                single(){
+                    assert.equal(filters.user_id,owner);
+                    const row=rows.get(filters.id);
+                    return {data:mismatch?{...row,reps:'1'}:row};
+                }
+            };
+        }};
+    const set={voiceRowId:'6b3244b1-4ef9-4183-bac5-14dd38c80d2b',exercise:'Press',date:'2027-01-02',
+        set:1,reps:'9',kg:'20',time:'',workoutName:'Practice'};
+    mismatch=true;
+    await assert.rejects(ctx.saveWorkoutWithRetry([set],owner,0),/Unverified/);
+    mismatch=false;
+    const data=await ctx.saveWorkoutWithRetry([set],owner,0);
+    assert.equal(data[0].id,set.voiceRowId);
+    assert.equal(rows.size,1);
+    assert.equal(saved.length,0);
+    ctx.window.isAdminViewing=true;
+    await assert.rejects(ctx.saveWorkoutWithRetry([set],owner,0),/Account changed/);
+});

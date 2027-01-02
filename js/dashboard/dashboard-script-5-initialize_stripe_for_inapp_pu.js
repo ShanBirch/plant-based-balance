@@ -17075,6 +17075,7 @@ async function renderMovementView() {
     // Add 'Today's Workout' Card as first item (red background)
     const todayDiv = document.createElement('div');
     todayDiv.id = 'today-workout-card';
+    todayDiv.voiceReady = () => isCurrent() && dateStr === getLocalDateString();
     todayDiv.onclick = () => {
         if (!isCurrent() || dateStr !== getLocalDateString()) return renderMovementView();
         if (scheduledSwap) return window.openCalendarWorkout(calDayIndex, dateStr);
@@ -18831,7 +18832,16 @@ const WORKOUT_BACKUP_KEY = 'pbb_workout_backup';
 const PENDING_WORKOUT_SAVES_KEY = 'pbb_pending_workout_saves';
 let workoutAutoSaveInterval = null;
 
-// Collect all workout data from the DOM
+// Use stable row IDs for the private voice session, including interrupted
+// backups. A disconnected insert can then be reconciled without adding a set.
+function voiceWorkoutRow(list, element) {
+    if (!list.voiceFirstCard || list.voiceFirstCard !== list.firstElementChild ||
+        window.currentUser?.id !== '00a6605e-8edb-4917-85ba-24a23f179059' || window.isAdminViewing) return {};
+    if (element.dataset.prefilled === 'true' && !element.classList.contains('workout-focus-set-complete')) return null;
+    element.voiceRowId ||= crypto.randomUUID();
+    return {voiceRowId:element.voiceRowId};
+}
+
 function collectWorkoutData() {
     const activeWorkout = document.getElementById('workout-exercises-list');
     if (!activeWorkout) return null;
@@ -18895,7 +18905,10 @@ function collectWorkoutData() {
             }
 
             if (time || reps || kg || dropSetWeights) {
+                const voice = voiceWorkoutRow(activeWorkout, element);
+                if (!voice) return;
                 setsData.push({
+                    ...voice,
                     date,
                     exercise: name,
                     set: rIdx + 1,
@@ -19370,7 +19383,8 @@ async function saveWorkoutWithRetry(setsToSave, userId, maxRetries = 3) {
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         const results = await Promise.allSettled(
-            remaining.map(s => dbHelpers.workouts.createHistory(userId, s))
+            remaining.map(s => s.voiceRowId && userId === '00a6605e-8edb-4917-85ba-24a23f179059'
+                ? saveVoiceWorkoutRow(userId,s) : dbHelpers.workouts.createHistory(userId, s))
         );
 
         // Only keep the sets that failed
@@ -19405,6 +19419,27 @@ async function saveWorkoutWithRetry(setsToSave, userId, maxRetries = 3) {
     finalError.savedRows = savedRows;
     finalError.savedSets = savedSets;
     throw finalError;
+}
+
+async function saveVoiceWorkoutRow(userId, set) {
+    const client = window.supabaseClient;
+    const session = (await client.auth.getSession()).data?.session;
+    if (session?.user?.id !== userId || window.currentUser?.id !== userId || window.isAdminViewing ||
+        window.balanceClientFrame || window.guestMode || window._pbbAuthGuardPending) throw Error('Account changed');
+    const record = {
+        id:set.voiceRowId, user_id:userId, workout_type:'history', workout_date:set.date,
+        exercise_name:set.exercise, set_number:set.set, time_duration:set.time, reps:set.reps,
+        weight_kg:set.kg, template_name:set.workoutName,
+        template_data:{workout_session_id:set.workoutSessionId, exercise_order:set.exerciseOrder},
+        is_drop_set:!!set.isDropSet,drop_set_weights:set.dropSetWeights || null,drop_set_reps:set.dropSetReps || null
+    };
+    // An insert error can mean the previous attempt already committed.
+    // Never upsert over an existing result. Reconcile with a separate read.
+    try { await client.from('workouts').insert(record); } catch {}
+    const {data,error} = await client.from('workouts').select('*').eq('user_id',userId).eq('id',record.id).single();
+    if (error || !data || Object.keys(record).some(key=>key!=='template_data' && data[key]!==record[key]))
+        throw Error('Unverified workout set');
+    return data;
 }
 
 async function awardWorkoutCompletionPoints(userId, savedRows) {
@@ -19834,7 +19869,10 @@ async function finishWorkout() {
 
                 // Only save if at least one field is filled
                 if (time || reps || kg || dropSetWeights) {
+                    const voice = voiceWorkoutRow(activeWorkout, element);
+                    if (!voice) return;
                     setsToSave.push({
+                        ...voice,
                         date,
                         exercise: name,
                         set: rIdx + 1,

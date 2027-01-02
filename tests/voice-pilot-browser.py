@@ -84,6 +84,62 @@ function setupVolumeTracking(){}
 function showLastVolumePopup(){}
 function scoreExerciseMatch(){return 1}
 </script><script src="/js/dashboard/pbb-deferred-workoutbuilder.js"></script>'''
+meal_source=next(scripts.glob('dashboard-script-11-*.js')).read_text(encoding='utf8')
+assistant_page=page.replace("mode==='builder'||", "mode==='assistant'||mode==='builder'||").replace(
+    '<div class="bottom-nav">', """<style>
+    #view-dashboard{height:100dvh;overflow:auto;padding:max(42px, env(safe-area-inset-top, 0px)) 0 max(40px, env(safe-area-inset-bottom, 0px))}
+    #balance-level-bar{padding:10px 16px;font-weight:600}
+    html[data-pbb-theme=dark]{background:#141311;color:#fff}
+    </style><div class="app-view" id="view-dashboard"><div id="balance-level-bar">Home</div><div style="height:900px"></div></div>
+    <div id="movement-tab" class="app-view" style="display:none"><button id="today-workout-card">Workout</button></div>
+    <div class="bottom-nav">""")
+assistant_page += """<script>
+const tables={workouts:[],meal_logs:[],daily_weigh_ins:[]};
+window.result=tables;
+window.lostRead=false;
+window.supabaseClient.from=table=>{
+ const rows=tables[table], filters={};
+ const filtered=()=>rows.filter(row=>Object.keys(filters).every(key=>row[key]===filters[key]));
+ return {
+   eq(k,v){filters[k]=v;return this},select(){return this},
+   maybeSingle(){if(filters.user_id!==owner)throw Error('Missing owner');return {data:lostRead?null:filtered()[0]}},
+   single(){return this.maybeSingle()},
+   insert(row){
+     if (row.user_id!==owner) throw Error('Wrong owner');
+     if (rows.some(r=>r.id===row.id))throw Error('Duplicate');
+     rows.push(row);return this
+   },
+   then(done){done({data:filtered()})}
+ };
+};
+window.db={weighIns:{save:async(user_id,weigh_in_date,weight_kg)=>{
+ tables.daily_weigh_ins.splice(0,1,{user_id,weigh_in_date,weight_kg})
+}}};
+window.getLocalDateString=()=> '2027-01-02';
+window.switchAppTab=id=>{hideAllAppViews();document.getElementById(id==='dashboard'?'view-dashboard':id).style.display='block'};
+const today=document.getElementById('today-workout-card');
+today.voiceReady=()=>true;
+today.onclick=()=>{startPreviousWorkout('Practice',[],()=>{});workoutStartTime=1;
+ const card=document.querySelector('.exercise-logger-card').cloneNode(true);
+ card.dataset.exerciseName='Squat';card.querySelector('h2').textContent='Squat';
+ document.querySelector('#workout-exercises-list').append(card);
+};
+function autoDetectMealType(){return 'breakfast'}
+function normalizeMealDateForSave(date){return date}
+function normalizeMealTimeForSave(){return null}
+function getMealPhotoUrlForSave(){return null}
+function getMealInputMethodForSave(){return 'text'}
+function hydrateMealRecordWithPhotoFallback(row){return row}
+function scheduleMealFeedSharePrompt(){}
+function recalculateDailyNutrition(){}
+function loadTodayNutrition(){}
+let workoutTimerInterval;
+function clearAllYogaTimers(){}
+function stopWorkoutAutoSave(){}
+function awardWorkoutCompletionPoints(){}
+function showWorkoutSuccessScreen(){hideAllAppViews();window.finished=true}
+""" + meal_source[meal_source.index('async function saveMealLogWithType('):meal_source.index('// Add event listener for text input',meal_source.index('async function saveMealLogWithType('))] + part('const WORKOUT_BACKUP_KEY','function getPendingWorkoutSaves(') + part('async function saveWorkoutWithRetry','async function awardWorkoutCompletionPoints') + part('async function finishWorkout()', '// Show error dialog with retry option') + '</script>'
+
 with sync_playwright() as pw:
     audio = os.environ.get('PILOT_AUDIO_TEST')
     args = ['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+audio+'/sample.wav'] if audio else []
@@ -101,7 +157,7 @@ with sync_playwright() as pw:
         path = r.request.url.split('?')[0].split('.org')[-1]
         requests.append(path)
         if path=='/dashboard.html':
-            return r.fulfill(body=page,content_type='text/html')
+            return r.fulfill(body=assistant_page if mode=='assistant' else page,content_type='text/html')
         if mode=='tapAndroid' and path.endswith('/workout-phone-mic.js'):
             return r.fulfill(content_type='application/javascript',body='''
 export async function loadPhoneSpeech(){ return class {
@@ -113,6 +169,17 @@ export async function loadPhoneSpeech(){ return class {
 ''')
         if path.startswith('/js/dashboard/'):
             return r.fulfill(path=scripts/Path(path).name,content_type='application/javascript')
+        if mode=='assistant' and path=='/.netlify/functions/balance-voice':
+            body=r.request.post_data_json
+            assert r.request.headers.get('authorization')=='Bearer mock'
+            if body['text'].startswith('managed'):
+                assert '20' not in body['context']['prompt']
+            if body['text']=='two eggs with toast':
+                assert body['recent'][-1]['heard']=='track this meal'
+            return r.fulfill(json=decision)
+        if mode=='assistant' and path=='/.netlify/functions/analyze-meal-text':
+            assert r.request.post_data_json['description']=='two eggs with toast'
+            return r.fulfill(json={'success':True,'data':{'totals':dict(calories=245,protein_g=16,carbs_g=19,fat_g=12,fiber_g=1),'foodItems':[dict(name='eggs and toast')]}})
         if path=='/.netlify/functions/workout-voice-preview':
             assert r.request.headers.get('authorization')=='Bearer mock' and not r.request.post_data
             return r.fulfill(status=503)
@@ -123,10 +190,84 @@ export async function loadPhoneSpeech(){ return class {
     p.route('**/*',route)
     if audio:
         p.on('console',lambda m: print(m.type,m.text[:170]) if m.type in ['warning','error'] else None)
-    for mode in (['mic'] if audio else ['builder','other','admin','wrong','denied','mismatch','tapAndroid','quick','webview','text','voice']):
+    for mode in (['mic'] if audio else ['assistant','builder','other','admin','wrong','denied','mismatch','tapAndroid','quick','webview','text','voice']):
         requests.clear()
         p.goto('https://plantbased-balance.org/dashboard.html?'+mode)
         p.evaluate('localStorage.clear()')
+        if mode=='assistant':
+            panel=p.locator('#balance-talk')
+            tap=panel.locator('[data-talk]')
+            expect(tap).to_be_visible()
+            proof=base/'output/playwright/private-voice'
+            proof.mkdir(parents=True,exist_ok=True)
+            def speak(text,tool,**args):
+                global decision
+                decision={'tool':tool,'args':args}
+                tap.tap()
+                expect(panel.locator('strong')).to_have_text('Listening')
+                p.evaluate('text=>answer(text)',text)
+            for width,height in [(320,568),(640,360)]:
+                p.set_viewport_size(dict(width=width,height=height))
+                for theme in ['light','dark']:
+                    p.emulate_media(color_scheme=theme)
+                    p.evaluate('t=>document.documentElement.dataset.pbbTheme=t',theme)
+                    for inset in [0,52]:
+                        p.evaluate("""top=>{for(const el of document.querySelectorAll('style')){
+                            if(!el.dataset.orig && !el.innerHTML.includes('safe-area-inset-top'))continue;
+                            el.dataset.orig ||= el.innerHTML;
+                            el.innerHTML=el.dataset.orig.replaceAll('env(safe-area-inset-top, 0px)',top+'px')
+                            .replaceAll('env(safe-area-inset-bottom, 0px)',top?'34px':'0px')
+                        }}""",inset)
+                        def check():
+                            box=tap.bounding_box()
+                            assert box['x']>=0 and box['x']+box['width']<=width
+                            assert box['y']>=max(42,inset) and box['y']+box['height']<=height-34
+                        check()
+                        p.screenshot(path=str(proof/f'home-{width}-{theme}-{inset}.png'))
+                        p.evaluate("document.querySelector('#view-dashboard').scrollTop=9999")
+                        p.evaluate("switchAppTab('movement-tab')")
+                        expect(panel).to_have_count(0)
+                        p.evaluate("switchAppTab('dashboard');document.querySelector('#view-dashboard').scrollTop=0")
+                        expect(tap).to_be_visible()
+                        check()
+                        if width==640:
+                            p.screenshot(path=str(proof/f'reopened-{width}-{theme}-{inset}.png'))
+            p.set_viewport_size(dict(width=390,height=820))
+            speak('track this meal','clarify',missing='food')
+            expect(panel).to_contain_text('What did you eat')
+            speak('two eggs with toast','meal',slot='breakfast',description='two eggs with toast',day='today')
+            expect(panel).to_contain_text('245 calories')
+            speak('log two eggs with toast','meal',slot='breakfast',description='two eggs with toast',day='today')
+            expect(panel).to_contain_text('Already in your diary')
+            assert p.evaluate('result.meal_logs.length')==1
+            speak('scale said eighty one point three kilos','weight',day='today',unit='kg',amount=81.3)
+            expect(panel).to_contain_text('Recorded 81.3 kg')
+            speak('actually 180 pounds','weight',day='today',unit='lb',amount=180)
+            expect(panel).to_contain_text('Replace 81.3 kg')
+            speak('confirm','clarify',missing='confirm')
+            expect(panel).to_contain_text('Recorded 81.6 kg')
+            assert p.evaluate('result.daily_weigh_ins.length')==1
+            p.evaluate('lostRead=true')
+            speak('I weighed 82 kg','weight',day='today',unit='kg',amount=82)
+            expect(panel).to_contain_text('couldn’t verify')
+            p.evaluate('lostRead=false')
+            speak('open up my workout today and lets get started','open',screen='today-workout')
+            expect(panel).to_have_attribute('data-home','false')
+            expect(panel).to_contain_text('Dumbbell press')
+            speak('managed ten then nine then eight with the twenties','sets',exercise='Dumbbell press',rows=[dict(reps=r,kg=20) for r in (10,9,8)],append=False)
+            expect(panel).to_contain_text('Finish to save')
+            assert p.evaluate('getWorkoutBackup().sets.map(x=>x.reps)')==['10','9','8']
+            speak('one more just like that','sets',exercise='Dumbbell press',rows=[dict(reps=8,kg=20)],append=True)
+            expect(p.locator('.workout-focus-set-complete')).to_have_count(4)
+            speak('take me to squats','move',direction='named',exercise='Squat')
+            expect(p.locator('.workout-swipe-active')).to_have_attribute('data-exercise-name','Squat')
+            p.screenshot(path=str(proof/'next-exercise.png'))
+            speak('finish my workout','finish')
+            p.wait_for_function('window.finished===true',timeout=5000)
+            assert p.evaluate('result.workouts.map(x=>x.reps)')==['10','9','8','8']
+            assert p.evaluate('getWorkoutBackup()===null')
+            print('Home, private tools, verified diary, weight, session and finish PASS')
+            continue
         if mode=='builder':
             p.evaluate('openWorkoutBuilder()')
             talk=p.locator('#builder-talk')

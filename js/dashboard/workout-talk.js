@@ -93,7 +93,7 @@
 
     if (typeof module !== 'undefined') module.exports = { discomfort, number, parse, collect, historyFor, feedback };
     if (typeof document === 'undefined') return;
-    let authorized = () => false;
+    let authorized = () => false, home = false;
     const view = document.getElementById('view-active-workout');
     if (!view) return;
     const panel = document.createElement('section');
@@ -108,11 +108,27 @@
         #balance-talk button {background:transparent;border:1px solid #ac893a;border-radius:24px;padding:10px 14px;font:600 14px system-ui;min-height:44px;cursor:pointer}
         #balance-talk button:first-of-type {background:#362d1d;color:#fff9eb}
         #balance-talk strong {font-size:12px;letter-spacing:.09em;text-transform:uppercase}
-        #balance-talk p {margin:8px 0}
+        #balance-talk p {margin:8px 0;color:inherit!important;overflow-wrap:anywhere}
+        #balance-talk {box-sizing:border-box;scroll-margin-block:max(86px,env(safe-area-inset-top, 0px)) max(110px,env(safe-area-inset-bottom, 0px))}
+        #balance-talk[data-home=true]{width:calc(100% - 32px);text-align:left;margin:14px auto}
+        #balance-talk[data-home=true] :is([data-coach-toggle],[data-sample]){display:none}
+        #balance-talk:not([data-home=true]) [data-title]{display:none}
+        #balance-talk [data-title]{font:600 19px/1.2 Georgia,serif}
+        #balance-talk [data-privacy]{display:block;margin-top:6px;font:12px/1.4 system-ui}
+        #balance-talk form{display:flex;gap:6px;margin:8px 0}
+        #balance-talk input{flex:1;color:inherit!important}
+        #balance-talk button{-webkit-text-fill-color:currentColor!important}
+        #balance-talk[data-home=true] [data-talk]{background:#362d1d;color:#fff9eb}
         #balance-talk [data-live=true] {color:#156344}
         @media(prefers-color-scheme:dark){#balance-talk{background:#302a21;color:#fff6dc}#balance-talk [data-live=true]{color:#91ebbf}#balance-talk button:first-of-type{background:#eaca80;color:#231f18}}
+        html[data-pbb-theme=dark] #balance-talk{background:#302a21;color:#fff6dc}
+        html[data-pbb-theme=dark] #balance-talk [data-live=true]{color:#91ebbf}
+        html[data-pbb-theme=dark] #balance-talk :is([data-talk],[data-coach-toggle]){background:#eaca80;color:#231f18}
+        html[data-pbb-theme=light] #balance-talk{background:#fff9eb;color:#312916}
+        html[data-pbb-theme=light] #balance-talk [data-live=true]{color:#156344}
         </style>
         <div class="coach-controls">
+            <span data-title></span>
             <button type="button" data-coach-toggle>Voice Coach</button>
             <button type="button" data-talk style="padding:8px">Tap to talk</button>
             <button type="button" style="grid-column:1/-1" data-coach-stop hidden>Stop</button>
@@ -127,6 +143,7 @@
             <input aria-label="Set report" autocomplete="off" placeholder="Tell me how it went" style="width:62%;min-width:0;font:16px system-ui;border:1px solid #ac893a;border-radius:12px;padding:10px;background:transparent">
             <button type="submit">Send</button>
         </form>
+        <small data-privacy>Audio stays here. Text and recent context go to OpenAI for app actions.</small>
         <details data-sample>
             <summary>ElevenLabs voice sample</summary>
             <small>Example only · uses ElevenLabs credits. Mic stays off.</small>
@@ -220,7 +237,7 @@
             if (!setup.hidden && localStorage.getItem(micSetting)) install.textContent = 'Use phone mic';
         } catch {}
         show(setup.hidden ? 'Text mode · mic unavailable' : embeddedAndroid ? 'Ready · mic off' : 'Text mode · mic off',message);
-        if (embeddedAndroid) fallback.querySelector('input').placeholder = 'Type your set here';
+        fallback.querySelector('input').placeholder = home ? 'Type your request' : 'Type your set here';
     }
     let micCheck = false;
     function micStage(step) {
@@ -258,14 +275,30 @@
     }
     install.onclick = enablePhone;
     window.BalanceVoicePilot = {
-        open(check) {
+        open(check,screen) {
+            home = screen === 'home';
+            panel.dataset.home = String(home);
+            panel.querySelector('[data-title]').textContent = home ? 'Voice Coach' : '';
+            fallback.querySelector('input').setAttribute('aria-label',home ? 'Voice Coach request' : 'Set report');
             authorized = check;
             if (!authorized()) return;
-            view.querySelector('#workout-content-wrapper').prepend(panel);
+            if (home) {
+                document.getElementById('balance-level-bar').after(panel);
+                show('Mic off','Start today’s workout, track a meal or record your weight.');
+                notes.hidden = true;
+            } else view.querySelector('#workout-content-wrapper').prepend(panel);
             panel.hidden = false;
-            renderNotes();
+            if (!home) {
+                renderNotes();
+                if (Date.now()-window.BalanceVoiceTools.startRequested<20000) {
+                    window.BalanceVoiceTools.startRequested = 0;
+                    const first = list.querySelector('.workout-swipe-active');
+                    if (first) show('Mic off',first.dataset.exerciseName+'. '+planFor(first)+' Tell me how you go.');
+                }
+            }
         },
         close() {
+            window.BalanceVoiceTools.clear();
             authorized = () => false;
             pause('',true);
             line.textContent = '';
@@ -320,6 +353,7 @@
     }
 
     function valid() {
+        if (home) return active && !document.hidden && authorized();
         if (openCard) return active && !document.hidden && authorized() && openCard.isConnected && openCard.matches('.workout-swipe-active');
         if (held) return active && !document.hidden && authorized() && held.isConnected && held.matches('.workout-swipe-active');
         if (resting) return active && !document.hidden && authorized() && restCard?.isConnected &&
@@ -348,6 +382,7 @@
         speech = null;
     }
     function pause(reason = 'Paused. Check the current set before resuming.', end = false) {
+        if (end) window.BalanceVoiceTools.clear();
         micStage('paused');
         finishTrace();
         sample.hidden = false;
@@ -384,10 +419,9 @@
         }
         if (cardInView) seenNotes.add(cardInView);
         target = current();
-        if (!target && single && cardInView && !cardInView.matches('.workout-rest-timed') &&
-            [...cardInView.querySelectorAll('.set-wrapper')].every(row=>row.matches('.workout-focus-set-complete'))) {
+        if (!target && single && cardInView) {
             openCard = cardInView;
-            return show('Mic off','Tell me the next exercise, sets and reps.');
+            return show('Mic off','Tell me your next exercise or ask about your workout.');
         }
         if (!target) return pause('Review your sets manually. Swipe to another exercise or finish when ready.');
         const {name,index,count,card,last,previous,history} = target;
@@ -535,7 +569,7 @@
             pause(e.error === 'not-allowed' ? 'Microphone denied. Allow access or use manual logging.' : 'Listening interrupted. Check mic and offline English support.');
         };
         r.onend = () => { if (turn === id) draft ? pause('Confirmation expired. No changes.') : retry(id); };
-        if (single) timeout = setTimeout(() => retry(id), 12000);
+        if (single) timeout = setTimeout(() => retry(id), 30000);
         else if (draft) timeout = setTimeout(() => { if (turn === id) pause('Confirmation expired. No changes.'); }, 12000);
         try { r.start(); } catch { pause('Microphone unavailable. Log manually.'); }
     }
@@ -714,7 +748,11 @@
         }
         report = result.fields;
         if (result.ask) return say(result.ask);
-        const {name,sets,reps,kg} = report;
+        return insertReport(report);
+    }
+    function insertReport({name,sets,reps,kg,entries,append}) {
+        const cards = [...list.querySelectorAll('.exercise-logger-card')];
+        const library = typeof EXERCISE_VIDEOS === 'undefined' ? [] : Object.keys(EXERCISE_VIDEOS);
         let card = cards.find(c=>c.dataset.exerciseName===name);
         if (card && (holds.has(card) || adjustments.has(card) || card.matches('.workout-rest-timed') ||
             card.querySelector('.drop-set-toggle.active'))) return pause('Please review this exercise manually.');
@@ -722,8 +760,8 @@
         const completed = rows.filter(row=>row.matches('.workout-focus-set-complete'));
         const available = rows.filter(row=>!completed.includes(row) && !skipped.has(row) &&
             (row.dataset.prefilled==='true' || [...row.querySelectorAll('input')].every(input=>!input.value)));
-        if (available.length < rows.length && !report.append) {
-            report.append = true;
+        if (available.length < rows.length && !append) {
+            report = {name,sets,reps,kg,entries,append:true};
             return say(name + ' already has entries. Say “add more” to append ' + sets + ' sets or “cancel”.');
         }
         if (!card) {
@@ -734,6 +772,7 @@
             card.querySelector('.sets-list-container').replaceChildren();
         }
         const container = card.querySelector('.sets-list-container');
+        const written = [];
         for (let i=0;i<sets;i++) {
             let row = available[i];
             if (!row) {
@@ -745,31 +784,137 @@
                 });
             }
             row.querySelector('.input-time').value = '';
-            row.querySelector('.input-reps').value = reps;
-            row.querySelector('.input-kg').value = kg ?? '';
+            const entry = entries ? entries[i] : {reps,kg};
+            row.querySelector('.input-reps').value = entry.reps;
+            row.querySelector('.input-kg').value = entry.kg ?? '';
+            written.push({row,entry});
             row.removeAttribute('data-prefilled');
             row.classList.add('workout-focus-set-complete');
             row.querySelector('.workout-focus-set-done')?.setAttribute('aria-pressed','true');
         }
-        pause(name + ' · ' + sets + ' × ' + reps + (kg == null ? '' : ' at ' + kg + ' kg') + ' logged. Review or edit below.',false);
+        const verified = written.every(({row,entry})=>row.isConnected &&
+            row.querySelector('.input-reps').value===String(entry.reps) &&
+            row.querySelector('.input-kg').value===String(entry.kg ?? ''));
+        list.voiceFirstCard = list.firstElementChild;
+        const detail = entries && entries.some(e=>e.reps!==reps || e.kg!==kg)
+            ? entries.map(e=>e.reps+(e.kg==null?'':' at '+e.kg+' kg')).join(', ')
+            : sets+' × '+reps+(kg==null?'':' at '+kg+' kg');
+        pause(verified ? name+' · '+detail+' in this workout. Finish to save.' : 'Check the set rows before finishing.');
         window.PBBWorkoutSwipePlayer.sync({focusName:name});
         window.updateVolumeDisplay?.(card);
         window.updateTotalWorkoutVolume?.();
         window.backupWorkoutData?.();
     }
     let restCard;
+    function voiceContext() {
+        const screen = home ? 'home' : 'workout';
+        // Prescriptions and coaching cues are not evidence of completed loads.
+        // Keep them local. The planner only needs a pending clarification or draft.
+        const prompt = draft && !line.hidden ? line.textContent : '';
+        if (home) return {screen,prompt};
+        const card = list.querySelector('.workout-swipe-active');
+        const last = [...card.querySelectorAll('.workout-focus-set-complete')].at(-1);
+        const lastSet = last ? last.querySelector('.input-reps').value+' reps, kg '+(last.querySelector('.input-kg').value || 'unknown') : '';
+        return {screen,prompt,active:card.dataset.exerciseName,lastSet,
+            exercises:[...list.querySelectorAll('.exercise-logger-card')].map(c=>c.dataset.exerciseName)};
+    }
+
+    function workoutTool({tool,args}) {
+        if (home) return 'Start today’s workout first, then tell me your sets.';
+        const cards = [...list.querySelectorAll('.exercise-logger-card')];
+        const card = list.querySelector('.workout-swipe-active');
+        if (tool==='read') {
+            if (args.topic==='form') return formAdvice(card,'how do I do this exercise');
+            if (args.topic==='session') return cards.map(c=>c.dataset.exerciseName+': '+c.querySelectorAll('.workout-focus-set-complete').length+' done').join('. ');
+            return target && question(args.topic) || 'Check the exercise card for your targets.';
+        }
+        if (tool==='move') {
+            const index = args.direction==='named' ? cards.findIndex(c=>c.dataset.exerciseName===args.exercise)
+                : cards.indexOf(card)+(args.direction==='previous' ? -1 : 1);
+            if (!cards[index]) return 'I couldn’t find that exercise in this session.';
+            pause('Moving to '+cards[index].dataset.exerciseName+'.');
+            resting = false;
+            window.stopRestTimer?.();
+            window.PBBWorkoutSwipePlayer.goTo(index);
+            return;
+        }
+        if (tool==='clarify' && args.missing==='skip' && target && !resting) {
+            draft = {skip:true};
+            return readBack();
+        }
+        if (tool==='finish') {
+            if (draft || report) return 'Confirm or cancel the pending sets first.';
+            if (!list.querySelector('.workout-focus-set-complete')) return 'I can’t see any completed sets yet.';
+            list.voiceFirstCard = list.firstElementChild;
+            pause('Finishing your workout.');
+            return window.finishWorkout();
+        }
+        if (tool!=='sets') return 'Please use the workout controls for that.';
+        const {exercise:name,rows,append} = args;
+        if (!Array.isArray(rows) || !rows.length || rows.length>20 ||
+            rows.some(r=>!Number.isInteger(r.reps) || r.reps<1 || r.reps>100 ||
+                (r.kg!==null && (!Number.isFinite(r.kg) || r.kg<0 || r.kg>500)))) return 'Check the reps and kilos for me.';
+        const {kg,reps} = rows[0];
+        if (rows.length===1 && target?.name===name && !resting) {
+            if (kg===null && target.offered==null) {
+                pending = {reps};
+                return 'What weight did you use?';
+            }
+            pending = null;
+            draft = {reps,kg:kg ?? target.offered,inferred:kg===null};
+            return readBack();
+        }
+        pending = draft = null;
+        const previous = cards.find(c=>c.dataset.exerciseName===name);
+        const library = typeof EXERCISE_VIDEOS === 'undefined' ? [] : Object.keys(EXERCISE_VIDEOS);
+        if (!previous && !library.includes(name)) return 'Which exercise? Please give the library name.';
+        return insertReport({name,sets:rows.length,reps,kg,entries:rows,append});
+    }
+
     async function handle(text) {
         if (!active) return;
         if (!valid()) return pause();
         const pain = discomfort(text) || (concerning(text) ? 'pain' : null);
+        if (pain) window.BalanceVoiceTools.clear();
+        if (home && pain) return say(pain==='urgent' ? 'Stop exercising and get help now. Call local emergency services.' :
+            'Please pause and check how you feel. No entry made.');
         if (pain && (!held || pain === 'urgent')) return holdForPain(held || openCard || (resting ? restCard : target.card),pain,text);
         const destination = window.directWorkoutCommand?.(text);
         if (destination) {
+            window.BalanceVoiceTools.clear();
             pause('No pending set saved.');
             return window.handleBalanceShortcutAction(destination);
         }
         if (held) return heldReply(text);
         if (/^(stop|pause)[.!]?$/i.test(text.trim())) return pause('Coach off.',/^stop/i.test(text));
+        // Keep safety, direct interruptions and explicit confirmations local.
+        // For everything else the planner gets first choice before the offline parser.
+        if (!line.hidden && /^repeat[.!]?$/i.test(text.trim())) return say(line.textContent,resting);
+        const confirming = draft && /^(confirm|yes|yeah|yep|correct|that['’]?s right|yes please|cancel|repeat)[.!]?$/i.test(text.trim());
+        const appending = report?.append && /^(add more|cancel)[.!]?$/i.test(text.trim());
+        if (!confirming && !appending && !adjustments.has(target?.card)) {
+            const id = turn;
+            const live = () => id===turn && valid();
+            const context = voiceContext();
+            show('Thinking · mic off');
+            let reply;
+            try {
+                const interruptDraft = () => { draft = pending = report = null; };
+                reply = await window.BalanceVoiceTools.run({text,context,valid:live,interruptDraft,workout:call=>{
+                    if (call.tool==='sets' && call.args.append &&
+                        !/\b(another|additional|again|more|extra|next|also|further)\b/i.test(text)) call.args.append = false;
+                    return workoutTool(call);
+                }});
+            }
+            catch { if (live()) pause('I couldn’t verify that request. Check your account and try again.'); return; }
+            if (!live() || reply === undefined) return;
+            if (reply) {
+                if (reply==='Cancelled.') { draft = pending = report = null; }
+                if (draft) return readBack(reply+' ');
+                return say(reply,resting);
+            }
+            if (home) return say('Voice Coach is offline. Please try again or use the app controls.');
+        }
         if (report || openCard || (!isFormRequest(text) && /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s*(?:sets?\b|x\s*\d)|\bsets of\b/i.test(text))) {
             pending = draft = null;
             return logReport(text);
@@ -787,7 +932,7 @@
             return;
         }
         let cmd = parse(text,target.last,draft);
-        if (draft?.inferred && /^(?:yes|yeah|yep|that['’]?s right|correct)[.!]?$/i.test(text.trim())) cmd = 'confirm';
+        if (draft && /^(?:yes|yeah|yep|that['’]?s right|yes please|correct)[.!]?$/i.test(text.trim())) cmd = 'confirm';
         const clean = text.toLowerCase().trim().replace(/[.!?]$/, '').replace(/^(?:set )?done,? /,'').replace(/([a-z])-([a-z])/g,'$1 $2');
         let part = !cmd ? collect(clean,pending,target.last) : null;
         if (!cmd && !part && clean.startsWith('same weight') && target.last == null && !draft) {
@@ -850,6 +995,8 @@
             pending = draft = target = null;
             silence();
             if (result.skip) skipped.add(row);
+            if (!result.skip) list.voiceFirstCard = list.firstElementChild;
+            row.removeAttribute('data-prefilled');
             reps.value = result.skip ? '' : result.reps;
             kg.value = result.skip ? '' : result.kg;
             for (const field of [reps,kg]) field.dispatchEvent(new Event('input',{bubbles:true}));
@@ -860,6 +1007,9 @@
             const message = feedback(result,history) + ' Rest for ' + seconds + ' seconds.';
             show('Resting · mic off',message);
             row.querySelector('.workout-focus-set-done').click();
+            window.backupWorkoutData?.();
+            if (!row.matches('.workout-focus-set-complete') || Number(reps.value)!==result.reps || Number(kg.value)!==result.kg)
+                return pause('Check this set in the workout before continuing.');
             const adjusted = adjustments.get(card);
             if (adjusted) {
                 held = card;
@@ -898,6 +1048,7 @@
         active = true;
         toggle.textContent = 'Pause';
         stop.hidden = false;
+        if (home) return;
         if (resting && holds.has(restCard)) { held = restCard; return say('Has the discomfort settled?',true); }
         if (resting) return say('Still resting. Ask me for form tips any time.',true);
         stage('cue');
@@ -1001,12 +1152,12 @@
     });
     list.addEventListener('input',event => {
         if (event.isTrusted) skipped.delete(event.target.closest('.set-wrapper'));
-        if (target || openCard || resting) interrupt();
+        if (!home && (target || openCard || resting)) interrupt();
     });
     let scheduled = false;
     function refresh() {
         scheduled = false;
-        if (!panel.isConnected) return;
+        if (!panel.isConnected || home) return;
         if (panel.isConnected && !authorized()) { if (active) interrupt(); panel.hidden = true; return; }
         if (authorized()) {
             const card = list.querySelector('.workout-swipe-active');
