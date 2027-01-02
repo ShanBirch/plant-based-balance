@@ -515,15 +515,6 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
   }
 }
 
-.goal-ui .program button {
-  justify-content: flex-start;
-  gap: 8px;
-  line-height: 1.25;
-}
-.goal-ui .program button:after {
-  order: -1;
-  flex: none;
-}
 .goal-ui .program [hidden] {
   display: none;
 }

@@ -71,7 +71,7 @@
     .join('');
   const picks = Array.from({ length: 3 }, () => goals.map(() => ({ extra: 0, learn: 0, program: 0 })));
   const programIds = ['', 'glutes', 'strength'];
-  const programs = ['Match at onboarding', 'Women’s Glutes & Core', 'Men’s Strength & Muscle'];
+  const programs = ['Pick your program', 'Women’s Glutes & Core', 'Men’s Strength & Muscle'];
   const plansLearn = [
     'No Learn upgrade',
     'A$30/week · Check-in',
@@ -118,6 +118,7 @@
             '<option value="' +
             n +
             '" ' +
+            (key === 'program' && n === 0 ? 'disabled hidden ' : '') +
             (picks[mode][k][key] === n ? 'selected' : '') +
             '>' +
             txt +
@@ -132,7 +133,7 @@
   }
   function caption(k, key) {
     const n = picks[mode][k][key];
-    if (key === 'program') return n ? programs[n] : 'Pick your program';
+    if (key === 'program') return programs[n];
     if (key === 'extra') return n ? n + 1 + ' sessions/week · +A$' + n * 90 : 'Add a session';
     return n ? 'Balance Learn · ' + ['', 'A$30/wk', 'A$249 once', 'A$90/wk'][n] : 'Add Balance Learn';
   }
@@ -150,7 +151,7 @@
       k +
       '">' +
       (key === 'program'
-        ? 'Choose your training focus or we’ll match you during onboarding.'
+        ? ''
         : key === 'extra'
           ? 'One included. Add up to four 45-minute sessions at A$90 each per week.'
           : 'Explore how habits form, why motivation changes, and how to restart after a busy week.') +

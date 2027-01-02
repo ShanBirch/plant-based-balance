@@ -74,6 +74,9 @@ test('coaching uses the goal sheets and preserves legacy Foundation deep links',
     assert.match(js,/My goal for the week/);
     assert.match(js,/'online-foundation': 'online'/);
     assert.match(js,/Pick your program/);
+    assert.doesNotMatch(js,/match at onboarding|match you during onboarding/i);
+    assert.match(js,/key === 'program' && n === 0 \? 'disabled hidden '/);
+    assert.doesNotMatch(read('coaching-goals.css'),/\.program button/);
     assert.match(js,/programIds\[picks\[mode\]\[k\].program\]/);
 });
 
