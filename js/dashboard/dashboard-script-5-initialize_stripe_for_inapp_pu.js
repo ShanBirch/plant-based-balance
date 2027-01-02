@@ -2819,9 +2819,9 @@ function getWorkoutRotationSelection(workouts, storageKey, referenceDate = new D
     // rotation date. Normalise it to this week's Monday so the selected index
     // is always valid and every displayed workout has real exercises.
     if (!start || !Number.isFinite(start.getTime()) || start.getTime() > now.getTime()) {
-        const distToMon = (now.getDay() + 6) % 7;
-        start = new Date(now);
-        start.setDate(now.getDate() - distToMon);
+        // A future preview must never seed a rotation start in a future week.
+        start = new Date(Math.min(now.getTime(), Date.now()));
+        start.setDate(start.getDate() - (start.getDay() + 6) % 7);
         start.setHours(0, 0, 0, 0);
         try { localStorage.setItem(storageKey, getLocalDateString(start)); } catch(e) {}
     }
@@ -2908,12 +2908,37 @@ function coachWorkoutNotice() {
     return note;
 }
 
+const CALENDAR_WEEKS_AHEAD = 6;
+
+window.navigateCalendarWeek = function(direction) {
+    const grid = document.getElementById('weekly-calendar');
+    if (!grid || ![-1, 0, 1].includes(direction)) return;
+    const offset = Number(grid.dataset.weekOffset || 0);
+    grid.dataset.weekOffset = String(direction ? Math.max(0, Math.min(CALENDAR_WEEKS_AHEAD, offset + direction)) : 0);
+    renderWeeklyCalendar();
+};
+
+function updateCalendarWeekNav(grid, monday, offset) {
+    const nav = document.getElementById('calendar-week-nav');
+    if (!nav) return;
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const dates = new Intl.DateTimeFormat('en-AU', {day:'numeric', month:'short', year:'numeric'});
+    const range = dates.formatRange ? dates.formatRange(monday, sunday) : dates.format(monday) + ' – ' + dates.format(sunday);
+    nav.querySelector('#calendar-week-range').textContent = range;
+    nav.querySelector('#calendar-week-return').textContent = offset ? 'Back to this week' : 'This week';
+    nav.firstElementChild.disabled = offset === 0;
+    nav.lastElementChild.disabled = offset === CALENDAR_WEEKS_AHEAD;
+    nav.hidden = grid.style.display === 'none';
+}
+
 function renderWeeklyCalendar() {
     const grid = document.getElementById('weekly-calendar');
     if(!grid) return;
     window.SnapPT?.refresh();
     window.SnapPT?.extras(!!window.BalanceOnboardingProgress?.awaitingWorkout?.());
     if (window.BalanceOnboardingProgress?.awaitingWorkout?.()) {
+        document.getElementById('calendar-week-nav')?.setAttribute('hidden', '');
         grid.replaceChildren(coachWorkoutNotice());
         return;
     }
@@ -2935,11 +2960,15 @@ function renderWeeklyCalendar() {
     const isBaseline = !userCycleData.lastPeriod;
 
     const today = new Date();
-    const dayOfWeek = today.getDay(); // 0 is Sun, 1 is Mon
+    const offset = Number(grid.dataset.weekOffset || 0);
+    const displayDate = new Date(today);
+    displayDate.setDate(today.getDate() + offset * 7);
+    const dayOfWeek = displayDate.getDay(); // 0 is Sun, 1 is Mon
     // Calculate Monday of this week.
     const distToMon = (dayOfWeek + 6) % 7;
-    const monday = new Date(today);
-    monday.setDate(today.getDate() - distToMon);
+    const monday = new Date(displayDate);
+    monday.setDate(displayDate.getDate() - distToMon);
+    updateCalendarWeekNav(grid, monday, offset);
 
     const msPerDay = 24 * 60 * 60 * 1000;
     
@@ -3025,7 +3054,7 @@ function renderWeeklyCalendar() {
     function getGymSplitWeekNumber() {
         if (!useMaleGymSplit && !useFemaleGymSplit) return 1;
         const programNumbers = Array.from({ length: 12 }, (_, index) => index);
-        const programNumber = getWorkoutRotationSelection(programNumbers, 'gym_split_start_date');
+        const programNumber = getWorkoutRotationSelection(programNumbers, 'gym_split_start_date', displayDate);
         return (Number.isInteger(programNumber) ? programNumber : 0) * 4 + 1;
     }
 
@@ -3063,7 +3092,7 @@ function renderWeeklyCalendar() {
         }
 
         // Keep the assigned schedule available until the coach replaces or deactivates it.
-        const currentWeek = getDateBasedCustomProgramWeekNumber(activeCustomProgram, today);
+        const currentWeek = getDateBasedCustomProgramWeekNumber(activeCustomProgram, displayDate);
 
         if (currentWeek !== null) {
             // Use custom program schedule
@@ -3209,7 +3238,7 @@ function renderWeeklyCalendar() {
         ];
     }
 
-    WEEKLY_SCHEDULE = applyWorkoutDayOrder(WEEKLY_SCHEDULE);
+    WEEKLY_SCHEDULE = applyWorkoutDayOrder(WEEKLY_SCHEDULE, monday);
 
     // Helper to get workout from WORKOUT_DB or WORKOUT_LIBRARY (for gym split rotation)
     function getWorkoutForDay(dayIdx, checkDateStr) {
@@ -3305,7 +3334,7 @@ function renderWeeklyCalendar() {
             if (gymCategory && gymCategory.subcategories && gymCategory.subcategories[muscleGroup]) {
                 const workouts = gymCategory.subcategories[muscleGroup].workouts;
 
-                const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'gym_split_start_date');
+                const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'gym_split_start_date', displayDate);
 
                 // Calculate which 4-week program we're in (1-12)
                 const programNumber = Math.floor((currentWeek - 1) / 4) + 1;
@@ -3330,7 +3359,7 @@ function renderWeeklyCalendar() {
             if (category && category.subcategories && category.subcategories[scheduleItem.subcategory]) {
                 const workouts = category.subcategories[scheduleItem.subcategory].workouts;
 
-                const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'program_start_date');
+                const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'program_start_date', displayDate);
 
                 if (workout) {
                     // For 48-week programs (10+ workouts), show program/week info
@@ -3517,7 +3546,9 @@ function renderWeeklyCalendar() {
             options.onclick = () => openCalendarActionModal(i, displayWorkoutName, dayDateStr);
             row.insertBefore(options, row.querySelector('.cal-drag-handle'));
         }
-        attachCalendarDayDrag(row);
+        // Dragging persists the current week's order. Future dates are previews.
+        if (offset) row.querySelector('.cal-drag-handle')?.remove();
+        else attachCalendarDayDrag(row);
         grid.appendChild(row);
     }
 }
@@ -3534,6 +3565,8 @@ window.switchCalendarView = function(view) {
     const toggleBtns = document.querySelectorAll('#calendar-view-toggle .toggle-btn');
 
     if (!weeklyCalendar || !monthlyCalendar) return;
+    const weekNav = document.getElementById('calendar-week-nav');
+    if (weekNav) weekNav.hidden = view !== 'weekly' || !!window.BalanceOnboardingProgress?.awaitingWorkout?.();
 
     toggleBtns.forEach(btn => {
         btn.classList.toggle('active', btn.dataset.view === view);
@@ -4116,14 +4149,9 @@ window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate)
 
     // 2. Logic Setup
     const today = new Date();
-    const dayOfWeek = today.getDay(); 
-    const distToMon = (dayOfWeek + 6) % 7;
-    const monday = new Date(today);
-    monday.setDate(today.getDate() - distToMon);
-    
-    const targetDate = new Date(monday);
-    targetDate.setDate(monday.getDate() + dayIndexFromMonday);
-    
+    const targetDate = new Date(previewDate);
+    if (!replacementDate) targetDate.setDate(today.getDate() - (today.getDay() + 6) % 7 + dayIndexFromMonday);
+
     const scheduleItem = WEEKLY_SCHEDULE[dayIndexFromMonday];
 
     if (scheduleItem && scheduleItem.isRest) {
@@ -4199,7 +4227,7 @@ window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate)
 
         if (gymCategory && gymCategory.subcategories && gymCategory.subcategories[muscleGroup]) {
             const workouts = gymCategory.subcategories[muscleGroup].workouts;
-            const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'gym_split_start_date');
+            const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'gym_split_start_date', targetDate);
 
             if (workout && typeof startLibraryWorkout === 'function') {
                 startLibraryWorkout('gym', muscleGroup, workout.id);
@@ -4215,7 +4243,7 @@ window.openCalendarWorkout = async function(dayIndexFromMonday, replacementDate)
 
         if (category && category.subcategories && category.subcategories[scheduleItem.subcategory]) {
             const workouts = category.subcategories[scheduleItem.subcategory].workouts;
-            const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'program_start_date');
+            const workout = getScheduledLibraryWorkout(scheduleItem, workouts, 'program_start_date', targetDate);
 
             if (workout && typeof startLibraryWorkout === 'function') {
                 startLibraryWorkout(programId, scheduleItem.subcategory, workout.id);

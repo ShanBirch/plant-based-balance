@@ -232,7 +232,7 @@
 
         // Try reading from the weekly calendar DOM (works when Movement tab has been visited)
         const grid = document.getElementById('weekly-calendar');
-        if (grid) {
+        if (grid && !Number(grid.dataset.weekOffset)) {
             const tags = grid.querySelectorAll('.cal-workout-tag');
             if (tags.length >= 7) {
                 tags.forEach((tag, i) => {

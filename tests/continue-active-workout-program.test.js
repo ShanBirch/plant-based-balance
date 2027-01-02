@@ -61,7 +61,7 @@ test('completion-gated workouts still use actual unique dates, capped at their p
 });
 
 test('weekly calendar, its workout launcher and Movement all resolve the same capped active-program week', () => {
-  assert.equal((source.match(/const currentWeek = getDateBasedCustomProgramWeekNumber\(activeCustomProgram(?:, today)?\);/g) || []).length, 2);
+  assert.equal((source.match(/const currentWeek = getDateBasedCustomProgramWeekNumber\(activeCustomProgram(?:, displayDate)?\);/g) || []).length, 2);
   assert.match(source, /const customContext = getMonthlyCustomProgramContext\(dayIndexFromMonday, previewDate\);/);
   assert.doesNotMatch(source, /currentWeek <= activeCustomProgram\.duration_weeks/);
   assert.match(source, /!isCoachSessionAvailable\(dayWorkout, previewDate\) && !window\.isAdminViewing/);

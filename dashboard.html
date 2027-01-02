@@ -12635,6 +12635,18 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
             </div>
 
             <div id="snap-upcoming"></div>
+            <nav id="calendar-week-nav" aria-label="Workout weeks" hidden>
+                <button type="button" aria-label="Previous week" onclick="navigateCalendarWeek(-1)" disabled>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+                </button>
+                <button type="button" onclick="navigateCalendarWeek(0)" aria-label="Return to this week">
+                    <strong id="calendar-week-range" aria-live="polite"></strong>
+                    <span id="calendar-week-return">This week</span>
+                </button>
+                <button type="button" aria-label="Next week" onclick="navigateCalendarWeek(1)">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+                </button>
+            </nav>
             <div id="weekly-calendar" style="display: flex; flex-direction: column; gap: 10px;">
                 <!-- Calendar rows inserted via JS -->
             </div>
@@ -12662,6 +12674,37 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
             border-color: var(--secondary);
         }
 
+        #calendar-week-nav:not([hidden]) {
+            display: grid;
+            grid-template-columns: 44px minmax(0,1fr) 44px;
+            align-items: center;
+            gap: 6px;
+            margin: 0 0 14px;
+        }
+        #calendar-week-nav button {
+            display: grid;
+            place-items: center;
+            min-height: 44px;
+            padding: 0;
+            font: inherit;
+            font-size: .95rem;
+            color: var(--text-main, #25241f);
+            -webkit-text-fill-color: currentColor;
+            border: 0;
+            border-radius: 50%;
+            background: color-mix(in srgb, currentColor 9%, transparent);
+            cursor: pointer;
+        }
+        #calendar-week-nav button:nth-child(2) { background: transparent; border-radius: 10px; }
+        #calendar-week-nav button:disabled { opacity: .35; cursor: default; }
+        #calendar-week-nav button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+        @media (max-width: 380px) {
+            #calendar-week-range { font-size: .82rem; }
+        }
+        #calendar-week-return { font-size: .76rem; font-weight: 600; }
+        @media (max-width: 950px), (pointer: coarse) {
+            #view-cycle.app-view { padding-bottom: calc(104px + max(24px, env(safe-area-inset-bottom, 0px))) !important; }
+        }
         .calendar-day-row {
             display: flex;
             align-items: center;
@@ -13423,7 +13466,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-assigned-set-count&coach=10&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-week-arrows&coach=10&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13465,7 +13508,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-assigned-set-count&coach=10&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-week-arrows&coach=10&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13484,7 +13527,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-assigned-set-count&coach=10"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-week-arrows&coach=10"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -21953,12 +21996,12 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-16-chat_state.js?v=20261101-free-challenges-59';
+            s.src = 'js/dashboard/dashboard-script-16-chat_state.js?v=20270102-week-arrows';
             document.head.appendChild(s);
         }, 4000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-16-chat_state.js?v=20261101-free-challenges-59"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-16-chat_state.js?v=20270102-week-arrows"><\/script>');
 }
 </script>
 
