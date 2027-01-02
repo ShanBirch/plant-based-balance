@@ -37,9 +37,9 @@ test('only a single bounded, typed call can leave the private server',async t=>{
         assert.ok(!options.body.includes('synthetic') && !options.body.includes(owner));
         return Response.json({status:'completed',output});
     });
-    const send = (text='take me to training')=>run(new Request('https://app.invalid/',{
+    const send = (text='take me to training',widget=false)=>run(new Request('https://app.invalid/',{
         method:'POST',headers:{authorization:'Bearer synthetic'},
-        body:JSON.stringify({text,userId:owner,context:{session:'synthetic'}})
+        body:JSON.stringify({text,userId:owner,context:{session:'synthetic',widget}})
     }));
     assert.equal((await send('x'.repeat(801))).status,400);
     const ok = call('open',{screen:'today-workout'});
@@ -55,6 +55,14 @@ test('only a single bounded, typed call can leave the private server',async t=>{
     assert.equal(res.status,200);
     assert.match(res.headers.get('cache-control'),/no-store/);
     assert.deepEqual(await res.json(),{tool:'open',args:{screen:'today-workout'}});
+    for(const metric of ['nutrition','weight','burn','intake','sleep','volume','steps','demo']){
+        const args={metric,exercise:'',period:'default'};
+        output=[call('display',args)];
+        assert.equal((await send('show me my '+metric)).status,503);
+        assert.deepEqual(await (await send('show me my '+metric,true)).json(),{tool:'display',args});
+    }
+    output=[call('display',{metric:'demo',exercise:'',period:'default',url:'https://example.org'})];
+    assert.equal((await send('show me how',true)).status,503);
     delete process.env.OPENAI_API_KEY;
 });
 
