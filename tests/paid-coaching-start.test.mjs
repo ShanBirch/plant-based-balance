@@ -49,7 +49,13 @@ test('Stripe return '+tier+' guest='+guest+' call='+call,async t=>{
  assert.equal(result.weeklyVoiceReview,tier==='voice'?undefined:true);
  assert(!JSON.stringify(result).includes('Private'));
  checkout.invoice.amount_paid++;assert.equal((await run()).code,403);checkout.invoice.amount_paid--;
- checkout.payment_status='unpaid';assert.equal((await run()).code,202);checkout.payment_status='paid';
+ checkout.payment_status='unpaid';assert.equal((await run()).code,202);
+ checkout.subscription.status='past_due';
+ assert.deepEqual(await run({seat:0,start:new Date(Date.now()+3600000).toISOString()}),{code:402,failed:true});
+ assert.equal(bookings.length,0);
+ checkout.payment_status='paid';checkout.subscription.status='active';
+ checkout.subscription.start_date=now-2*86400;
+ assert.equal((await run()).code,200);
  if(tier!=='voice'){
   assert.equal(result.services[0].source,'member_'+tier+'_first');assert(!result.services.some(item=>item.source==='signed_checkin'));
   doc.appointments=[{}];held=true;assert.equal((await run()).code,202);held=false;
@@ -110,6 +116,7 @@ test('practice checkout keeps exact PT and Learn times without creating calendar
    if(url.endsWith('/account'))return Response.json({id:'acct_1GmycUCGCyRUsOfK'});
    assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');
    assert.equal(body.get('allowed_payment_method_types[0]'),'card');
+   assert.equal(body.get('allowed_payment_method_types[1]'),'au_becs_debit');
    assert(!body.has('payment_method_types[0]'));
    for(const field of ['success_url','cancel_url']){
     const params=new URL(body.get(field)).searchParams;

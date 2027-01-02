@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const html=fs.readFileSync('bio.html','utf8');
 test('bio puts the three coaching formats before Learn and keeps the public links reachable',()=>{
  const links = [...html.matchAll(/class="bio-offer" href="([^"]+)"/g)].map(match=>match[1]);
- assert.deepEqual(links,['/coaching#zoom','/coaching#online','/book-now#intro']);
+ assert.deepEqual(links,['/coaching#zoom','/coaching#online','/coaching#face-to-face']);
  assert.ok(html.indexOf('class="bio-links"')<html.indexOf('class="learn-row"'));
  for(const href of ['/founders','/','/journey','/clients','/book-now'])assert.ok(html.includes('href="'+href+'"'));
  assert.match(html,/<dialog id="balance-menu"/);

@@ -93,7 +93,7 @@ function guestPayload(doc,email,requestId,expires){
     const main=p.price?{quantity:1,price:p.price}:{quantity:1,price_data:{currency:'aud',unit_amount:12500,tax_behavior:'inclusive',
         recurring:{interval:'week'},product_data:{name:'Balance · Snap Fitness Tweed South PT',description:'65 minutes each week (20-minute accountability check-in then 45 minutes of PT)'}}};
     return {
-        mode:'subscription',allowed_payment_method_types:['card'],customer_email:email,expires_at:expires,
+        mode:'subscription',allowed_payment_method_types:['card','au_becs_debit'],customer_email:email,expires_at:expires,
         line_items:[ptPackage(doc,metadata,main),{quantity:1,price_data:{currency:'aud',unit_amount:9900,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}},...learnItems(doc,metadata)],
         metadata,subscription_data:{metadata},client_reference_id:requestId,
         success_url:ORIGIN+'/coaching-start#{CHECKOUT_SESSION_ID}',

@@ -29,15 +29,15 @@ test('marketing menu has one booking destination',()=>{
   assert.equal((nav.match(/href="\/book-now"[^>]*>Book now/g)||[]).length,1);
   assert.doesNotMatch(nav,/Book a call|Book a session/i);
   assert.deepEqual([...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(match => [match[1],match[2]]), [
-   ['/bio','Home'], ['/coaching','Coaching'], ['/founders','Balance Learn'], ['/clients','Results'],
+   ['/bio','Home'], ['/level-up','Level Up Challenge'], ['/coaching','Coaching'], ['/founders','Balance Learn'], ['/clients','Results'],
    ['/journey',"Shannon's Story"], ['/','Balance App'], ['/book-now','Book now'], ['/account.html','My Account']
   ]);
-  assert.match(read(file),/site-navigation\.js\?v=20261218-unified-menu/);
+  assert.match(read(file),/site-navigation\.js\?v=20261229-challenge/);
  }
 });
 
 test('package cards retain the intro, booking navigation and private account access without repeated policy text',()=>{
- const h=read('coaching.html'), panel=h.match(/<article id="face-to-face"[\s\S]*?<\/article>/)[0];
+ const h=read('coaching.html'), panel=h.match(/<article data-format="face-to-face"[\s\S]*?<\/article>/)[0];
  assert.match(panel,/href="\/book-now#intro"/); assert.match(h,/href="\/book-now">Book now/);
  assert.doesNotMatch(h,/pt-policy|See regular session options|My signed agreements|Existing members keep|coaching continues weekly/i);
  assert.match(read('account.html'),/coaching-agreement.html\?copies=1">My signed agreements/);
@@ -47,8 +47,13 @@ test('package cards retain the intro, booking navigation and private account acc
   assert.match(clause,/continues weekly until cancelled/);
   assert.match(clause,tier==='local'?/30 days’ notice by email/:/no additional notice/);
  }
- assert.match(panel,/\$75/); assert.match(panel,/\$125/); assert.match(panel,/\$90/); assert.match(panel,/20-minute accountability check-in followed by 45 minutes of PT/);
- assert.match(h,/Zoom coaching[\s\S]*?\$125/); assert.match(h,/Online coaching[\s\S]*?\$75/); assert.equal((h.match(/href="\/book-now#call"/g)||[]).length,2);
+ assert.match(panel,/\$75/);
+ const cards=read('public-coaching.js');
+ assert.match(cards,/i === 1 \? 75 : 125/);
+ assert.match(cards,/90 \* extra/);
+ assert.match(cards,/20-minute accountability check-in followed by 45 minutes of PT/);
+ assert.match(cards,/Face-to-face.*Online.*Zoom/);
+ assert.equal((h.match(/href="\/book-now#call"/g)||[]).length,2);
 });
 
 test('booking home offers training formats, a general call and the two-visit intro',()=>{
@@ -77,10 +82,11 @@ test('one calendar supports up to five visits and separate weekly and booking qu
  assert.match(read('coaching.html'),/html:not\(\.packages-ready\) \.pt-sign/);
  const cards=read('public-coaching.js');
  assert.doesNotMatch(cards,/Choose a Learn option to continue|Twelve weeks of app lessons|note.textContent/);
- assert.match(cards,/choice.required=toggle.checked/);
- assert.match(cards,/choice.reportValidity\(\)/);
- assert.equal((read('coaching.html').match(/<li>First weekly(?: Zoom)? session \(65 minutes\) includes a 20-minute accountability check-in followed by 45 minutes of PT\.<\/li>/g)||[]).length,6);
- assert(cards.indexOf("classList.add('packages-ready')")>cards.indexOf("url.searchParams.set('times'"));
+ assert.match(cards,/No Learn upgrade/);
+ assert.match(cards,/if \(learn\) url.searchParams.set\('learn', learnKeys\[learn\]\)/);
+ assert.match(cards,/One 65-minute session with a 20-minute accountability check-in followed by 45 minutes of PT/);
+ assert(cards.includes("incoming.get('times')"));
+ assert(cards.indexOf("classList.add('packages-ready')")>cards.indexOf("incoming.get('times')"));
  assert.match(h,/id="tweed-quantity"/);
  assert.match(h,/id="tweed-progress"/);
  assert.match(h,/class="booking-date-list shared-booking-dates" id="booking-date-list"/);
@@ -107,7 +113,7 @@ test('review summarises the selected package without a second set of upsells',()
  assert.match(page,/id="package-summary"[\s\S]+Edit package[\s\S]+Book your sessions/);
  assert.match(js,/new URLSearchParams\(\{tier,style,\.\.\.withExtras\(doc\)\}\)/);
  assert.match(js,/next.extras!==doc.extras\|\|next.learn!==doc.learn/);
- assert.match(read('public-coaching.js'),/incoming.get\('style'\)===url.searchParams.get\('style'\)/);
+ assert.match(read('public-coaching.js'),/styles.indexOf\(incomingGoal\)/);
 });
 test('booking page ends after the booking choices',()=>{
  const page=read('tweed-south.html');
@@ -165,6 +171,6 @@ test('headline prices include Learn exactly once and return to coaching after we
   assert.deepEqual([doc.first,doc.during,doc.weekly,doc.minimum],[first,during,weekly,minimum]);
   assert.equal(doc.first+11*doc.during,doc.minimum);
  }
- assert.match(read('public-coaching.js'),/price\.textContent='A\$'\+\(weekly\+rate\)/);
+ assert.match(read('public-coaching.js'),/rate \+ 90 \* extra \+ \[0, 30, 0, 90\]\[learn\]/);
  assert.match(read('coaching-agreement.js'),/doc\.during\+'\/week'/);
 });

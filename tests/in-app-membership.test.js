@@ -35,6 +35,7 @@ test('signed local PT routes a private agreement to one subscription and one onb
  const c=h.calls.find(x=>x.checkout).checkout;
  assert.equal(saved.user_id,'own');assert.equal(saved.email,'qa@example.test');
  assert.equal(c.metadata.agreement_id,saved.id);assert.equal(c.metadata.cancellation_notice_days,'30');
+ assert.deepEqual(Array.from(c.allowed_payment_method_types),['card','au_becs_debit']);
  assert.equal(c.metadata.training_style,'strength');assert.equal(c.custom_text,undefined);
   assert.equal(c.line_items.length,2);
  assert.equal(c.line_items[0].price_data.unit_amount,12500);assert.equal(c.line_items[1].price_data.unit_amount,9900);
@@ -46,11 +47,11 @@ test('unsigned, blank, stale, or substituted agreements cannot create checkout',
  }
 });
 
-test('all nine public links preview exact terms and copies are bound to the authenticated owner',async()=>{
- const h=harness(),html=fs.readFileSync('coaching.html','utf8');
- const links=[...html.matchAll(/coaching-agreement.html\?tier=(\w+)&amp;style=(\w+)/g)];
- assert.equal(new Set(links.map(x=>x[0])).size,9);
- for(const [,tier,style] of links){
+test('all public goal and track combinations preview exact terms and copies are bound to the authenticated owner',async()=>{
+ const h=harness(),js=fs.readFileSync('public-coaching.js','utf8');
+ const goals=['first-five','last-five','add-five'];
+ for(const goal of goals)assert(js.includes("'"+goal+"'"));
+ for(const tier of ['local','voice','zoom'])for(const style of ['stability',...goals.flatMap(goal=>[goal,goal+'_glutes',goal+'_strength'])]){
   const res=await h.handler({httpMethod:'GET',queryStringParameters:{tier,style,preview:'1'}});
   const doc=JSON.parse(res.body).document;
   assert.equal(doc.style,style);assert.equal(doc.weekly,tier==='voice'?75:125);

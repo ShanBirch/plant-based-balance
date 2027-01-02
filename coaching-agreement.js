@@ -164,16 +164,18 @@
     const copies=params.has('copies'),tier=params.get('tier'),style=params.get('style');
     if(practice)practiceHeader(tier);
     if(!copies && !style && ['zoom','local','voice'].includes(tier)){
-        if(!practice)message('Choose a training style to review your agreement.');
-        for(const [id,name] of Object.entries({glutes:'Women’s Glutes & Core',strength:'Men’s Strength & Muscle',stability:'Balance & Stability'})){
-            const a=add($('documents'),'a',name,'pt-sign');a.href=(practice?'?practice=1&tier=':'?tier=')+tier+'&style='+id+'&extras='+extras;
-        }
+        const mode=({voice:'online',local:'face-to-face',zoom:'zoom'})[tier];
+        const goalParams=new URLSearchParams();
+        if(practice)goalParams.set('practice','1');
+        if(extras&&tier!=='voice')goalParams.set(tier+'_extras',extras);
+        if(tier==='local'&&params.get('times'))goalParams.set('times',params.get('times'));
+        location.replace('/coaching?'+goalParams+'#'+mode);
         return;
     }
     if(!copies&&(!tier||!style)){
-        message('Choose a training style to review your agreement.');
+        message('Choose a goal to review your agreement.');
         const mode=({voice:'online',local:'face-to-face',zoom:'zoom'})[tier]||'face-to-face';
-        const a=add($('documents'),'a','Choose a style','public-cta');a.href='/coaching#'+mode;return;
+        const a=add($('documents'),'a','Choose a goal','public-cta');a.href='/coaching#'+mode;return;
     }
     let doc,configured=false;
     if(copies)$('title').textContent='My signed agreements';
@@ -284,6 +286,7 @@
     function summary(){
         $('package-summary').hidden=false;
         const parts=[tier==='voice'?'Weekly voice-note check-in':'65 minutes · 20 min check-in + 45 min PT'];
+        if(doc.track)parts.unshift('Training track · '+({glutes:'Women’s Glutes & Core',strength:'Men’s Strength & Muscle'})[doc.track]);
         if(doc.weeklyVoiceReview)parts.push('Weekly voice-note check-in with Shannon about your data and progress');
         if(doc.extras)parts.push(doc.extras+' extra 45-minute PT session'+(doc.extras>1?'s':'')+' (+A$'+90*doc.extras+'/week)');
         if(doc.learn)parts.push('Balance Learn · '+({weekly:'weekly check-in support (+A$30/week)',upfront:'weekly check-in support (+A$249 once)',call:'weekly 60-minute call (+A$90/week)'})[doc.learn]);

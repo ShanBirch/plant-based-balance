@@ -29,7 +29,7 @@ function fixture(tier='local',style='glutes',extras=0,learn='none'){
   assert.equal(params.metadata.calls_per_week,String(tier==='voice'?0:extras+1));
   assert.match(document.clauses[0][1],/weekly voice-note check-in/);
   assert.doesNotMatch(document.clauses[0][1],/Saturday/);
-  assert.deepEqual(params.allowed_payment_method_types,['card']);
+  assert.deepEqual(params.allowed_payment_method_types,['card','au_becs_debit']);
   assert(!('payment_method_types' in params));
   assert.equal(params.line_items[1].price_data.unit_amount,9900);
   assert.equal(params.line_items[0].price||params.line_items[0].price_data.unit_amount,extras?document.weekly*100:tier==='local'?12500:plan.price);
@@ -40,7 +40,7 @@ function fixture(tier='local',style='glutes',extras=0,learn='none'){
  const run=()=>guest.guestCheckout({event:{body:JSON.stringify(body)},query,reply,stripe});
  return {body,row,price,session,stripe,run,query};
 }
-for(const tier of ['local','voice','zoom'])for(const extras of (tier==='voice'?[0]:[0,1,2,3,4]))for(const style of ['glutes','strength','stability']){
+for(const tier of ['local','voice','zoom'])for(const extras of (tier==='voice'?[0]:[0,1,2,3,4]))for(const style of ['glutes','strength','stability','first-five','last-five','add-five',...['first-five','last-five','add-five'].flatMap(goal=>['glutes','strength'].map(track=>goal+'_'+track))]){
  test('guest agreement to Stripe and verified setup '+tier+' '+style+' '+extras,async()=>{
   const {run,row,price,session,stripe,query}=fixture(tier,style,extras);
   assert.deepEqual(await run(),{code:200,data:{guest:true,url:session.url}});
@@ -196,4 +196,24 @@ for(const weeks of [10,12])for(const tier of ['voice','local','zoom'])for(const 
 }
 test('Learn cannot stack or accept arbitrary prices',()=>{
  for(const option of [['weekly','call'],'free','249',null,true])assert.equal(agreement.documentFor('zoom','strength',0,option),null);
+});
+
+test('twelve-week goals and training tracks survive agreement and checkout',async()=>{
+ for(const [id,goal] of Object.entries({'first-five':'Your First Five','last-five':'Your Last Five','add-five':'Add Five'})){
+  for(const [track,title] of Object.entries({glutes:'Women’s Glutes & Core',strength:'Men’s Strength & Muscle'})){
+   for(const tier of ['local','zoom','voice'])for(const learn of ['weekly','upfront','call']){
+    const style=id+'_'+track,extras=tier==='voice'?0:2;
+    const {run,session,body}=fixture(tier,style,extras,learn);
+    assert.equal(body.document.title,goal+' · '+title);
+    assert.equal(body.document.goal,id);
+    assert.equal(body.document.track,track);
+    assert.equal((await run()).code,200);
+    assert.equal(session.metadata.training_style,style);
+    assert.equal(session.metadata.coaching_learn,learn);
+    assert.equal(session.amount_total,100*((tier==='voice'?75:305)+99+({weekly:30,upfront:249,call:90})[learn]));
+   }
+  }
+ }
+ assert.equal(agreement.documentFor('local','stability_glutes'),null);
+ assert.equal(agreement.documentFor('local','stability').title,'Balance & Stability');
 });

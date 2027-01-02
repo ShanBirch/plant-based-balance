@@ -1,9 +1,21 @@
 const plans = require('../../../lib/coaching-memberships.json');
 const styles = {
+    'first-five': 'Your First Five',
+    'last-five': 'Your Last Five',
+    'add-five': 'Add Five',
     glutes: 'Women’s Glutes & Core',
     strength: 'Men’s Strength & Muscle',
     stability: 'Balance & Stability',
 };
+// Retain legacy style identifiers for existing signed and pending agreements.
+const goalTracks = new Map();
+for (const goal of ['first-five', 'last-five', 'add-five']) {
+    for (const track of ['glutes', 'strength']) {
+        const id = goal + '_' + track;
+        styles[id] = styles[goal] + ' · ' + styles[track];
+        goalTracks.set(id, {goal, track});
+    }
+}
 const delivery = {voice: 'Online coaching', zoom: 'Zoom PT', local: 'Face-to-face PT at Snap Fitness Tweed South'};
 const local = {...plans.find(p=>p.key==='zoom'), key:'local', name:delivery.local,
     plan:'standard_local_coaching_weekly', termsVersion:'standard_local_12500_12w_99_20261227_v2',
@@ -68,7 +80,7 @@ function documentFor(tier,style,extras=0,learn='none',preferred=[],checkin='',ca
         clauses.splice(-1,0,['First-week appointments (Sydney)',appointments.map(a=>(a.kind==='learn_call'?'Learn call':a.seat===1?'Check-in + PT (65 min)':'Extra PT (45 min)')+' '+date.format(new Date(a.start))).join(' · ')+'. Times are held during checkout and rechecked after payment. Wait for the calendar invitation. If availability changes, choose another time at no extra cost. Book subsequent weeks separately.']);
         if(preferred.length)addOn.preferred=preferred;
     }
-    return {...(pt?{firstMinutes:65,weeklyVoiceReview:true}:{}),version:pt?'coaching-20261228-voice-v6':learn!=='none'?'coaching-20261228-learn-v4':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
+    return {...(pt?{firstMinutes:65,weeklyVoiceReview:true}:{}),version:pt?'coaching-20261228-voice-v6':learn!=='none'?'coaching-20261228-learn-v4':extras?'coaching-20261228-pt-v2':'coaching-20261227-v1',...addOn,...(extras?{extras}:{}),tier,style,...goalTracks.get(style),title:styles[style],delivery:delivery[tier],weekly,termsVersion:plan.termsVersion,clauses};
 }
 function validInk(ink) {
     if(!Array.isArray(ink)||!ink.length||ink.length>100||JSON.stringify(ink).length>90000)return false;

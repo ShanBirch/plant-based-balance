@@ -10,11 +10,17 @@ export async function paidStart(req:Request,key:string,query:Function,book:Funct
  if(!response.ok)return response.status===404?deny():wait();
  const c=await response.json() as any,s=c.subscription,m=c.metadata,id=m?.agreement_id,invoice=c.invoice;
  if(c.id!==session||c.livemode!==true||c.mode!=='subscription'||!(/^[0-9a-f-]{36}$/).test(id))return deny();
- if(c.status!=='complete'||c.payment_status!=='paid')return wait();
+ if(c.status!=='complete')return wait();
+ if(c.payment_status!=='paid'){
+  // The session capability can show a generic state only. Never expose an invoice URL or account details.
+  if(invoice?.status==='void'||invoice?.status==='uncollectible'||['past_due','unpaid','canceled','incomplete_expired'].includes(s?.status))
+   return json(402,{failed:true});
+  return wait();
+ }
  const now=Date.now()/1000,paid=invoice?.status_transitions?.paid_at;
  if(s?.livemode!==true||s.status!=='active'||s.pause_collection||s.metadata?.agreement_id!==id||s.customer!==c.customer||
     invoice?.livemode!==true||invoice.customer!==c.customer||invoice.billing_reason!=='subscription_create'||invoice.status!=='paid'||
-    !(paid<=now+60&&paid>now-1800)||!(s.start_date>now-86400)||!/^sub_[a-zA-Z0-9]+$/.test(s.id))return deny();
+    !(paid<=now+60&&paid>now-1800)||!(s.start_date>now-604800&&s.start_date<=paid+60)||!/^sub_[a-zA-Z0-9]+$/.test(s.id))return deny();
  const guest=m.guest_coaching==='v1';
  const [row]=await query((guest?'balance_guest_coaching':'balance_signed_coaching')+'?id=eq.'+id+
   '&select=signer,email,document,'+(guest?'session_id,paid_at,subscription_id,customer_id,closed,review':'user_id'));

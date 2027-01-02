@@ -7,6 +7,7 @@ import { isOrganicContinuation, verifyOrganicContinuation, organicBillingSubscri
 import {confirmCoachingTimes} from './lib/confirm-coaching.js';
 import {scheduleCoachingLearn} from './lib/coaching-learn.js';
 import {memberWelcome} from './lib/coaching-welcome.js';
+import {coachingCheckoutEvent} from './lib/coaching-checkout-event.js';
 import {guestOwner} from './lib/guest-coaching.js';
 import {isSelfServeCoachingSubscription,verifySelfServeCoachingSubscription,ensureSelfServeCoachingRelationship} from "./lib/selfserve-coaching-billing.js";
 const isManagedCoachingSubscription=s=>isOrganicContinuation(s)||isSelfServeCoachingSubscription(s);
@@ -1296,6 +1297,18 @@ export default async (request, context) => {
     if (entryObject.metadata?.product_type === 'challenge_buyin' &&
         entryObject.metadata.challenge_id?.toLowerCase() === '02b4c10f-9974-4d42-bdfd-831dbc6af733')
         return new Response('Legacy entry disabled');
+
+    // Only signed coaching checkouts can take this path. Signature and live-mode checks run above.
+    try {
+        const handled = await coachingCheckoutEvent(stripeEvent, stripe, insertSubscriptionSaleAlert,
+            async (session, subscription, invoice) => {
+                const syncResult = await syncStripeSubscriptionToBalance(stripe, stripeEvent, {subscription, session, invoice});
+                if (syncResult) await createSaleAlertAndNotify(context, {syncResult, stripeEvent, subscription, session, invoice});
+            });
+        if (handled) return new Response(handled);
+    } catch {
+        return new Response('Coaching payment reconciliation needs retry', {status:500});
+    }
 
     // Tweed training uses its own billing and calendar records.
     const tweedData = stripeEvent.data.object;

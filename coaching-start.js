@@ -62,6 +62,19 @@
    const data=await check();
    if(!session)return;
    main.replaceChildren();
+   if(data.failed){
+    add(main,'h1','Payment needs attention');
+    add(main,'p','No booking is confirmed here. Check your email for Stripe’s payment instructions or contact Shannon to retry the existing invoice. Please don’t start another subscription.');
+    add(main,'a','Contact Shannon').href='/contact';
+    add(main,'button','Check payment again').onclick=()=>load();
+    return;
+   }
+   if(data.waiting&&attempt>=12){
+    add(main,'h1','Payment confirmation pending');
+    add(main,'p','Australian bank debits can take up to two business days. Please don’t pay again. Check your email for confirmation. If the 35-minute hold expires, choose available times after payment clears.');
+    add(main,'button','Check payment again').onclick=()=>load();
+    return;
+   }
    if(data.waiting&&attempt<12){
     add(main,'h1','Confirming your payment and times…');add(main,'p','You can stay here. Please don’t pay again.');
     timer=setTimeout(()=>load(attempt+1),2500);return;

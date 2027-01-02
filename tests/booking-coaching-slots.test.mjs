@@ -47,6 +47,10 @@ test('verified confirmation rechecks Google busy, only creates paid slots once a
   await confirmCoachingTimes(doc,id,env,execute);
   assert.equal(rows,0);assert.equal(events,0);
   held=true;busy=false;
+  h.expires_at=new Date(Date.now()-1000).toISOString();
+  await confirmCoachingTimes(doc,id,env,execute);
+  assert.equal(rows,0);assert.equal(events,0);assert.equal(held,false);
+  held=true;h.expires_at=new Date(Date.now()+360000).toISOString();
   await confirmCoachingTimes(doc,id,env,execute);
   await confirmCoachingTimes(doc,id,env,execute);
   assert.equal(rows,1);assert.equal(events,1);
