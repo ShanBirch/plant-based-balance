@@ -1,14 +1,4 @@
-html[data-theme='dark'] body.public-coaching {
-  color-scheme: dark;
-  --bg: #151512;
-  --surface: #21211c;
-  --text-main: #fffaf0;
-  --text-muted: #d1cabd;
-  --secondary: #f6db96;
-  --border: #554e40;
-  --selection: #40341e;
-  --on-action: #191710;
-}
+html { color-scheme: only light; }
 body.public-coaching {
   --t: var(--safe-top);
   --b: var(--safe-bottom);
@@ -45,10 +35,6 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
 }
 .goal-ui {
   position: relative;
-  & .theme {
-    width: max-content;
-    margin-left: auto;
-  }
   & .goal-cards {
     display: grid;
   }
@@ -89,13 +75,6 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
   }
   & #sheet td {
     overflow-wrap: anywhere;
-  }
-  @media (min-width: 860px) {
-    & .theme {
-      position: absolute;
-      top: 0;
-      right: 0;
-    }
   }
   @media (max-width: 480px) {
     & #sheet {
@@ -391,34 +370,6 @@ html body.public-coaching:has(.balance-navigation) .site-header:has(.balance-nav
     margin: 0 0 12px;
     font-size: 14px;
   }
-  .theme {
-    display: flex;
-    position: relative;
-    isolation: isolate;
-    padding-inline: 2px;
-  }
-  .theme::before {
-    content: '';
-    position: absolute;
-    inset: 7px 0;
-    border: 1px solid var(--secondary);
-    background: var(--surface);
-    border-radius: 20px;
-    z-index: -1;
-  }
-  .theme button {
-    width: 46px;
-    height: 44px;
-    font-size: 12px;
-    padding: 0;
-  }
-  .theme button[aria-pressed='true'] {
-    border-block: 9px solid transparent;
-    background-clip: padding-box;
-    box-shadow: none;
-    border-radius: 24px;
-  }
-  .theme button:hover,
   nav button:hover {
     text-decoration: underline;
     text-underline-offset: 4px;

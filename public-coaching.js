@@ -1,25 +1,9 @@
 (() => {
-  function setTheme(value) {
-    document.documentElement.dataset.theme = value;
-    document.querySelector('meta[name=theme-color]').content = value === 'dark' ? '#151512' : '#faf7ef';
-    document
-      .querySelectorAll('.theme button')
-      .forEach((b) => b.setAttribute('aria-pressed', b.value === value));
-    try {
-      localStorage.setItem('balance.coaching.theme', value);
-    } catch {}
-  }
-  let preferred = 'light';
-  try {
-    if (localStorage.getItem('balance.coaching.theme') === 'dark') preferred = 'dark';
-  } catch {}
-
   const ui = document.querySelector('.goal-ui'),
     cards = ui.querySelector('#cards'),
     terms = ui.querySelector('#terms'),
     sheet = ui.querySelector('#sheet'),
     tag = ui.querySelector('#tag');
-  setTheme(preferred);
   const incoming = new URLSearchParams(location.search);
   const practice = incoming.has('practice');
   const tiers = ['local', 'voice', 'zoom'],
@@ -346,7 +330,6 @@ Revisit the first step and compare|Both sides felt steadier.`,
   ui.addEventListener('click', (event) => {
     const b = event.target.closest('button');
     if (!b) return;
-    if (b.closest('.theme')) setTheme(b.value);
     if (b.hasAttribute('data-mode')) {
       const hash = '#' + fragments[b.dataset.mode];
       if (location.hash !== hash) history.pushState(null, '', hash);

@@ -88,8 +88,8 @@ test('Learn outline matches every lesson in the twelve-week course in order',()=
     const html=read('coaching.html');
     const weeks=window.BalanceLearnCurriculum.weeks('twelve_v1');
     const titles=[...html.matchAll(/<li data-lesson="([^"]+)"><strong>(.*?)<\/strong><p>(.*?)<\/p>/g)];
-    assert.equal(titles.length,54);
-    assert.equal(new Set(titles.map(t=>t[1])).size,54);
+    assert.equal(titles.length,60);
+    assert.equal(new Set(titles.map(t=>t[1])).size,60);
     assert.equal((html.match(/name="learn-week"/g)||[]).length,12);
     const ids=weeks.flatMap(w=>w.lessonIds);
     titles.forEach(([,id,title,description],i)=>{
@@ -114,7 +114,7 @@ test('public coaching separates Zoom consultations, online signup and Tweed Sout
     assert.match(js,/Women’s Glutes & Core[\s\S]*Men’s Strength & Muscle/);
     for(const goal of ['Your First Five','Your Last Five','Add Five','Balance & Stability']) assert.ok(js.includes(goal));
     const learn = html.slice(html.indexOf('class="pt-learn"'));
-    assert.match(learn, /Optional 12-week upgrade[\s\S]*?Balance Learn[\s\S]*?Explore all 54 lessons/);
+    assert.match(learn, /Optional 12-week upgrade[\s\S]*?Balance Learn[\s\S]*?Explore all 60 lessons/);
     assert.doesNotMatch(learn, /Weekly check-in support|\$249|\$90|\$30/);
     assert.match(js,/A\$30\/week[\s\S]*A\$249 upfront[\s\S]*A\$90\/week[\s\S]*A weekly one-hour call with your coach for a guided lesson/);
     assert.match(learn, /<video controls muted loop playsinline[^>]*brain-mri-slices\.webp[\s\S]*brain-mri-slices\.mp4[\s\S]*Christian R. Linder/);

@@ -1,11 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
-test('Learn presents all ten topics and flexible delivery without a blanket inclusion or checkout claim', () => {
+test('Learn presents both Learn paths and flexible delivery without a blanket inclusion or checkout claim', () => {
  const html = read('plant-based-fitness.html');
  const topics = html.match(/<ol class="learn-topic-list"[^>]*>([\s\S]*?)<\/ol>/)[1];
- assert.equal((topics.match(/<li>/g) || []).length, 10);
- assert.match(html, /<h1[^>]*>A ten-part series on how the brain learns/);
- assert.match(html, /href="#topics">See all 10 topics/);
+ assert.equal((topics.match(/<li>/g) || []).length, 12);
+ assert.deepEqual([...topics.matchAll(/<h3>(.*?)<\/h3>/g)].map(m=>m[1]),require('../lib/learn-curriculum').weeks('twelve_v1').map(w=>w.title));
+ assert.equal((topics.match(/Coaching upgrade/g)||[]).length,2);
+ assert.match(html,/50 lessons over 10 weeks.*60 lessons in 12 weeks/);
+ assert.match(html, /<h1[^>]*>How the brain learns/);
+ assert.match(html, /href="#topics">See all 12 weeks/);
  assert.match(html, /At your own pace[\s\S]*?face to face or live over Zoom/);
  assert.match(html, /<video controls playsinline preload="metadata"[\s\S]*?brain-mri-slices\.mp4/);
  assert.doesNotMatch(html, /Included with every coaching option|data-plan=|checkout\.js|learn-course-pricing-ui|\$\d/);

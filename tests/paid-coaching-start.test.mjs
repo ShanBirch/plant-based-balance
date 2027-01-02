@@ -6,15 +6,20 @@ import curriculum from '../lib/learn-curriculum.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-test('Only twelve-week coaching adds four playable lessons, without losing progress',()=>{
+test('Only twelve-week coaching adds ten playable lessons, without losing progress',()=>{
  const w=curriculum.weeks({settings:{learn_curriculum:'twelve_v1'}});
  assert.equal(w.length,12);assert.deepEqual(w.slice(0,10),curriculum.weeks('ten_v2'));
  const window={};const ctx={window};
  for(const f of ['learn-curriculum','balance-curriculum'])vm.runInNewContext(fs.readFileSync('lib/'+f+'.js','utf8'),ctx);
  assert.equal(window.BalanceCurriculum.forCourse('learn',11).length,0);
  window.BalanceCourseAccess={twelve:()=>true};
+ const ids=w.flatMap(x=>x.lessonIds);
+ assert.equal(new Set(ids).size,60);
+ const previous=new Set([...ids.slice(0,50),...[1,2,3,4].map(n=>'learn-practice-'+n)]);
+ assert.deepEqual(ids.filter(id=>!previous.has(id)),[5,6,7,8,9,10].map(n=>'learn-practice-'+n));
  for(const week of w.slice(10)){
-  assert.equal(window.BalanceCurriculum.forCourse('learn',week.number).length,2);
+  assert.equal(window.BalanceCurriculum.forCourse('learn',week.number).length,5);
+  assert.deepEqual(Array.from(window.BalanceCurriculum.forCourse('learn',week.number),x=>x.id),week.lessonIds);
   for(const id of week.lessonIds){
    const l=curriculum.practiceLesson(id,{SWIPE_TRUE_FALSE:'swipe'});
    assert(l.content.intro.length>200);assert.equal(l.games[0].type,'swipe');assert.equal(typeof l.games[0].answer,'boolean');
