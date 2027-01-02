@@ -1,0 +1,55 @@
+/* Courses always use the Balance paper palette. Keep global theme tokens intact. */
+html #view-learning, html #game-feedback-overlay.balance-quiz-feedback,
+html #health-iq-celebration:has(.health-iq-celebration-card) {
+ color-scheme:light;
+ --quiz-bg:#fbf7ee; --quiz-card:#fffdf7; --quiz-ink:#25251f;
+ --quiz-muted:#686052; --quiz-gold:#805a14; --quiz-line:#d8c9aa;
+ --quiz-selected:#f4e4b9; --quiz-button:#e3c16f; --quiz-button-ink:#292313;
+ --quiz-correct:#f6ebca; --quiz-correct-ink:#644402;
+ --quiz-incorrect:#f9e7dd; --quiz-incorrect-ink:#87391f;
+}
+html body #view-learning,html body #view-learning>div:first-child,
+html body #view-learning #learning-content,html body #view-learning #course-learning-home {
+ --primary:#76500c;--text-main:#292317;--text-muted:#695d49;
+ --course-surface:#fffdf7;--course-surface-soft:#faf2df;--course-border:#dfcfae;
+ --course-copy:#272216;--course-muted:#695d49;--course-gold-strong:#795413;
+ --course-hero:linear-gradient(145deg,#fffdf7,#f3e5c3);
+ --course-hero-copy:#282213;--course-hero-muted:#625642;
+ --course-elevated:#fffdf8;--course-subtle:#f4eacf;
+ background:#fbf7ee!important;color:#282213!important;border-color:#e6d9bd!important;
+}
+html body #view-learning>div:first-child {padding-top:max(52px,env(safe-area-inset-top),var(--safe-area-top,0px))!important}
+html body #view-learning>div:first-child h2,
+html #view-learning #course-learning-home :is(.course-path-title,.course-library-title,.course-topic-title,.course-scholar-copy strong) {
+ color:#292317!important;-webkit-text-fill-color:#292317!important;
+}
+html #view-learning #course-learning-home :is(.course-path-card,.course-path-card-open,.course-topic-row,.course-path-details){
+ background:#fffdf7!important;color:#292317!important;border-color:#deceaf!important;
+}
+html #view-learning #course-learning-home :is(.course-card-art,.course-scholar-card,.course-welcome-hero) {
+ background:var(--course-hero)!important;color:#282213!important;
+}
+html #view-learning #course-learning-home :is(.course-path-subtitle,.course-card-description,.course-card-meta,.course-card-progress-copy,.course-library-intro p,.course-scholar-copy small,.course-scholar-copy span){
+ color:#665943!important;-webkit-text-fill-color:#665943!important;
+}
+html #view-learning #course-learning-home :is(.course-path-state,.course-path-kicker,.course-card-open-label,.course-library-kicker,.course-scholar-next){
+ color:#74500d!important;-webkit-text-fill-color:#74500d!important;
+}
+html #view-learning .course-path-progress{background:#efe5ce!important}
+html #view-learning .course-detail-primary,
+html #meta-ad-trial-gate.course-checkout :is(#meta-ad-trial-checkout-btn,#meta-ad-trial-resume-btn,[data-learn-payment][aria-pressed=true]){
+ background:#e6c16d!important;color:#292313!important;-webkit-text-fill-color:#292313!important;border-color:#af8332!important;
+}
+html #meta-ad-trial-gate.course-checkout {
+ color-scheme:light;background:#f4ead6!important;
+ padding-top:max(52px,env(safe-area-inset-top),var(--safe-area-top,0px))!important;
+ padding-bottom:max(36px,env(safe-area-inset-bottom))!important;
+}
+html #meta-ad-trial-gate.course-checkout>div{
+ background:#fffdf7!important;box-shadow:0 12px 38px #6847181c!important;border:1px solid #dfcfac;
+}
+html #meta-ad-trial-gate.course-checkout .course-payment-close{
+ display:block!important;margin:0 auto 14px;min-height:44px;padding:8px 16px;
+ background:#f7eccc;color:#664811;-webkit-text-fill-color:#664811;border:1px solid #d8bf80;border-radius:12px;
+}
+html #meta-ad-trial-gate.course-checkout a{color:#73500c!important;-webkit-text-fill-color:#73500c!important}
