@@ -17216,6 +17216,29 @@ async function renderMovementView() {
     // });
 }
 
+// Restore the existing library layers without rebuilding them or pushing history again.
+let workoutOverviewParents = [];
+function presentWorkoutOverview(startWorkout) {
+    const start = document.getElementById('btn-start-now');
+    if (start) start.onclick = startWorkout;
+    workoutOverviewParents = ['view-workout-library', 'view-workout-subcategories', 'view-workout-list', 'view-prebuilt-programs']
+        .map(id => document.getElementById(id))
+        .filter(view => view && view.style.display === 'block');
+    hideAllAppViews();
+    const overview = document.getElementById('view-workout-overview');
+    overview.style.display = 'block';
+    overview.scrollTop = 0;
+    document.querySelector('.bottom-nav').style.display = 'none';
+    pushNavigationState('view-workout-overview', closeWorkoutOverview);
+}
+
+function closeWorkoutOverview() {
+    document.getElementById('view-workout-overview').style.display = 'none';
+    if (!workoutOverviewParents.length) return switchAppTab('movement-tab');
+    workoutOverviewParents.forEach(view => { view.style.display = 'block'; });
+    workoutOverviewParents = [];
+}
+
 function showWorkoutOverview(id) {
     const program = WORKOUT_DB[id];
     const startDate = localStorage.getItem('pbb_start_date');
@@ -17256,15 +17279,7 @@ function showWorkoutOverview(id) {
         `;
     });
 
-    document.getElementById('btn-start-now').onclick = () => startActiveWorkout(id);
-
-    // Show View
-    hideAllAppViews();
-    document.getElementById('view-workout-overview').style.display = 'block';
-    document.querySelector('.bottom-nav').style.display = 'none';
-
-    // Push navigation state for Android back button
-    pushNavigationState('view-workout-overview', () => switchAppTab('movement-tab'));
+    presentWorkoutOverview(() => startActiveWorkout(id));
 }
 
 function hideAllAppViews() {
@@ -22495,9 +22510,7 @@ function initializeMovementSwipeNavigation() {
         closeWorkoutList();
     });
 
-    enableSwipeBackNavigation('view-workout-overview', () => {
-        switchAppTab('movement-tab');
-    });
+    enableSwipeBackNavigation('view-workout-overview', closeWorkoutOverview);
 
     enableSwipeBackNavigation('view-active-workout', () => {
         quitWorkout();
@@ -23273,15 +23286,7 @@ function openLibraryWorkoutOverview(categoryKey, subcategoryKey, workoutId) {
     });
 
     // Set start button to launch library workout
-    document.getElementById('btn-start-now').onclick = () => startLibraryWorkout(categoryKey, subcategoryKey, workoutId);
-
-    // Show view
-    hideAllAppViews();
-    document.getElementById('view-workout-overview').style.display = 'block';
-    document.querySelector('.bottom-nav').style.display = 'none';
-
-    // Push navigation state for Android back button
-    pushNavigationState('view-workout-overview', () => switchAppTab('movement-tab'));
+    presentWorkoutOverview(() => startLibraryWorkout(categoryKey, subcategoryKey, workoutId));
 }
 
 // Store current workout key globally for customizations
@@ -26649,6 +26654,12 @@ function _ensureWorkoutHistoryCache() {
     return window._weekHistoryCachePromise;
 }
 
+function closeWeekSessionDetail() {
+    document.getElementById('view-week-session').style.display = 'none';
+    // The list is still populated and already has a navigation entry.
+    document.getElementById('view-week-workouts').style.display = 'block';
+}
+
 async function openWeekSessionDetail(idx) {
     const entry = (window._weekWorkoutSessions || [])[idx];
     if (!entry) return;
@@ -26672,8 +26683,9 @@ async function openWeekSessionDetail(idx) {
     // Show the view immediately so the user isn't staring at a blank tap.
     hideAllAppViews();
     document.getElementById('view-week-session').style.display = 'block';
+    document.getElementById('view-week-session').scrollTop = 0;
     document.querySelector('.bottom-nav').style.display = 'none';
-    pushNavigationState('view-week-session', () => openWeekWorkoutsView());
+    pushNavigationState('view-week-session', closeWeekSessionDetail);
 
     // Compute the coach's max weight + top stats for each exercise.
     let sessionMaxWeight = 0;
@@ -26830,7 +26842,7 @@ async function repeatWeekSession(idx) {
 if (typeof enableSwipeBackNavigation === 'function') {
     try {
         enableSwipeBackNavigation('view-week-workouts', () => { hideAllAppViews(); switchAppTab('movement-tab'); });
-        enableSwipeBackNavigation('view-week-session', () => openWeekWorkoutsView());
+        enableSwipeBackNavigation('view-week-session', closeWeekSessionDetail);
     } catch(e) { /* swipe registration optional */ }
 }
 

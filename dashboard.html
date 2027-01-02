@@ -8174,7 +8174,10 @@ if(!window._pbbIsIOSSafari) {
 <!-- THIS WEEK'S WORKOUTS LIST -->
 <div id="view-week-workouts" class="app-view movement-tool-view coach-workouts-view" style="display:none; height: 100vh; z-index: 500; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
     <div class="movement-tool-shell">
-        <div class="movement-tool-header"><h2 id="week-workouts-title">Coach's Workouts</h2></div>
+        <div class="secondary-header movement-tool-header">
+            <button type="button" class="secondary-back" aria-label="Back from Coach’s Workouts" onclick="runSwipeBackHandler('view-week-workouts', closeWeekWorkoutsView)"></button>
+            <h2 id="week-workouts-title">Coach's Workouts</h2>
+        </div>
         <div class="movement-tool-kicker">Train with Coach Shan</div>
         <h3 class="movement-tool-question">This week's sessions</h3>
         <p class="movement-tool-helper">Open a workout to see Shannon's exercises, sets and target reps.</p>
@@ -8185,7 +8188,10 @@ if(!window._pbbIsIOSSafari) {
 <!-- WEEK WORKOUT SESSION DETAIL -->
 <div id="view-week-session" class="app-view movement-tool-view coach-workout-session-view" style="display:none; height: 100vh; z-index: 500; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
     <div class="movement-tool-shell">
-        <div class="movement-tool-header"><h2 id="week-session-title">Workout Details</h2></div>
+        <div class="secondary-header movement-tool-header">
+            <button type="button" class="secondary-back" aria-label="Back from workout details" onclick="runSwipeBackHandler('view-week-session', closeWeekSessionDetail)"></button>
+            <h2 id="week-session-title">Workout Details</h2>
+        </div>
         <div class="movement-tool-kicker">Coach's workout</div>
         <h3 class="movement-tool-question">Your session plan</h3>
         <p class="movement-tool-helper">Review the full workout, then start when you are ready.</p>
@@ -8207,10 +8213,9 @@ if(!window._pbbIsIOSSafari) {
 
 <!-- WORKOUT OVERVIEW VIEW -->
 <div id="view-workout-overview" class="app-view" style="display:none; height: 100vh; background: white; z-index: 500; position: fixed; top: 0; left: 0; width: 100%; overflow-y: auto;">
-    <div style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between;">
-        <div style="width: 40px;"></div>
+    <div class="secondary-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: 15px 20px; padding-top: calc(15px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between;">
+        <button type="button" class="secondary-back" aria-label="Back from Workout Overview" onclick="runSwipeBackHandler('view-workout-overview', closeWorkoutOverview)"></button>
         <div id="overview-header-title" style="font-weight: 700; color: var(--text-main);">Workout Overview</div>
-        <div style="width: 40px;"></div>
     </div>
 
     <div style="padding: 20px;">
@@ -9386,7 +9391,10 @@ html[data-pbb-theme="light"] #view-activity-success { --activity-success-accent:
     <div class="movement-tool-shell" style="padding: 0 20px 120px 20px; max-width: 500px; margin: 0 auto;">
 
         <!-- Header -->
-        <div class="movement-tool-header"><h2>Stopwatch</h2></div>
+        <div class="secondary-header movement-tool-header">
+            <button type="button" class="secondary-back" aria-label="Back from Stopwatch setup" onclick="runSwipeBackHandler('view-interval-timer', closeIntervalTimer)"></button>
+            <h2>Stopwatch</h2>
+        </div>
 
         <!-- Setup Section (shown before timer starts) -->
         <div id="interval-timer-setup">
@@ -13475,7 +13483,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-week-arrows&coach=10&cohort_diets=1&video_health=2';
+            s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-movement-back&coach=10&cohort_diets=1&video_health=2';
             s.onload = replayScript5DeferredInit;
             document.head.appendChild(s);
         }, script5Delay);
@@ -13517,7 +13525,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         var s = document.createElement('script');
         s.async = false;
         s.dataset.metaTrialLoader = String(attempt);
-        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-week-arrows&coach=10&cohort_diets=1&video_health=2&meta_retry=' + attempt;
+        s.src = 'js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-movement-back&coach=10&cohort_diets=1&video_health=2&meta_retry=' + attempt;
         s.onload = function() {
             if (window._pbbScript5Complete && window._switchAppTabReady && typeof window._switchAppTabReal === 'function') {
                 sessionStorage.removeItem('pbb_meta_script5_recovery_v1');
@@ -13536,7 +13544,7 @@ if (window._pbbIsIOSSafari && !window.__PBB_ONBOARDING_REPLAY__) {
         document.head.appendChild(s);
     })(0);
 } else {
-document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-week-arrows&coach=10"><\/script>');
+document.write('<script src="js/dashboard/dashboard-script-5-initialize_stripe_for_inapp_pu.js?v=20270102-movement-back&coach=10"><\/script>');
 }
 </script>
 <link rel="stylesheet" href="css/dashboard/pbb-workout-exercise-switch.css?v=3">
@@ -19601,7 +19609,7 @@ if (window._pbbIsIOSSafari) {
 }
 </script>
 
-<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20270102-secondary-back">
+<link rel="stylesheet" href="css/dashboard/pbb-premium-overlays.css?v=20270102-movement-back">
 <link rel="stylesheet" href="css/dashboard/pbb-quiz-theme.css?v=5-shared-player">
 <link rel="stylesheet" href="css/dashboard/pbb-weighin-theme.css?v=1-balance-gold">
 <link rel="stylesheet" href="css/dashboard/pbb-meal-plan.css?v=20260918-compact-3-six-weeks">
@@ -19803,10 +19811,10 @@ if (window._pbbIsIOSSafari) {
 #builder-talk button:first-child,#builder-talk [role=status] {grid-column:1/-1}
 #builder-talk button:first-child {background:#362d1d;color:#fff9eb;font-weight:bold}
 #builder-talk [role=status] {font:14px/1.4 system-ui}
-@media(max-height:440px){#view-workout-builder > div:first-child {position:relative!important}}
 </style>
 <div id="view-workout-builder" class="app-view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:white; z-index:500; overflow-y:auto; padding-bottom: 100px;">
-    <div style="position: sticky; top: 0; z-index: 100; background: white; padding: calc(15px + env(safe-area-inset-top, 0px)) 20px 15px 20px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: center;">
+    <div class="secondary-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: calc(15px + env(safe-area-inset-top, 0px)) 20px 15px 20px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: center;">
+        <button type="button" class="secondary-back" aria-label="Back from Build Workout" onclick="runSwipeBackHandler('view-workout-builder', () => switchAppTab('movement-tab'))"></button>
         <div style="font-weight: 700; font-size: 1.2rem;">Build Workout</div>
     </div>
 
@@ -21453,7 +21461,8 @@ if(!window._pbbIsIOSSafari) {
 
 <!-- PROGRAM BUILDER VIEW - Build Your Own Multi-Week Workout Program -->
 <div id="view-program-builder" class="app-view" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:#f8fafc; z-index:100001; overflow-y:auto; padding-bottom: 120px;">
-    <div style="position: sticky; top: 0; z-index: 100; background: white; padding: calc(15px + env(safe-area-inset-top, 0px)) 20px 15px 20px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: center;">
+    <div class="secondary-header" style="position: sticky; top: 0; z-index: 100; background: white; padding: calc(15px + env(safe-area-inset-top, 0px)) 20px 15px 20px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: center;">
+        <button type="button" class="secondary-back" aria-label="Back from Build Your Program" onclick="runSwipeBackHandler('view-program-builder', closeProgramBuilder)"></button>
         <div style="font-weight: 700; font-size: 1.1rem; color: var(--text-main);">Build Your Program</div>
     </div>
 
@@ -22006,12 +22015,12 @@ if (window._pbbIsIOSSafari) {
     window.addEventListener('pbbInitComplete', function() {
         setTimeout(function() {
             var s = document.createElement('script');
-            s.src = 'js/dashboard/dashboard-script-16-chat_state.js?v=20270102-week-arrows';
+            s.src = 'js/dashboard/dashboard-script-16-chat_state.js?v=20270102-movement-back';
             document.head.appendChild(s);
         }, 4000);
     }, { once: true });
 } else {
-    document.write('<script src="js/dashboard/dashboard-script-16-chat_state.js?v=20270102-week-arrows"><\/script>');
+    document.write('<script src="js/dashboard/dashboard-script-16-chat_state.js?v=20270102-movement-back"><\/script>');
 }
 </script>
 

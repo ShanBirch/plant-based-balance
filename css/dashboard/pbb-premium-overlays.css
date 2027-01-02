@@ -14821,3 +14821,43 @@ html[data-pbb-theme="light"] .secondary-header .secondary-back {
         padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)) !important;
     }
 }
+
+/* Movement detail headers share the gold return control. */
+:is(#view-workout-overview, #view-program-builder, #view-workout-builder) > .secondary-header {
+    position: sticky !important;
+    background: var(--surface) !important;
+    border-color: var(--border) !important;
+    color: var(--text-main) !important;
+}
+:is(#view-week-session, #view-workout-overview) .secondary-header > :last-child {
+    max-height: 2.4em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+#view-interval-timer:is([data-timer-screen="running"], [data-timer-screen="done"]) .secondary-header {
+    display: none !important;
+}
+:is(#view-week-session, #view-week-workouts, #view-workout-overview, #view-program-builder, #view-workout-builder, #view-interval-timer) {
+    box-sizing: border-box;
+    height: 100dvh !important;
+}
+#view-program-builder {
+    padding-bottom: calc(120px + max(20px, env(safe-area-inset-bottom, 0px))) !important;
+}
+#view-program-builder > div:has(> #save-program-btn),
+#view-week-session .coach-workout-action-bar {
+    padding-bottom: max(22px, env(safe-area-inset-bottom, 0px)) !important;
+}
+html[data-pbb-theme="light"] #view-workout-builder > .secondary-header .secondary-back {
+    color: #78520c !important;
+}
+html[data-pbb-theme="light"] #view-program-builder :is([style*="color: var(--text-"], .duration-btn *) {
+    color: #29241c !important;
+    -webkit-text-fill-color: currentColor !important;
+}
+html[data-pbb-theme="light"] #view-program-builder > div[style*="padding: 20px"] > div {
+    box-shadow: none !important;
+    background: transparent !important;
+}
