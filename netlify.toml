@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/prepare-balance-pdf.cjs && node scripts/build-offline-shell.cjs && node scripts/prepare-video-runtime.cjs"
+  command = "node scripts/prepare-balance-pdf.cjs && node scripts/build-offline-shell.cjs && node scripts/prepare-video-runtime.cjs && node scripts/protect-courses.cjs"
   publish = "."
   functions = "netlify/modern-functions"
 

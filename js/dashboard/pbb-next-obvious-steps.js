@@ -404,6 +404,8 @@
   }
 
   function ensureLearningSystemLoaded() {
+    if (window.BalanceCourseAccess?.locked()) return Promise.resolve(false);
+    if (window.__courseLoader) return Promise.resolve(window.__courseLoader()).then(function(){return !!window.openCurrentCourseLesson;});
     if (typeof window.prepareBalanceFoundationsStartForTour === 'function'
         && typeof window.openCurrentCourseLesson === 'function'
         && typeof window.getCurrentCourseLessonDestination === 'function') return Promise.resolve(true);
@@ -443,7 +445,7 @@
       // Home can request Learn before the deferred dashboard scripts arrive.
       // Load its real prerequisites before evaluating learning-inline.js.
       var dependencies = [
-        ['lib/learn-curriculum.js?v=6-coaching-twelve', 'BalanceLearnCurriculum'],
+        ['lib/learn-curriculum.js?v=7-course-bridge', 'BalanceLearnCurriculum'],
         ['lib/learn-brain-foundations.js?v=5-mixed-quiz', 'BalanceBrainFoundations'],
         ['lib/learn-predictive-content.js?v=8-optional-examples', 'BalancePredictiveContent'],
         ['lib/learn-weekly-actions.js?v=retired-20261008', 'BalanceLearnWeeklyActions'],
@@ -458,7 +460,7 @@
       for (var dependency of dependencies) {
         await load(dependency[0], function(){ return !!window[dependency[1]]; });
       }
-      await load('lib/learning-inline.js?v=20261230-weekdays', function(){
+      await load('lib/learning-inline.js?v=20261230-gated', function(){
         return typeof window.prepareBalanceFoundationsStartForTour === 'function'
           && typeof window.openCurrentCourseLesson === 'function'
           && typeof window.getCurrentCourseLessonDestination === 'function';
