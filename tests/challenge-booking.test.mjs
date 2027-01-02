@@ -18,7 +18,7 @@ for (const callType of ['video','phone']) test(callType + ' challenge booking sa
     globalThis.fetch = async (url, init = {}) => {
         const target = String(url);
         if (target.includes('balance_booking_settings')) return Response.json([settings]);
-        if (target.includes('app_private_secrets')) return Response.json([{value:'test-refresh'}]);
+        if (target.includes('app_private_secrets')) return Response.json(target.includes('extra_calendar_ids')?[]:[{value:'test-refresh'}]);
         if (target.includes('oauth2.googleapis.com')) return Response.json({access_token:'test-access'});
         if (target.includes('/freeBusy')) return Response.json({calendars:{primary:{busy:[]}}});
         if (target.includes('/events?')) { calendar=JSON.parse(init.body);return Response.json({id:'test-event',hangoutLink:'https://meet.google.com/test'}); }

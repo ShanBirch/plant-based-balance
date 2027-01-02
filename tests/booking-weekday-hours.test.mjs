@@ -29,11 +29,11 @@ test('extended weekday hours finish by 7pm Brisbane and continue excluding busy 
   assert.equal(buildSlotsForDate(schedule,'2026-09-20',[],now).length,0);
  }
 });
-test('five available dates skip weekends and fully booked days',()=>{
+test('seven rolling days skip weekends and fully booked days',()=>{
  const now=new Date('2026-09-11T22:00:00Z');
  assert.deepEqual(buildAvailableDates(settings,[],now).map(d=>d.date),['2026-09-14','2026-09-15','2026-09-16','2026-09-17','2026-09-18']);
  const busy=[{start:'2026-09-13T21:00:00Z',end:'2026-09-14T05:00:00Z'}];
- assert.deepEqual(buildAvailableDates(settings,busy,now).map(d=>d.date),['2026-09-15','2026-09-16','2026-09-17','2026-09-18','2026-09-21']);
+ assert.deepEqual(buildAvailableDates(settings,busy,now).map(d=>d.date),['2026-09-15','2026-09-16','2026-09-17','2026-09-18']);
  assert.deepEqual(buildAvailableDates(settings,[{start:'2026-09-01T00:00:00Z',end:'2027-01-01T00:00:00Z'}],now),[]);
 });
 test('one-hour weekday calls stay within 7am–3pm Brisbane, with no weekends',()=>{

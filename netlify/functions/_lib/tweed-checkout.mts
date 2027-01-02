@@ -39,6 +39,7 @@ const endBuffer = (slot: Slot) => new Date(Date.parse(slot.end) + 15 * 60000).to
 const dateLabel = (when: string) => new Intl.DateTimeFormat("en-AU", { dateStyle: "full", timeStyle: "short", timeZone: "Australia/Sydney" }).format(new Date(when));
 
 export function createTweedCheckout(deps: {
+    freeBeforeInvite: (start:string, end:string, eventId:string) => Promise<boolean>;
     env: (name: string) => string;
     origin: () => string;
     store: Store;
@@ -181,7 +182,8 @@ export function createTweedCheckout(deps: {
         const { token, id } = await deps.calendar();
         if (!token) throw Error("Calendar is disconnected");
         const eventId = replacementId || "ba1a" + String(row.id).replaceAll("-", "");
-        const endpoint = "https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(id) + "/events";
+        if (row.metadata?.tweed_batch && !await deps.freeBeforeInvite(row.starts_at,row.ends_at,eventId)) throw Error("PT calendar conflict or unavailable");
+        const endpoint = "https://www.googleapis.com/calendar/v3/calendars/"  + encodeURIComponent(id) + "/events";
         const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
         const plan = pickOffer(row.metadata?.tweed_offer) || "intro";
         const sessionMinutes = Math.round((Date.parse(row.ends_at) - Date.parse(row.starts_at)) / 60000) - 15;

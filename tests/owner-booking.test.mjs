@@ -14,7 +14,7 @@ test('owner date exception requires authentication and retains calendar and hour
         const target=String(url);
         if(target.endsWith('/auth/v1/user')) return Response.json({email});
         if(target.includes('balance_booking_settings')) return Response.json([settings]);
-        if(target.includes('app_private_secrets')) return Response.json([{value:'mock-refresh'}]);
+        if(target.includes('app_private_secrets')) return Response.json(target.includes('extra_calendar_ids')?[]:[{value:'mock-refresh'}]);
         if(target.includes('oauth2.googleapis.com')) return disconnected ? Response.json({error:'invalid_grant'},{status:400}) : Response.json({access_token:'mock'});
         if(target.includes('/freeBusy')) return Response.json({calendars:{primary:{busy}}});
         if(target.includes('/events?')) return Response.json({id:'mock-event'});

@@ -31,7 +31,7 @@ test('verified confirmation rechecks Google busy, only creates paid slots once a
   }
   if(s.includes('balance_signed_coaching'))return Response.json([{email:'test@example.invalid',signer:'Fixture',document:doc}]);
   if(s.includes('balance_booking_settings'))return Response.json([{booking_enabled:true}]);
-  if(s.includes('app_private_secrets'))return Response.json([{value:'fake-refresh'}]);
+  if(s.includes('app_private_secrets'))return Response.json(s.includes('extra_calendar_ids')?[]:[{value:'fake-refresh'}]);
   if(s.includes('oauth2.googleapis.com'))return Response.json({access_token:'fixture'});
   if(s.includes('/freeBusy'))return Response.json({calendars:{primary:{busy:busy?[{start,end:h.ends_at}]:[]}}});
   if(s.includes('balance_bookings')&&init.method==='POST'){

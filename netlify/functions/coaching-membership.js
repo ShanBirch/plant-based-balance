@@ -17,6 +17,15 @@ const reply=(statusCode,body)=>({statusCode,headers:{'Content-Type':'application
 exports.handler=async event=>{
  if(!['GET','POST'].includes(event.httpMethod))return reply(405,{error:'Method not allowed'});
  const params=event.queryStringParameters||{};
+ // A random agreement ID can only reveal the remaining hold, never client or payment data.
+ if(event.httpMethod==='POST'&&params.hold==='1'){
+  const id=event.body||'';
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id))return reply(400,{});
+  try{
+   const rows=await query('coaching_slot_holds?select=expires_at&agreement_id=eq.'+id+'&order=expires_at.asc&limit=1');
+   return reply(200,{now:Date.now(),until:Date.parse(rows?.[0]?.expires_at)||null});
+  }catch{return reply(503,{})}
+ }
  if(event.httpMethod==='GET'&&params.preview==='1'){
   const times=params.times?params.times.split(','):[];
   const document=documentFor(params.tier,params.style,params.extras===undefined?0:/^[0-4]$/.test(params.extras)?Number(params.extras):-1,params.learn,times,params.checkin,params.call);
@@ -99,7 +108,7 @@ exports.handler=async event=>{
   if(locked.session_id){const previous=await stripe.checkout.sessions.retrieve(locked.session_id);if(previous.status==='complete')return reply(409,{error:'Your previous purchase is being confirmed. Please refresh your membership.'});if(previous.status==='open'&&signed&&previous.metadata?.agreement_id===signed.id){
     const existing=await query('balance_signed_coaching?user_id=eq.'+uid+'&id=eq.'+signed.id);
     if(existing?.[0]?.document?.version!==signed.document.version||existing[0].document.style!==body.style||existing[0].document.tier!==p.key||existing[0].document.extras!==signed.document.extras||existing[0].document.learn!==signed.document.learn||String(existing[0].document.preferred)!==String(signed.document.preferred)||existing[0].document.callTime!==signed.document.callTime||existing[0].document.checkinTime!==signed.document.checkinTime)return reply(409,{error:'Review your saved agreement.'});
-    return reply(200,{url:previous.url,signed:existing[0]});
+    return reply(200,{url:previous.url,signed:existing[0],...(signed.document.appointments?.length?{hold:signed.id}:{})});
   }
   if(previous.status==='open')await stripe.checkout.sessions.expire(previous.id);}
   if(signed){
@@ -128,7 +137,7 @@ exports.handler=async event=>{
   const session=await stripe.checkout.sessions.create({mode:'subscription',...(signed?{allowed_payment_method_types:['card','au_becs_debit']}:{}),...(signed?.document.appointments?{expires_at:expires}:{}),line_items:[ptPackage(signed?.document,metadata,mainItem),...(p.onboarding?[{quantity:1,price_data:{currency:'aud',unit_amount:p.onboarding,tax_behavior:'inclusive',product_data:{name:'Balance coaching onboarding (once)'}}}]:[]),...learnItems(signed?.document,metadata)],...(profile.stripe_customer_id?{customer:profile.stripe_customer_id}:{customer_email:user.email}),client_reference_id:uid,success_url:origin+(native&&!signed?'/checkout-return.html?status=complete':successPath),cancel_url:origin+(native?'/checkout-return.html?status=cancelled':cancelPath),metadata,subscription_data:{metadata},...(signed?{}:{custom_text:{submit:{message:terms(p)}}}),integration_identifier:'balance_in_app_coaching_rqmvptna'},{idempotencyKey:'balance-coaching:'+uid+':'+(signed?.id||lease)});
   if((signed?.document.extras||signed?.document.learn)&&(session.amount_total!==Number(metadata.initial_amount_minor)||session.currency!=='aud'||session.livemode!==true))throw Error('Incorrect package');
   if(!session.url?.startsWith('https://checkout.stripe.com/'))throw Error('Checkout could not open.');
-  await query('rpc/finish_coaching_checkout',{method:'POST',body:{p_user_id:uid,p_lease:lease,p_session_id:session.id}});lease=null;return reply(200,{url:session.url,signed});
+  await query('rpc/finish_coaching_checkout',{method:'POST',body:{p_user_id:uid,p_lease:lease,p_session_id:session.id}});lease=null;return reply(200,{url:session.url,signed,...(signed?.document.appointments?.length?{hold:signed.id}:{})});
  }catch{return reply(503,{error:'Membership could not be confirmed. Please retry. No new payment has been confirmed.'});}
  finally{if(uid&&lease)await query('rpc/finish_coaching_checkout',{method:'POST',body:{p_user_id:uid,p_lease:lease,p_session_id:null}}).catch(()=>{});}
 };

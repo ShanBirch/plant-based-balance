@@ -88,7 +88,8 @@ async function fixture(t, opts = {}) {
     };
     const checkout = createTweedCheckout({
         env: name => env[name] || "", origin: () => host,
-        calendar: async () => ({ token: "mock", id: "primary" }),
+        freeBeforeInvite: async () => !opts.lateConflict,
+        calendar: async () => ({ token: "mock" , id: "primary" }),
         slots: async offer => ({ calendarConnected: !opts.calendarOff, slots: offered }),
         store: async (path, init = {}) => {
             const body = init.body ? JSON.parse(init.body) : null;
@@ -207,6 +208,15 @@ test("expired Stripe checkout releases the pair without invites", async t => {
     await f.webhook("checkout.session.expired");
     assert(f.table.every(r => r.status === "cancelled"));
     assert.equal(f.events.size, 0);
+});
+
+test("a new Google conflict during checkout blocks the paid intro invitation", async t => {
+    const f = await fixture(t, {lateConflict:true});
+    await f.checkout.start(request());
+    Object.assign(f.session(), {status:"complete",payment_status:"paid"});
+    await assert.rejects(f.webhook("checkout.session.completed"),/calendar conflict/);
+    assert.equal(f.events.size,0);
+    assert(f.table.every(r => r.metadata.tweed_state === "paid"));
 });
 
 test("payment survives a temporary Calendar error and retries fulfilment", async t => {

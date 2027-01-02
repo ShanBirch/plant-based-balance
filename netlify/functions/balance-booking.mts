@@ -60,8 +60,8 @@ const DEFAULT_BOOKING_URL = `${DEFAULT_PUBLIC_ORIGIN}/book`;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const OUTSIDE_HOURS_DURATION_MINUTES = 60;
-const PUBLIC_BOOKING_WINDOW_DAYS = 5;
-const AVAILABILITY_LOOKAHEAD_DAYS = 35;
+const PUBLIC_BOOKING_WINDOW_DAYS = 7;
+const AVAILABILITY_LOOKAHEAD_DAYS = PUBLIC_BOOKING_WINDOW_DAYS + 1;
 
 function getEnv(name: string): string {
     const netlifyValue = globalThis.Netlify?.env?.get?.(name);
@@ -508,23 +508,30 @@ async function googleBusyRanges(settings: BookingSettings, timeMin: string, time
     if (!refreshToken) return { connected: false, busy: [], reconnectRequired: false, connectionIssue: false };
 
     try {
-        const accessToken = await getGoogleAccessToken();
+        const [accessToken, extra] = await Promise.all([getGoogleAccessToken(), getPrivateSecret("balance_booking_extra_calendar_ids")]);
+        const secondary: string[] = extra ? JSON.parse(extra) : [];
+        if (!Array.isArray(secondary) || secondary.some(id => typeof id !== "string" || !id)) throw Error("Invalid calendar configuration");
+        const ids = [...new Set([settings.calendar_id || "primary", ...secondary])];
         if (!accessToken) return { connected: false, busy: [], reconnectRequired: false, connectionIssue: false };
 
         const response = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
             method: "POST",
             headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ timeMin, timeMax, items: [{ id: settings.calendar_id || "primary" }] }),
+            body: JSON.stringify({ timeMin, timeMax, items: ids.map(id => ({ id })) }),
         });
         const data = await response.json().catch(() => ({})) as { calendars?: Record<string, { busy?: BusyRange[]; errors?: unknown[] }> };
-        const calendar = data.calendars?.[settings.calendar_id || "primary"];
+        const busy: BusyRange[] = [];
         if (response.status === 401 || response.status === 403) {
             throw new GoogleCalendarReconnectRequired("Google Calendar permission needs to be renewed");
         }
-        if (!response.ok || !Array.isArray(calendar?.busy) || calendar.errors?.length || calendar.busy.some(range => !range || !Number.isFinite(Date.parse(range.start)) || !Number.isFinite(Date.parse(range.end)) || Date.parse(range.start) >= Date.parse(range.end))) throw new Error("Google Calendar availability could not be read");
+        for (const id of ids) {
+            const calendar = data.calendars?.[id];
+            if (!response.ok || !Array.isArray(calendar?.busy) || calendar.errors?.length || calendar.busy.some(range => !range || !Number.isFinite(Date.parse(range.start)) || !Number.isFinite(Date.parse(range.end)) || Date.parse(range.start) >= Date.parse(range.end))) throw new Error("Google Calendar availability could not be read");
+            busy.push(...calendar.busy);
+        }
         return {
             connected: true,
-            busy: Array.isArray(calendar?.busy) ? calendar.busy : [],
+            busy,
             reconnectRequired: false,
             connectionIssue: false,
         };
@@ -578,10 +585,11 @@ export function buildSlotsForDate(settingsInput: BookingSettings, date: string, 
 export function buildAvailableDates(settings: BookingSettings, busy: BusyRange[], now = new Date()) {
     const firstDate = brisbaneDateKey(now);
     const dates = [];
-    const availableDays = settings.booking_window_days === 10 ? 10 : PUBLIC_BOOKING_WINDOW_DAYS;
-    for (let offset = 0; offset < AVAILABILITY_LOOKAHEAD_DAYS && dates.length < availableDays; offset += 1) {
+    const until = now.getTime() + PUBLIC_BOOKING_WINDOW_DAYS * 86400000;
+    for (let offset = 0; offset < AVAILABILITY_LOOKAHEAD_DAYS; offset += 1) {
         const date = dateKeyForOffset(firstDate, offset);
-        const slots = buildSlotsForDate(settings, date, busy, now);
+        if (["0", "6"].includes(weekdayForDate(date))) continue;
+        const slots = buildSlotsForDate(settings, date, busy, now).filter(slot => Date.parse(slot.end) <= until);
         if (slots.length) dates.push({ date, label: dateLabel(date), slots });
     }
     return dates;
@@ -595,15 +603,16 @@ const TWEED_LOCAL_OFFSET = new Intl.DateTimeFormat("en-AU", { timeZone: "Austral
 function tweedSouthDateWindow(now: Date) {
     const today = brisbaneDateKey(now);
     const firstDate = today < TWEED_SOUTH_START_DATE ? TWEED_SOUTH_START_DATE : today;
-    return { firstDate, endDate: dateKeyForOffset(firstDate, 35) };
+    return { firstDate, endDate: dateKeyForOffset(firstDate, AVAILABILITY_LOOKAHEAD_DAYS) };
 }
 
 export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now = new Date(), weeklyHours: WeeklyHours = {}, durationMinutes = 45) {
     const { firstDate } = tweedSouthDateWindow(now);
     const cutoff = now.getTime() + Math.max(0, noticeHours) * 60 * 60 * 1000;
+    const until = Math.max(now.getTime(), Date.parse(TWEED_SOUTH_START_DATE+"T00:00:00+11:00")) + PUBLIC_BOOKING_WINDOW_DAYS * 86400000;
     const minute = 60000;
     const slots: Array<{ start: string; end: string }> = [];
-    for (let offset = 0; offset < 35; offset += 1) {
+    for (let offset = 0; offset < AVAILABILITY_LOOKAHEAD_DAYS; offset += 1) {
         const date = dateKeyForOffset(firstDate, offset);
         const weekday = weekdayForDate(date);
         if (weekday === "0" || weekday === "6") continue;
@@ -625,7 +634,7 @@ export function buildTweedSouthSlots(busy: BusyRange[], noticeHours: number, now
             const start = new Date(t);
             const end = new Date(t + durationMinutes * minute);
             const bufferEnd = new Date(end.getTime() + 15 * minute);
-            if (t < cutoff || busy.some(range => overlaps(start, bufferEnd, range))) continue;
+            if (t < cutoff || bufferEnd.getTime() > until || busy.some(range => overlaps(start, bufferEnd, range))) continue;
             slots.push({ start: start.toISOString(), end: end.toISOString() });
         }
     }
@@ -652,6 +661,30 @@ async function readTweedSouthAvailability(settings: BookingSettings, offer = "in
 
 const tweedCheckout = createTweedCheckout({
     env: getEnv, origin: publicOrigin, store: supabaseRequest,
+    async freeBeforeInvite(start, end, eventId) {
+        const settings = await getSettings();
+        const result = await googleBusyRanges(settings, start, end);
+        if (!result.connected) return false;
+        if (!result.busy.length) return true;
+        // On a retry our own buffer may already exist. Only ignore our deterministic IDs.
+        const token = await getGoogleAccessToken();
+        if (!token) return false;
+        const secondary = JSON.parse(await getPrivateSecret("balance_booking_extra_calendar_ids") || "[]");
+        let own = false;
+        for (const id of [settings.calendar_id || "primary", ...secondary]) {
+            const query = new URLSearchParams({timeMin:start,timeMax:end,singleEvents:"true",fields:"nextPageToken,items(id,status,transparency)"});
+            const response = await fetch("https://www.googleapis.com/calendar/v3/calendars/"+encodeURIComponent(id)+"/events?"+query,{headers:{Authorization:"Bearer "+token}});
+            if (!response.ok) return false;
+            const data = await response.json() as {items?: {id:string,status:string,transparency?:string}[],nextPageToken?:string};
+            if (data.nextPageToken || !Array.isArray(data.items)) return false;
+            for (const item of data.items) {
+                if (item.status === "cancelled" || item.transparency === "transparent") continue;
+                if (id !== settings.calendar_id || ![eventId,eventId+"b"].includes(item.id)) return false;
+                own = true;
+            }
+        }
+        return own;
+    },
     slots: async (offer, legacyMain) => readTweedSouthAvailability(await getSettings(), legacyMain ? "legacy_main" : offer),
     calendar: async () => ({ token: await getGoogleAccessToken(), id: (await getSettings()).calendar_id || "primary" }),
 });
@@ -721,8 +754,8 @@ async function getOutsideHoursSlot(settings: BookingSettings, startsAt: string, 
     if (Number.isNaN(start.getTime())) return null;
     const end = new Date(start.getTime() + OUTSIDE_HOURS_DURATION_MINUTES * 60 * 1000);
     const noticeCutoff = now.getTime() + settings.minimum_notice_hours * 60 * 60 * 1000;
-    const finalBookableDate = dateKeyForOffset(brisbaneDateKey(now), PUBLIC_BOOKING_WINDOW_DAYS - 1);
-    const bookingCutoff = dateAtBrisbaneTime(dateKeyForOffset(finalBookableDate, 1), "00:00").getTime();
+    const bookingCutoff = now.getTime() + PUBLIC_BOOKING_WINDOW_DAYS * 86400000;
+    if (["0","6"].includes(weekdayForDate(brisbaneDateKey(start)))) return null;
     if (start.getTime() < noticeCutoff || end.getTime() > bookingCutoff) return null;
 
     const [databaseBusy, google] = await Promise.all([
@@ -1053,7 +1086,7 @@ async function createBooking(req: Request, ownerSelectedDate = false, paid?:{id:
     applyPtDuration(settings, body.source);
     if (normalizeBookingSource(body.source) === "client_coaching") {
         settings.duration_minutes = 45;
-        settings.booking_window_days = 10;
+        settings.booking_window_days = PUBLIC_BOOKING_WINDOW_DAYS;
     }
     if (!settings.booking_enabled) return json(409, { ok: false, error: "booking_not_open" });
 
@@ -1377,7 +1410,7 @@ export default async function handler(req: Request): Promise<Response> {
             }
             if (normalizeBookingSource(url.searchParams.get("source")) === "client_coaching") {
                 settings.duration_minutes = 45;
-                settings.booking_window_days = 10;
+                settings.booking_window_days = PUBLIC_BOOKING_WINDOW_DAYS;
             }
             if (!settings.booking_enabled) return json(200, {
                 ok: true,

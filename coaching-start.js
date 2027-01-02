@@ -1,4 +1,5 @@
 (()=>{
+ try{sessionStorage.removeItem('balance.coaching.hold')}catch{}
  const main=document.querySelector('main'),storage='balance.firstWeek';
  let session=location.hash.slice(1),timer,showCalls=false,busy=false;
  history.replaceState(null,'',location.pathname);

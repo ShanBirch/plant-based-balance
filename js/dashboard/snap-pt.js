@@ -27,12 +27,31 @@
         if(!response.ok || owner()!==account) throw Error();
         return response.json();
     }
+    const isCoach=()=>owner()==='00a6605e-8edb-4917-85ba-24a23f179059';
+    function previewLink(){
+        const host=document.getElementById('snap-coach-preview');
+        if(!host)return;
+        host.replaceChildren();
+        if(isCoach()){
+            const btn=element(host,'button','View client booking calendar',()=>open({preview:true,minutes:45}));
+            btn.className='snap-visit';
+        }
+    }
+    // Only public availability enters the preview. It never reads or posts a member visit.
+    async function previewSlots(minutes){
+        const source=minutes===65?'member_local_first':'member_local_pt';
+        const response=await fetch('/api/booking?source='+source,{cache:'no-store'});
+        const data=await response.json();
+        if(!response.ok||!data.calendarConnected||!data.ok)throw Error();
+        return data.dates.flatMap(d=>d.slots.map(s=>s.start));
+    }
     function refresh(force=false){
         if(owner()!==uid){
             uid=owner(); generation++; sessions=[]; loaded=0; pending=false;
             dialog?.close();
             document.querySelectorAll('.snap-visit').forEach(node=>node.remove());
         }
+        previewLink();
         if(!uid || !w.supabaseClient?.auth || pending || (!force && Date.now()-loaded<60000)) return;
         pending=true;
         const seq=++generation;
@@ -72,15 +91,15 @@
         return !!rows.length;
     }
     function open(v,workout){
-        if(!current() || !sessions.includes(v)) return;
+        if(!current() || (v.preview?!isCoach():!sessions.includes(v))) return;
         dialog?.close();
         const modal=dialog=document.createElement('dialog');
         modal.className='snap-manage';
         modal.setAttribute('aria-label','Manage Snap Fitness session');
         document.body.append(modal);
         const header=element(modal,'header','');
-        element(header,'strong',v.credit?'Rebook PT':'PT with Shannon');
-        element(header,'button','Close',()=>modal.close());
+        element(header,'strong',v.preview?'Client preview':v.credit?'Rebook PT':'PT with Shannon');
+        element(header,'button',v.preview?'Back to coach':'Close',()=>modal.close());
         const body=element(modal,'div','');
         body.className='snap-body';
         const active=()=>current() && modal.open && dialog===modal;
@@ -90,9 +109,17 @@
             body.scrollTop=0;
         }
         function message(){
+            if(v.preview)return;
             element(body,'button','Message Shannon',()=>{modal.close();w.openMessageInbox?.();});
         }
         function main(){
+            if(v.preview){
+                screen('Book your sessions');
+                element(body,'p','Live availability at Tweed South · NSW time. Preview only. No bookings or changes will be made.');
+                for(const [name,minutes] of [['First session · 65 min',65],['Extra session · 45 min',45],['Reschedule · example only',45]])
+                    element(body,'button',name,()=>{v.minutes=minutes;v.example=name.startsWith('Reschedule');slots();});
+                return;
+            }
             screen(v.credit?'Replacement session':label(v.starts_at));
             element(body,'p','Snap Fitness Tweed South · '+v.minutes+' min');
             if(workout && !v.credit) element(body,'button','Open workout',()=>{modal.close();workout();});
@@ -118,9 +145,19 @@
         async function slots(){
             screen('Checking availability…');
             try{
-                const result=await api('slots',v);
+                const result=v.preview?{slots:await previewSlots(v.minutes)}:await api('slots',v);
                 if(!active()) return;
                 screen('Choose a day · NSW time');
+                if(v.preview){
+                    element(body,'p',v.example?'Example only · Move a 45-minute visit within its booked week. 24 hours’ notice applies.':'Live availability · '+v.minutes+' min · Preview only');
+                    if(v.example && result.slots.length){
+                        const original=result.slots[0];
+                        element(body,'p','Example visit · '+label(original));
+                        const day=Date.parse(dateKey(original)+'T00:00Z');
+                        const monday=day-((new Date(day).getUTCDay()+6)%7)*86400000;
+                        result.slots=result.slots.filter(t=>Date.parse(t)>=Date.parse(original)+3600000 && Date.parse(dateKey(t)+'T00:00Z')<monday+7*86400000);
+                    }
+                }
                 if(!result.slots.length){
                     element(body,'p','No times are available this week.'+(v.credit?'':' Your booking is unchanged.'));
                     message();
@@ -129,8 +166,8 @@
                     const times=element(body,'section','');
                     days.className='snap-dates'; times.className='snap-times';
                     const monday=Date.parse(v.week_end)-7*86400000+12*3600000;
-                    for(let i=0;i<7;i++){
-                        const date=monday+i*86400000;
+                    const dates=v.preview?[...new Set(result.slots.map(dateKey))].map(d=>d+'T12:00Z'):Array.from({length:7},(_,i)=>monday+i*86400000);
+                    for(const date of dates){
                         const available=result.slots.filter(t=>dateKey(t)===dateKey(date));
                         const day=element(days,'button',format(date,{weekday:'short'})+' '+format(date,{day:'numeric'}),()=>{
                             for(const b of days.children) b.setAttribute('aria-pressed',String(b===day));
@@ -145,6 +182,13 @@
             }catch{if(active()){screen('Availability unavailable');message();element(body,'button','Back',main);}}
         }
         function confirmChange(start){
+            if(v.preview){
+                screen(v.example?'Example replacement':'Example booking');
+                element(body,'p',label(start)+' · '+v.minutes+' min. This is a preview. Nothing was booked or moved.');
+                element(body,'button','Back to times',slots);
+                element(body,'button','Start again',main);
+                return;
+            }
             screen(start?'Book '+label(start)+'?':'Cancel '+label(v.starts_at)+'?');
             element(body,'p',start ? (v.credit?'This uses your replacement session.':'This replaces '+label(v.starts_at)+'.') :
                 'Only this session will be cancelled. Rebook by Sunday in the same week. Your membership stays active.');

@@ -7,7 +7,7 @@
         return;
     }
     const endpoint = '/api/booking';
-    const bookingWindowDays = 5;
+    const bookingWindowDays = 7;
     const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const state = { dates: [], selectedDateIndex: 0, selectedSlot: null, settings: null };
 
@@ -422,7 +422,7 @@
         const formatDateInput = (value) => [value.getFullYear(), String(value.getMonth() + 1).padStart(2, '0'), String(value.getDate()).padStart(2, '0')].join('-');
         const now = new Date();
         const maxDate = new Date(now);
-        maxDate.setDate(maxDate.getDate() + bookingWindowDays - 1);
+        maxDate.setDate(maxDate.getDate() + bookingWindowDays);
         input.min = formatDateInput(now);
         input.max = formatDateInput(maxDate);
     }

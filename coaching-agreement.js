@@ -60,13 +60,66 @@
     if(!response.ok)throw Error(data.error||'Please try again.');
     return data;
  }
- function handoff(url){
+ const holdKey='balance.coaching.hold';
+ let cancelTimer=()=>{};
+ function trackHold(id){
+    if(!id)return;
+    cancelTimer();
+    const route=location.search;
+    try{sessionStorage.setItem(holdKey,JSON.stringify({route,id}))}catch{}
+    const note=document.createElement('p');
+    note.setAttribute('role','timer');
+    note.style.cssText='font-size:14px;font-weight:600;font-variant-numeric:tabular-nums';
+    let end,handle,poll,stopped=false;
+    function stop(){
+        stopped=true;clearInterval(handle);clearTimeout(poll);
+        try{sessionStorage.removeItem(holdKey)}catch{}
+    }
+    cancelTimer=()=>{stop();note.remove()};
+    function tick(){
+        const seconds=Math.ceil((end-Date.now())/1000);
+        if(seconds<=0){
+            stop();
+            note.textContent='Slot hold ended. If unpaid, refresh availability and choose new times. If you submitted payment, wait for confirmation and reselect if needed. Please don’t pay twice.';
+            $('same').hidden=true;$('qr').replaceChildren();
+            return;
+        }
+        const clock=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+        note.textContent='Slots held for '+clock+' · Bank debit can clear later. Wait for your booking confirmation.';
+    }
+    async function check(){
+        try{
+            const response=await fetch(endpoint+'?hold=1',{method:'POST',body:id,cache:'no-store',redirect:'error'});
+            if(!response.ok)throw Error();
+            const data=await response.json();
+            if(stopped)return;
+            if(!data.until){
+                stop();note.remove();
+                if(!$('pay').hidden){
+                    $('pay').hidden=true;
+                    message('This hold has ended. Check your payment and booking confirmations before choosing another time.');
+                }
+                return;
+            }
+            end=Math.min(end??Infinity,Date.now()+Math.min(2100000,data.until-data.now));
+            if(!note.isConnected){
+                if($('pay').hidden)$('status').after(note);
+                else $('qr').before(note);
+                handle=setInterval(tick,1000);
+            }
+            tick();
+        }catch{}
+        if(!stopped)poll=setTimeout(check,15000);
+    }
+    check();
+ }
+ function handoff(url,hold){
     document.querySelector('nav a').href='/coaching'+(params.has('practice')?'?practice=1':'');
     $('review-label').hidden=true;$('package-calendar').hidden=true;$('package-summary').hidden=true;
     const qr=qrcode(0,'M');qr.addData(url);qr.make();
     $('qr').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
     $('same').href=url;$('pay').hidden=false;
-    $('pay').scrollIntoView();
+    $('pay').scrollIntoView();trackHold(hold);
  }
  function practiceHeader(tier){
     const mode=({local:'face-to-face',voice:'online',zoom:'zoom'})[tier]||'face-to-face';
@@ -148,10 +201,15 @@
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
  $('print').onclick=()=>window.print();
  try{
+    try{
+        const saved=JSON.parse(sessionStorage.getItem(holdKey));
+        if(params.has('paid'))sessionStorage.removeItem(holdKey);
+        else if(saved && (saved.route===location.search||params.has('cancelled')))trackHold(saved.id);
+    }catch{}
     if(params.has('paid')||params.has('cancelled')){
         const paid=params.has('paid');
         $('title').textContent=paid?'Check your email':'Checkout closed';
-        message(paid?'Once Stripe confirms payment, we’ll email your private setup link. Open it on your own device to link coaching and view your signed copy. If it hasn’t arrived, contact Shannon before paying again.':'Return to your original payment link to continue. It expires after 35 minutes. If you’re unsure whether you paid, contact Shannon before trying again.');
+        message(paid?'Once Stripe confirms payment, we’ll email your private setup link. Open it on your own device to link coaching and view your signed copy. If it hasn’t arrived, contact Shannon before paying again.':'Return to your original payment link to continue. If the hold has ended, check availability again. If you’re unsure whether you paid, contact Shannon before trying again.');
         const a=add($('documents'),'a','Finish and clear this device','pt-sign');a.href='/coaching';return;
     }
     const key='balanceAgreementRoute';
@@ -337,7 +395,7 @@
         $('issue').textContent='';
     }
     function finish(){
-        clearGuest();sessionStorage.removeItem(key);
+        cancelTimer();clearGuest();sessionStorage.removeItem(key);
         location.replace('/coaching#'+({local:'face-to-face',zoom:'zoom',voice:'online'})[tier]);
     }
     if(guest){
@@ -367,7 +425,7 @@
                 $('title').textContent=doc.title;
                 message(doc.delivery+' · '+(doc.learn?'Balance Learn · '+(doc.learn==='call'?'weekly 60-minute call':doc.learn==='weekly'?'weekly check-in support':'upfront')+' · ':'')+(doc.extras&&doc.learn?(1+doc.extras)+' PT sessions/week · ':'')+(doc.breakdown||(doc.extras?'65 min + '+doc.extras+' × 45 min/week · ':'')+'A$'+(doc.weekly+99)+' today, then A$'+doc.weekly+'/week.'));
                 $('pay').querySelector('p').textContent='Scan with your phone or pay here. After payment, check your email for private setup. On a shared device, clear this screen after scanning. It clears after five minutes of inactivity.';
-                $('finish').hidden=false;handoff(data.url);return;
+                $('finish').hidden=false;handoff(data.url,data.hold);return;
             }
             const fresh=(await auth.getSession()).data.session;
             if(fresh?.user.id!==session.user.id)throw Error('Please sign in again.');
@@ -376,7 +434,7 @@
             if(!data.signed?.signed_at||new URL(data.url).origin!=='https://checkout.stripe.com')throw Error('Cannot verify checkout.');
             $('documents').replaceChildren();render(data.signed.document,data.signed);
             $('title').textContent='Coaching agreement';$('sign').hidden=true;message('Signed copy saved. Payment is still required.');
-            handoff(data.url);
+            handoff(data.url,data.hold);
         }catch(err){$('issue').textContent=err.message;button.disabled=false;lockOptions(false)}
     };
  }catch(err){message(err.message||'Could not open the agreement. Please refresh.')}

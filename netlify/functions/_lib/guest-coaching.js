@@ -56,7 +56,7 @@ async function guestCheckout({event,query,stripe,reply}){
         const rows=await query(table+'?id=eq.'+requestId+'&closed=eq.false&select=id',{method:'PATCH',body:{session_id:session.id}});
         if(rows?.[0]?.id!==requestId)return deny(reply);
     }
-    return reply(200,{guest:true,url:session.url});
+    return reply(200,{guest:true,url:session.url,...(doc.appointments?.length?{hold:requestId}:{})});
 }
 async function claimGuest({event,query,stripe,reply,user}){
     const {token}=JSON.parse(event.body||'{}');

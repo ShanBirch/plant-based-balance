@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from '../netlify/functions/balance-booking.mts';
 
-test('client coaching offers later weekdays, books 45 minutes, and rechecks busy time', async () => {
+test('client coaching uses the shared rolling window, books 45 minutes, and rechecks busy time', async () => {
     const savedFetch = globalThis.fetch;
     const savedNetlify = globalThis.Netlify;
     const settings = { booking_enabled:true, duration_minutes:60, minimum_notice_hours:24,
@@ -17,9 +17,12 @@ test('client coaching offers later weekdays, books 45 minutes, and rechecks busy
         if(u.includes('stripe_subscription_links'))return Response.json([{raw_summary:{agreement_id:'signed'},current_period_end:'2099-01-01'}]);
         if(u.includes('balance_signed_coaching'))return Response.json([{id:'signed',document:{extras:2,weekly:305}}]);
         if(u.includes('balance_booking_settings')) return Response.json([settings]);
-        if(u.includes('app_private_secrets')) return Response.json([{value:'fake-refresh'}]);
+        if(u.includes('app_private_secrets')) return Response.json(u.includes('extra_calendar_ids')?[{value:JSON.stringify(['second'])}]:[{value:'fake-refresh'}]);
         if(u.includes('oauth2.googleapis.com')) return Response.json({access_token:'fake-access'});
-        if(u.includes('/freeBusy')) return Response.json({calendars:{primary:{busy}}});
+        if(u.includes('/freeBusy')) {
+            assert.deepEqual(JSON.parse(init.body).items,[{id:'primary'},{id:'second'}]);
+            return Response.json({calendars:{primary:{busy:[]},second:{busy}}});
+        }
         if(u.includes('/events')) return Response.json({id:'fake-event',hangoutLink:'https://meet.google.com/fake'});
         if(u.includes('balance_bookings') && init.method==='POST') {
             inserted=JSON.parse(init.body)[0];
@@ -35,10 +38,10 @@ test('client coaching offers later weekdays, books 45 minutes, and rechecks busy
         const normal=await (await handler(new Request('https://balance.test/api/booking'))).json();
         const client=await (await handler(new Request('https://balance.test/api/booking?source=client_coaching'))).json();
         assert.equal(normal.durationMinutes,60);
-        assert.equal(normal.dates.length,5);
+        assert(normal.dates.length>0 && normal.dates.length<=5);
         assert.equal(client.durationMinutes,45);
-        assert.equal(client.dates.length,10);
-        assert(client.dates.at(-1).date > normal.dates.at(-1).date);
+        assert.equal(client.bookingWindowDays,7);
+        assert(client.dates.every(d=>d.slots.every(s=>Date.parse(s.end)<=Date.now()+7*86400000)));
         const slot=client.dates.at(-1).slots[0];
         const body={source:'client_coaching',startsAt:slot.start,name:'Test client',email:'test@example.com',phone:'+61400000000',callType:'video'};
         const response=await handler(new Request('https://balance.test/api/booking',{method:'POST',body:JSON.stringify(body)}));
