@@ -1263,10 +1263,16 @@
     const ownAccount = () => root.currentUser?.id === pilotId && !root.isAdminViewing &&
         !root.guestMode && !root.balanceClientFrame && !root._pbbAuthGuardPending &&
         !/[?&](view_as|onboarding_replay|onboarding_source)=/.test(root.location.search);
+    // Only the separate Voice Test APK provides PixelCoach. Its detached widget
+    // WebView has no Capacitor bridge, so it identifies its dashboard at startup.
+    // These are feature switches only. Owner/session checks remain mandatory.
+    const voiceTest = () => root.Capacitor?.isPluginAvailable?.('PixelCoach') === true ||
+        (!root.Capacitor && /FitGotchi-Native/.test(root.navigator?.userAgent || '') &&
+         /[?&]native_rev=private_widget_11(?:&|$)/.test(root.location.search));
     function pilotScreen() {
         if (!ownAccount()) return null;
         if (getView()?.getClientRects().length && getCards().length) return 'workout';
-        if (document.getElementById('view-dashboard')?.getClientRects().length &&
+        if (voiceTest() && document.getElementById('view-dashboard')?.getClientRects().length &&
             document.getElementById('balance-level-bar')) return 'home';
         return null;
     }
@@ -1314,8 +1320,12 @@
             if (result.adminPreview !== true || result.userId !== pilotId || epoch !== pilotEpoch || !ownWorkout()) return;
             await import('./workout-language.js?v=owner1');
             await import('./workout-report.js?v=1');
-            await import('./voice-tools.js?v=1');
-            await import('./workout-talk.js?v=owner7');
+            if (voiceTest()) {
+                await import('./voice-tools.js?v=1');
+                await import('./workout-talk.js?v=owner8');
+            } else {
+                await import('./workout-talk-legacy.js?v=owner6');
+            }
             if (epoch !== pilotEpoch || !ownWorkout()) return;
             verified = true;
             root.BalanceVoicePilot.open(() => verified && epoch === pilotEpoch && ownWorkout(), next);

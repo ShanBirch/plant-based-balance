@@ -20,6 +20,7 @@ page = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="wi
 <script>
 const owner='""" + owner + """';
 const mode=location.search.slice(1);
+if(mode==='assistant')window.Capacitor={isPluginAvailable:name=>name==='PixelCoach'};
 window.currentUser={id:mode==='other'?'other':owner};
 window.isAdminViewing=mode==='admin';
 window.supabaseClient={auth:{
@@ -190,6 +191,16 @@ export async function loadPhoneSpeech(){ return class {
     p.route('**/*',route)
     if audio:
         p.on('console',lambda m: print(m.type,m.text[:170]) if m.type in ['warning','error'] else None)
+    if not audio:
+        mode='assistant'
+        for shell in ('web','play'):
+            p.goto('https://plantbased-balance.org/dashboard.html?'+shell)
+            if shell=='play':p.evaluate('window.Capacitor={isPluginAvailable:()=>false}')
+            p.evaluate("window.dispatchEvent(new Event('pbbCurrentUserReady'))")
+            p.wait_for_timeout(300)
+            assert p.locator('#balance-talk').count()==0
+            assert not any('voice-tools' in name or 'workout-talk' in name for name in requests)
+            print(shell,'owner dashboard excludes private Voice Test UI')
     for mode in (['mic'] if audio else ['assistant','builder','other','admin','wrong','denied','mismatch','tapAndroid','quick','webview','text','voice']):
         requests.clear()
         p.goto('https://plantbased-balance.org/dashboard.html?'+mode)

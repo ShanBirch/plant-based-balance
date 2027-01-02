@@ -1,6 +1,6 @@
 # Private Voice Coach
 
-The Home and workout controls share a single microphone and session. The private pilot requires the owner’s live session, the existing admin preview check and a normal account view. The planner repeats the identity and admin check on every model request. There is no public announcement, tour or member rollout.
+Only the separate Android Voice Test package opts into these tools. The main app keeps its pre-existing owner workout pilot. The private Home and workout controls share a single microphone and session. The private pilot requires the owner’s live session, the existing admin preview check and a normal account view. The planner repeats the identity and admin check on every model request. There is no public announcement, tour or member rollout.
 
 ## Data flow
 
